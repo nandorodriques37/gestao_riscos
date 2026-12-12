@@ -40,6 +40,8 @@ main=f'''<div style="display:flex;justify-content:space-between;align-items:flex
 open(OUT+'Proposta-Riscos.dc.html','w').write(page('Proposta — Riscos','Riscos','Sexta, 12 de dezembro',main,1440))
 
 # ================= TAREFAS
+def filtro(g):
+    return f'<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:8px"><div style="display:flex;gap:12px;align-items:center"><div style="flex:1;height:38px;border:1px solid {c["bd"]};border-radius:8px;display:flex;align-items:center;padding:0 12px;color:{c["tx3"]};font-size:14px">Buscar tarefa</div>{seg(["Todas","De risco","Livres"],"Todas")}</div><div style="display:flex;gap:12px;align-items:center"><span style="font-size:13px;font-weight:700;color:{c["tx3"]};letter-spacing:0.06em">AGRUPAR POR</span>{seg(["Fila","Pessoa"],g)}<span style="flex:1"></span>{btn("Pessoas: todas")}{btn("Só as minhas")}</div></div>'
 def origem(k,t=''):
     if k=='risco': return pill(f'{bars(4)} risco crítico','risco')
     if k=='ini': return pill('iniciativa')
@@ -64,15 +66,15 @@ for nome,n in [('João Fernando',3),('Hugo Braga',0),('Hugo Diógenes',0),('Gabr
     slots+=f'<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid {c["bd"]};font-size:14px"><span>{nome}</span><span style="display:flex;gap:10px;align-items:center"><span style="display:flex;gap:4px">{sq}</span>{rows2}</span></div>'
 agora=card(h2("Agora, por pessoa")+slots,'18px 20px')
 gut=card(f'<b style="font-family:Bricolage Grotesque;font-size:17px">Por que a nota GUT saiu</b><p style="margin:8px 0 0;font-size:14px;line-height:1.5;color:{c["tx2"]}">A nota máxima, 125, era a mais comum: ela parou de separar. A fila usa três sinais que o sistema já sabe: <b style="color:{c["tx"]}">atraso</b>, <b style="color:{c["tx"]}">vence em 7 dias</b> e <b style="color:{c["tx"]}">mitiga risco crítico</b>. O resto é a escolha de quem é dono.</p>','18px 20px')
-main=f'''<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px"><div style="display:flex;flex-direction:column;gap:10px">{kicker("EXECUÇÃO · TAREFAS")}{h1(al("10 mitigações")+" de risco crítico não têm dono")}{lead("Sem dono, a tarefa não entra na fila de ninguém. As três atrasadas são todas de João Fernando, que já está com o Agora cheio.")}</div><div style="display:flex;gap:10px">{seg(["Fila","Quadro"],"Fila")}{btn("+ Tarefa",True)}</div></div>
+main=f'''<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px"><div style="display:flex;flex-direction:column;gap:10px">{kicker("EXECUÇÃO · TAREFAS")}{h1(al("10 mitigações")+" de risco crítico não têm dono")}{lead("Sem dono, a tarefa não entra na fila de ninguém. As três atrasadas são todas de João Fernando, que já está com o Agora cheio.")}</div><div style="display:flex;gap:10px">{seg(["Lista","Quadro"],"Lista")}{btn("+ Tarefa",True)}</div></div>
 <div style="display:grid;grid-template-columns:1fr 300px;gap:20px;align-items:start">
 <div style="display:flex;flex-direction:column;gap:20px">
 {stats([("58","abertas","28 de risco · 30 livres","ABERTAS"),("3","atrasadas","todas de João Fernando","PRAZO",True),("35","sem dono","10 de risco crítico","DONO",True),("55","sem prazo","só 3 têm data","PRAZO")])}
-{card(f'<div style="display:flex;gap:12px;align-items:center;margin-bottom:6px"><div style="flex:1;height:38px;border:1px solid {c["bd"]};border-radius:8px;display:flex;align-items:center;padding:0 12px;color:{c["tx3"]};font-size:14px">Buscar tarefa</div>{seg(["Todas","De risco","Livres"],"Todas")}{btn("Pessoas: todas")}</div>'+tab)}
+{card(filtro("Fila")+tab)}
 </div>
 <div style="display:flex;flex-direction:column;gap:16px">{comece("dê dono às 10 mitigações de risco crítico. Cada uma entra direto no Agora de quem assumir.")}{agora}{gut}{faltam([("Dono","23/58"),("Prazo","3/58")])}</div>
 </div>'''
-open(OUT+'Proposta-Tarefas.dc.html','w').write(page('Proposta — Tarefas','Tarefas','Sexta, 12 de dezembro',main,1440))
+open(OUT+'Proposta-Tarefas.dc.html','w').write(page('Proposta — Tarefas','Tarefas','Sexta, 12 de dezembro',main,1480))
 
 # ================= PESSOAS
 MAXD=70
