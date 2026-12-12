@@ -40,3 +40,25 @@ export function validarVinculo(tipo: unknown, id: unknown): string | null {
   if (!ehUuid(id)) return 'Registro da ligação inválido.';
   return null;
 }
+
+/** Um registro a que a página pode se ligar, já com o nome que a lista mostra. */
+export interface AlvoVinculo {
+  tipo: TipoVinculo;
+  id: string;
+  rotulo: string;
+}
+
+/** O alvo da ligação gravada, ou nulo (sem ligação, ou o registro foi excluído). */
+export function alvoDoVinculo(
+  tipo: TipoVinculoNota | string,
+  id: string | null | undefined,
+  alvos: readonly AlvoVinculo[],
+): AlvoVinculo | null {
+  if (!id || !ehTipoVinculo(tipo)) return null;
+  return alvos.find(a => a.tipo === tipo && a.id === id) ?? null;
+}
+
+/** Os alvos de um tipo, em ordem de nome (pt-BR, sem distinguir acento). */
+export function alvosDoTipo(tipo: TipoVinculo, alvos: readonly AlvoVinculo[]): AlvoVinculo[] {
+  return alvos.filter(a => a.tipo === tipo).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
+}

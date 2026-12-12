@@ -263,7 +263,7 @@ it('Nova página cria com o autor, abre a página e põe o cursor no título', a
   const { espias } = montar({ selecionada: 'n1' });
   fireEvent.click(screen.getByRole('button', { name: 'Nova página' }));
   await waitFor(() => expect(espias.add).toHaveBeenCalledWith({
-    titulo: '', conteudo: '', fixada: false, autor: 'Derylson', editado_por: 'Derylson', vinculo_tipo: '', vinculo_id: null,
+    titulo: '', conteudo: '', fixada: false, autor: 'Derylson', editado_por: 'Derylson',
   }));
   await waitFor(() => expect(espias.onSelecionar).toHaveBeenLastCalledWith('nova', undefined));
   const titulo = screen.getByLabelText('Título da página') as HTMLInputElement;

@@ -13,10 +13,17 @@ import {
   selecionarBloco,
   type Bloco,
 } from './moverBloco';
+import { alvoDaTarefa } from './tarefaDoItem';
 
 export interface AlcaBlocoProps {
   /** O editor da página (`useEditor`). Nulo enquanto ele não existe. */
   editor: Editor | null;
+  /**
+   * "→ tarefa": quem recebe o bloco que a alça está mostrando. Sem esta prop o
+   * botão não existe (a página não tem como criar tarefa). Só aparece em
+   * parágrafo e item de lista com texto e sem tarefa.
+   */
+  onVirarTarefa?: (bloco: Bloco) => void;
 }
 
 /** Onde a alça se prende, nas coordenadas da âncora: a borda esquerda do bloco e o meio da primeira linha. */
@@ -26,6 +33,8 @@ interface Posicao {
   esquerda: number;
   /** O bloco inteiro está selecionado (clique na alça): a alça fica marcada. */
   selecionado: boolean;
+  /** O bloco pode virar tarefa (tem texto e ainda não tem chip). */
+  tarefa: boolean;
 }
 
 type Arraste = NonNullable<EditorView['dragging']>;
@@ -52,7 +61,7 @@ function alturaDaLinha(el: HTMLElement): number {
  * bloco. Na vertical, o meio da primeira linha (o divisor, mais baixo que
  * uma linha, fica com o meio dele).
  */
-function medir(view: EditorView, bloco: Bloco, ancora: HTMLElement): Omit<Posicao, 'selecionado'> | null {
+function medir(view: EditorView, bloco: Bloco, ancora: HTMLElement): Omit<Posicao, 'selecionado' | 'tarefa'> | null {
   const el = view.nodeDOM(bloco.pos);
   if (!(el instanceof HTMLElement)) return null;
   const caixa = el.getBoundingClientRect();
@@ -108,13 +117,21 @@ function blocoNaAltura(view: EditorView, y: number): Bloco | null {
 function mesmaPosicao(a: Posicao | null, b: Posicao | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
-  return a.pos === b.pos && a.topo === b.topo && a.esquerda === b.esquerda && a.selecionado === b.selecionado;
+  return a.pos === b.pos && a.topo === b.topo && a.esquerda === b.esquerda && a.selecionado === b.selecionado && a.tarefa === b.tarefa;
 }
 
 function IconeMais() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
       <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+function IconeTarefa() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M4 12h12M12 6l6 6-6 6" />
     </svg>
   );
 }
@@ -142,7 +159,7 @@ function IconeAlca() {
  * fora da ordem do Tab — tabular do texto para um controle que some quando o
  * texto perde o foco deixaria o foco no nada. Some no celular e sem mouse.
  */
-export function AlcaBloco({ editor }: AlcaBlocoProps) {
+export function AlcaBloco({ editor, onVirarTarefa }: AlcaBlocoProps) {
   const ancoraRef = useRef<HTMLDivElement>(null);
   const alcaRef = useRef<HTMLDivElement>(null);
   const [posicao, setPosicao] = useState<Posicao | null>(null);
@@ -182,7 +199,7 @@ export function AlcaBloco({ editor }: AlcaBlocoProps) {
       const medida = bloco && ancora ? medir(view, bloco, ancora) : null;
       const selecao = ed.state.selection;
       const nova: Posicao | null = medida
-        ? { ...medida, selecionado: selecao instanceof NodeSelection && selecao.from === medida.pos }
+        ? { ...medida, selecionado: selecao instanceof NodeSelection && selecao.from === medida.pos, tarefa: alvoDaTarefa(bloco) !== null }
         : null;
       alvoRef.current = nova ? bloco : null;
       setPosicao(anterior => (mesmaPosicao(anterior, nova) ? anterior : nova));
@@ -282,6 +299,11 @@ export function AlcaBloco({ editor }: AlcaBlocoProps) {
     view.focus();
   }
 
+  function virarTarefa() {
+    const alvo = alvoRef.current;
+    if (alvo && onVirarTarefa) onVirarTarefa(alvo);
+  }
+
   /**
    * O arraste é o do próprio ProseMirror: a alça seleciona o bloco inteiro e
    * entrega o recorte em `view.dragging`. Soltar, o traço de onde ele entra
@@ -360,6 +382,19 @@ export function AlcaBloco({ editor }: AlcaBlocoProps) {
           >
             <IconeMais />
           </button>
+          {onVirarTarefa && posicao.tarefa && (
+            <button
+              type="button"
+              className="nota-alca-btn nota-alca-tarefa"
+              aria-label="Virar tarefa"
+              title="Virar tarefa"
+              tabIndex={-1}
+              onMouseDown={ev => ev.preventDefault()}
+              onClick={virarTarefa}
+            >
+              <IconeTarefa />
+            </button>
+          )}
           {/* Um <div>: o Firefox não arrasta <button>. */}
           <div
             role="button"

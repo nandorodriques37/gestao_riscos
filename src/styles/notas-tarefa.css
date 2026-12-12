@@ -1,0 +1,168 @@
+/* Anotações: item que vira tarefa, ligação da página e páginas repetidas.
+   Só tokens existentes e as classes já usadas na aba; nada de cor ou medida
+   nova. */
+
+/* ---------- Chip "tarefa · Fulano" dentro do texto ---------- */
+
+.nota-tarefa-chip-no {
+  display: inline;
+  margin-left: var(--sp-2);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.nota-tarefa-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-full);
+  background: var(--bg-surface);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.6;
+  text-decoration: none;
+  vertical-align: baseline;
+}
+
+a.nota-tarefa-chip:hover {
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+
+a.nota-tarefa-chip:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.nota-tarefa-chip-marca {
+  flex: none;
+}
+
+/* Concluída é a única que ganha croma (verde = feito); o visto já diz o estado sem a cor. */
+.nota-tarefa-chip[data-estado='concluida'] {
+  color: var(--badge-ok);
+}
+
+.nota-tarefa-chip[data-estado='removida'],
+.nota-tarefa-chip[data-estado='cancelada'] {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+.nota-tarefa-chip-no.ProseMirror-selectednode .nota-tarefa-chip {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* ---------- Ligação da página a objetivo, iniciativa ou risco ---------- */
+
+.nota-vinculo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-sm);
+}
+
+.nota-vinculo-campo {
+  min-width: 0;
+}
+
+.nota-vinculo-registro {
+  flex: 1 1 0;
+}
+
+.nota-vinculo-ligar,
+.nota-vinculo-acao {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font: inherit;
+  cursor: pointer;
+}
+
+.nota-vinculo-ligar:hover,
+.nota-vinculo-acao:hover {
+  color: var(--brand-text);
+  text-decoration: underline;
+}
+
+.nota-vinculo-ligar:focus-visible,
+.nota-vinculo-acao:focus-visible,
+.nota-vinculo-chip:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.nota-vinculo-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  max-width: 100%;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-full);
+  color: var(--brand-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.nota-vinculo-chip:hover {
+  background: var(--brand-soft);
+}
+
+.nota-vinculo-chip[data-perdida] {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+.nota-vinculo-tipo {
+  color: var(--ink-3);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  letter-spacing: var(--tracking-rotulo);
+  text-transform: uppercase;
+}
+
+/* ---------- Na lista: ligação e "parece repetir" ---------- */
+
+.notas-item-extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  padding: 0 var(--sp-4) var(--sp-2);
+}
+
+.notas-repete {
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+
+.notas-repete-juntar {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notas-repete-juntar:hover {
+  text-decoration: underline;
+}
+
+.notas-repete-juntar:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}

@@ -20,3 +20,21 @@ describe('validarVinculo', () => {
     expect(ehTipoVinculo('tarefa')).toBe(false);
   });
 });
+
+import { alvoDoVinculo, alvosDoTipo, type AlvoVinculo } from './vinculoNota';
+
+describe('alvos da ligação', () => {
+  const alvos: AlvoVinculo[] = [
+    { tipo: 'risco', id: ID, rotulo: 'Ruptura de frio' },
+    { tipo: 'objetivo', id: 'b', rotulo: 'Zerar perdas' },
+    { tipo: 'objetivo', id: 'a', rotulo: 'Ágil' },
+  ];
+  it('acha o alvo gravado; registro excluído ou sem ligação dá nulo', () => {
+    expect(alvoDoVinculo('risco', ID, alvos)?.rotulo).toBe('Ruptura de frio');
+    expect(alvoDoVinculo('objetivo', ID, alvos)).toBeNull();
+    expect(alvoDoVinculo('', null, alvos)).toBeNull();
+  });
+  it('lista os de um tipo em ordem de nome', () => {
+    expect(alvosDoTipo('objetivo', alvos).map(a => a.id)).toEqual(['a', 'b']);
+  });
+});

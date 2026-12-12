@@ -47,7 +47,12 @@ import { MenuBarraView } from './MenuBarraView';
 import { BolhaFormato } from './BolhaFormato';
 import { BarraFormatoMovel } from './BarraFormatoMovel';
 import { AlcaBloco } from './AlcaBloco';
-import { MoverBloco } from './moverBloco';
+import { MoverBloco, type Bloco } from './moverBloco';
+import { TarefaChip } from './tarefaChip';
+import { alvoDaTarefa, inserirChip } from './tarefaDoItem';
+import { TarefasNotaContext, type ContextoTarefasNota } from './TarefasNotaContext';
+import { VirarTarefa } from './VirarTarefa';
+import { rotuloDoChip } from '../../lib/tarefaDeNota';
 import { semBlocoSelecionado } from './selecaoInicial';
 
 /**
@@ -75,6 +80,12 @@ export interface EditorNotaProps {
    * toda navegação pergunta.
    */
   fica?: (destino?: AppRoute) => boolean;
+  /**
+   * O trabalho que a página enxerga: dá o estado vivo ao chip de tarefa e
+   * habilita "→ tarefa" nos itens. Sem isto o editor é o de sempre — o chip
+   * que já está no texto continua desenhado, só sem estado.
+   */
+  tarefas?: ContextoTarefasNota | null;
 }
 
 /**
@@ -201,7 +212,7 @@ const EM_CURSO = new Set<EnvioImagem['fase']>(['fila', 'preparando', 'enviando']
  * lugar dela é um marcador FORA do documento (`uploadsDeImagem.ts`): o
  * documento só recebe o bloco com o endereço final, numa transação comum.
  */
-export function EditorNota({ nota, recarregar, onChange, onUploads, autoFocus, fica }: EditorNotaProps) {
+export function EditorNota({ nota, recarregar, onChange, onUploads, autoFocus, fica, tarefas = null }: EditorNotaProps) {
   const notaId = nota.id;
   const notaRef = useRef(nota);
   notaRef.current = nota;
@@ -310,6 +321,8 @@ export function EditorNota({ nota, recarregar, onChange, onUploads, autoFocus, f
   const [soltando, setSoltando] = useState(false);
   const soltandoRef = useRef(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  /** O item que está virando tarefa: onde está e o texto que tinha ao abrir o pedido. */
+  const [virar, setVirar] = useState<{ pos: number; texto: string } | null>(null);
   const [visor, setVisor] = useState<{ imagens: ImagemDoVisor[]; index: number } | null>(null);
   const [confirmar, dialogo] = useConfirmacao();
 
@@ -639,6 +652,7 @@ export function EditorNota({ nota, recarregar, onChange, onUploads, autoFocus, f
         emptyNodeClass: 'nota-placeholder',
       }),
       ImagemNota.configure({ notaId, onAmpliar: pos => acoesRef.current.ampliar(pos) }),
+      TarefaChip,
       UploadsDeImagem,
       MenuBarra,
       MoverBloco,
@@ -773,14 +787,22 @@ export function EditorNota({ nota, recarregar, onChange, onUploads, autoFocus, f
     ));
   }
 
+  function pedirTarefa(bloco: Bloco) {
+    const alvo = alvoDaTarefa(bloco);
+    if (alvo) setVirar({ pos: alvo.pos, texto: alvo.texto });
+  }
+
+  const virarTarefa = tarefas ? pedirTarefa : undefined;
+
   return (
+    <TarefasNotaContext.Provider value={tarefas}>
     <div className="nota-upload-zona" data-soltando={soltando || undefined}>
       {ilegivel && <p className="nota-ilegivel" role="status">{MSG_DOC_ILEGIVEL}</p>}
       <EditorContent editor={editor} />
       <MenuBarraView editor={editor} onImagens={(arquivos, ponto) => acoesRef.current.escolheuImagens(arquivos, ponto)} />
       <BolhaFormato editor={editor} />
-      <BarraFormatoMovel editor={editor} />
-      <AlcaBloco editor={editor} />
+      <BarraFormatoMovel editor={editor} onVirarTarefa={virarTarefa} />
+      <AlcaBloco editor={editor} onVirarTarefa={virarTarefa} />
       {soltando && (
         <p className="nota-upload-soltar" role="status">
           <IconeImagem />
@@ -812,7 +834,23 @@ export function EditorNota({ nota, recarregar, onChange, onUploads, autoFocus, f
           onClose={() => setVisor(null)}
         />
       )}
+      {virar && tarefas && (
+        <VirarTarefa
+          texto={virar.texto}
+          pessoas={tarefas.pessoas}
+          criar={tarefas.criarTarefa}
+          onFechar={() => setVirar(null)}
+          onCriada={(tarefa, dono) => {
+            const entrou = editor ? inserirChip(editor, virar.pos, virar.texto, { tarefaId: tarefa.id, dono: dono.nome }) : false;
+            setVirar(null);
+            setAviso(entrou
+              ? `Tarefa criada para ${rotuloDoChip(dono.nome).replace('tarefa · ', '')}.`
+              : 'A tarefa foi criada, mas o item mudou de lugar e o chip não entrou. Ela está na aba Tarefas.');
+          }}
+        />
+      )}
       {dialogo}
     </div>
+    </TarefasNotaContext.Provider>
   );
 }

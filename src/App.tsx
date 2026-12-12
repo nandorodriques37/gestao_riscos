@@ -33,6 +33,7 @@ import { AREAS, ROTINAS, CATEGORIAS, RECURSOS, RESPONSAVEIS } from './data/RiskD
 import { useRecords } from './hooks/useRecords';
 import { useTasks } from './hooks/useTasks';
 import { useNotas } from './hooks/useNotas';
+import type { AlvoVinculo } from './lib/vinculoNota';
 import { ordenarNotas, trechoDaNota } from './lib/notas';
 import { usePortfolio } from './hooks/usePortfolio';
 import { downloadRecordsCSV } from './lib/csv';
@@ -230,6 +231,20 @@ function App() {
       ...paginasPaleta,
     ];
   }, [pf.portfolio.objetivos, pf.portfolio.iniciativas, pf.portfolio.pessoas, records, tarefas.tasks, paginasPaleta]);
+
+  // O que as Anotações enxergam do resto do app: tarefas (estado do chip),
+  // pessoas ativas (dono), como criar tarefa, e os registros a que a página se liga.
+  const addTask = tarefas.addTask;
+  const contextoTarefasNota = useMemo(() => ({
+    tarefas: tarefas.tasks,
+    carregando: tarefas.loading,
+    pessoas: pf.portfolio.pessoas.filter(p => p.ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+    criarTarefa: addTask,
+  }), [tarefas.tasks, tarefas.loading, pf.portfolio.pessoas, addTask]);
+  const alvosDeNota = useMemo<AlvoVinculo[]>(() => [
+    ...itensPaleta.filter(i => i.tipo === 'objetivo' || i.tipo === 'iniciativa' || i.tipo === 'risco')
+      .map(i => ({ tipo: i.tipo as AlvoVinculo['tipo'], id: i.id, rotulo: i.rotulo })),
+  ], [itensPaleta]);
 
   /** Um destino por tipo: tipo sem destino não compila, e nenhum cai no de outro. */
   const abrirDaPaleta = useMemo<AberturaPorTipo>(() => ({
@@ -570,6 +585,8 @@ function App() {
               onSelecionar={selecionarNota}
               abaixo={route.notaAbaixo}
               onSelecionarAbaixo={selecionarNotaAbaixo}
+              tarefas={contextoTarefasNota}
+              alvos={alvosDeNota}
             />
           )}
         </Suspense>
