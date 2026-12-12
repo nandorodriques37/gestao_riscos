@@ -1,5 +1,5 @@
 import type { Quadrant } from '../../types';
-import type { MatrixPoint } from './matrixPoints';
+import { rotulosQueCabem, posicaoNoEixo, TICKS_EIXO, type MatrixPoint } from './matrixPoints';
 import { QUADRANT_DEFS } from './quadrant';
 import { onActivateKey } from '../../lib/a11y';
 import { EmptyState } from '../common/EmptyState';
@@ -7,32 +7,12 @@ import { EmptyState } from '../common/EmptyState';
 interface QuadrantMatrixProps {
   points: MatrixPoint[];
   selectedQuadrant: Quadrant | null;
-  onBubbleClick: (rankIndex: number) => void;
+  /** Clique na bolha: os ranks que ela reúne (um, ou todos do mesmo ponto). */
+  onBubbleClick: (ranks: number[]) => void;
   onQuadrantClick: (q: Quadrant) => void;
   /** Bolha sob o mouse — ou item da lista ao lado, que destaca a bolha dele. */
   hoverRank: number | null;
   onHover: (rankIndex: number | null) => void;
-}
-
-/** Quantas bolhas levam o nome escrito embaixo, sem precisar da lista. */
-const ROTULOS_DIRETOS = 6;
-
-/**
- * Rótulos que cabem: das primeiras bolhas (e da que está sob o mouse), na
- * ordem do ranking, tirando a que cairia em cima de um rótulo já colocado —
- * duas bolhas na mesma altura e a menos de um rótulo de distância brigariam
- * pelo mesmo pedaço de tela. A perdedora continua com o nome no hover.
- */
-function rotulosQueCabem(points: MatrixPoint[], hoverRank: number | null): MatrixPoint[] {
-  const candidatos = points
-    .filter(pt => !pt.dimmed && (pt.num <= ROTULOS_DIRETOS || hoverRank === pt.rankIndex))
-    .sort((a, b) => a.num - b.num);
-  const colocados: MatrixPoint[] = [];
-  for (const pt of candidatos) {
-    const briga = colocados.some(o => Math.abs(o.xPct - pt.xPct) < 16 && Math.abs(o.yPct - pt.yPct) < 9);
-    if (!briga || hoverRank === pt.rankIndex) colocados.push(pt);
-  }
-  return colocados;
 }
 
 const POS_CLASS: Record<Quadrant, string> = { qw: 'qp-pos-qw', ga: 'qp-pos-ga', bp: 'qp-pos-bp', rv: 'qp-pos-rv' };
@@ -42,18 +22,24 @@ const PILL_CLASS: Record<Quadrant, string> = { qw: 'qp-qw', ga: 'qp-ga', bp: 'qp
 export function QuadrantMatrix({ points, selectedQuadrant, onBubbleClick, onQuadrantClick, hoverRank, onHover }: QuadrantMatrixProps) {
   return (
     <div className="matrix-plot-row">
-      <div className="heatmap-yaxis-label matrix-yaxis">
-        <span className="matrix-tick">5</span>
-        <span>IMPACTO →</span>
-        <span className="matrix-tick">1</span>
-      </div>
       <div className="matrix-plot-col">
+        <div className="matrix-axis-top" aria-hidden="true">IMPACTO ↑</div>
         <div className="matrix-plot">
+          {TICKS_EIXO.map(v => (
+            <span key={`y${v}`} className="matrix-tick matrix-tick-y" aria-hidden="true" style={{ top: `${100 - posicaoNoEixo(v)}%` }}>{v}</span>
+          ))}
           {QUADRANT_DEFS.map(q => (
             <div key={q.key} className={`matrix-quadrant-tint ${TINT_CLASS[q.key]}`} />
           ))}
-          <div className="matrix-divider-v" />
-          <div className="matrix-divider-h" />
+          {TICKS_EIXO.map(v => (
+            <span key={`g${v}`} aria-hidden="true">
+              <span className="matrix-grade matrix-grade-v" style={{ left: `${posicaoNoEixo(v)}%` }} />
+              <span className="matrix-grade matrix-grade-h" style={{ top: `${100 - posicaoNoEixo(v)}%` }} />
+            </span>
+          ))}
+          <div className="matrix-divider-v" aria-hidden="true" />
+          <div className="matrix-divider-h" aria-hidden="true" />
+          <span className="matrix-limite matrix-limite-v" aria-hidden="true">limite 2,5</span>
           {QUADRANT_DEFS.map(q => {
             const active = selectedQuadrant === q.key;
             return (
@@ -78,35 +64,37 @@ export function QuadrantMatrix({ points, selectedQuadrant, onBubbleClick, onQuad
               <EmptyState message="Nenhuma ação para exibir neste filtro." />
             </div>
           )}
-          {points.map(pt => (
-            <div
-              key={pt.rankIndex}
-              className={`matrix-bubble${pt.dimmed ? ' dimmed' : ''}${pt.isSelected ? ' selected' : ''}${hoverRank === pt.rankIndex ? ' hover' : ''}`}
-              data-tier={pt.tier}
-              title={pt.tooltip}
-              role="button"
-              tabIndex={0}
-              aria-pressed={pt.isSelected}
-              aria-label={pt.tooltip}
-              onClick={() => onBubbleClick(pt.rankIndex)}
-              onKeyDown={onActivateKey(() => onBubbleClick(pt.rankIndex))}
-              onMouseEnter={() => onHover(pt.rankIndex)}
-              onMouseLeave={() => onHover(null)}
-              style={{
-                left: `${pt.xPct}%`,
-                top: `${pt.yPct}%`,
-                width: pt.size,
-                height: pt.size,
-                // A escala de seleção é menor que a anterior (1.25): com o anel
-                // de superfície o destaque já lê, e um salto grande empurrava
-                // visualmente as bolhas vizinhas.
-                transform: `translate(-50%,-50%)${pt.isSelected ? ' scale(1.15)' : ''}`,
-                fontSize: pt.size >= 30 ? 12 : 11,
-              }}
-            >
-              {pt.num}
-            </div>
-          ))}
+          {points.map(pt => {
+            const noHover = hoverRank != null && pt.membros.some(m => m.rankIndex === hoverRank);
+            const ranks = pt.membros.map(m => m.rankIndex);
+            return (
+              <div
+                key={pt.rankIndex}
+                className={`matrix-bubble${pt.dimmed ? ' dimmed' : ''}${pt.isSelected ? ' selected' : ''}${noHover ? ' hover' : ''}`}
+                data-tier={pt.tier}
+                title={pt.tooltip}
+                role="button"
+                tabIndex={0}
+                aria-pressed={pt.isSelected}
+                aria-label={pt.tooltip}
+                onClick={() => onBubbleClick(ranks)}
+                onKeyDown={onActivateKey(() => onBubbleClick(ranks))}
+                onMouseEnter={() => onHover(pt.rankIndex)}
+                onMouseLeave={() => onHover(null)}
+                style={{
+                  left: `${pt.xPct}%`,
+                  top: `${pt.yPct}%`,
+                  width: pt.size,
+                  height: pt.size,
+                  transform: `translate(-50%,-50%)${pt.isSelected ? ' scale(1.15)' : ''}`,
+                  fontSize: pt.size >= 30 ? 12 : 11,
+                }}
+              >
+                {pt.num}
+                {pt.contagem > 1 && <span className="matrix-bubble-n tabular" aria-hidden="true">{pt.contagem}</span>}
+              </div>
+            );
+          })}
           {/* Rótulo direto nas primeiras bolhas (e na que está sob o mouse):
               a melhor peça do app era sabotada pela legenda indireta — cada
               número exigia uma consulta à lista ao lado. */}
@@ -115,6 +103,7 @@ export function QuadrantMatrix({ points, selectedQuadrant, onBubbleClick, onQuad
               key={`r-${pt.rankIndex}`}
               className="matrix-rotulo"
               data-acima={pt.yPct > 78 || undefined}
+              data-borda={pt.xPct > 82 ? 'dir' : pt.xPct < 18 ? 'esq' : undefined}
               aria-hidden="true"
               style={{
                 left: `${pt.xPct}%`,
@@ -125,10 +114,15 @@ export function QuadrantMatrix({ points, selectedQuadrant, onBubbleClick, onQuad
             </div>
           ))}
         </div>
+        <div className="matrix-xaxis" aria-hidden="true">
+          {TICKS_EIXO.map(v => (
+            <span key={v} className="matrix-tick matrix-tick-x" style={{ left: `${posicaoNoEixo(v)}%` }}>{v}</span>
+          ))}
+        </div>
         <div className="matrix-axis-hint">
-          <span className="matrix-axis-hint-edge"><span className="matrix-tick">1</span> menor esforço</span>
+          <span className="matrix-axis-hint-edge">menor esforço</span>
           <span className="matrix-axis-hint-main">ESFORÇO →</span>
-          <span className="matrix-axis-hint-edge">maior esforço <span className="matrix-tick">5</span></span>
+          <span className="matrix-axis-hint-edge">maior esforço</span>
         </div>
       </div>
     </div>

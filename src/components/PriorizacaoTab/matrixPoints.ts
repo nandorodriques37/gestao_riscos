@@ -3,9 +3,20 @@ import type { ActionableItem } from './actionable';
 import { priorizTier, round2, type TierKind } from '../../lib/calculations';
 import { quadrantOf } from './quadrant';
 
-export interface MatrixPoint {
+export interface MembroDoPonto {
   rankIndex: number;
   num: number;
+  rotulo: string;
+}
+
+export interface MatrixPoint {
+  /** O membro mais bem colocado no ranking: é quem dá número, cor e nome à bolha. */
+  rankIndex: number;
+  num: number;
+  /** Todos os que caem exatamente no mesmo (esforço, impacto), do melhor ao pior. */
+  membros: MembroDoPonto[];
+  /** Quantos itens a bolha esconde; 1 = bolha simples, sem selo de contagem. */
+  contagem: number;
   xPct: number;
   yPct: number;
   size: number;
@@ -17,61 +28,82 @@ export interface MatrixPoint {
   dimmed: boolean;
 }
 
-/** Espalha bolhas sobrepostas (mesmo esforço/impacto) radialmente em torno do ponto original. */
-function buildOffsets(ranked: ActionableItem[]): Record<number, { dx: number; dy: number }> {
-  const posGroups: Record<string, number[]> = {};
-  ranked.forEach((x, ri) => {
-    const key = `${x.item.esforco}|${x.item.impacto2}`;
-    if (!posGroups[key]) posGroups[key] = [];
-    posGroups[key].push(ri);
-  });
-  const offsets: Record<number, { dx: number; dy: number }> = {};
-  Object.values(posGroups).forEach(group => {
-    if (group.length === 1) {
-      offsets[group[0]] = { dx: 0, dy: 0 };
-      return;
-    }
-    const spread = Math.min(3.2, 1.6 + group.length * 0.35);
-    group.forEach((ri, gi) => {
-      const ang = (gi / group.length) * Math.PI * 2 - Math.PI / 2;
-      offsets[ri] = { dx: Math.cos(ang) * spread, dy: Math.sin(ang) * spread };
-    });
-  });
-  return offsets;
-}
+/** Margem do gráfico: o 0 não existe na escala 1–5, mas o 1 não pode colar na borda. */
+export const MARGEM_PCT = 7;
+/** Posições dos eixos 1–5 em %, de uma só régua: os pontos e os ticks leem a mesma conta. */
+export const posicaoNoEixo = (valor: number) => MARGEM_PCT + (valor / 5) * (100 - 2 * MARGEM_PCT);
+export const TICKS_EIXO = [1, 2, 3, 4, 5] as const;
+/** Limite alto/baixo (esforço e impacto): 2,5 cai exatamente a 50%. */
+export const LIMITE_QUADRANTE = 2.5;
 
+/**
+ * Dispersão real: cada (esforço, impacto) é UM ponto. Itens no mesmo ponto
+ * viram uma bolha com contagem — espalhá-los radialmente (o que havia) mentia
+ * sobre a posição, que é justamente o que o eixo diz. Seleção e destaque
+ * valem para a bolha se valem para qualquer membro dela.
+ */
 export function buildMatrixPoints(
   ranked: ActionableItem[],
-  selectedRank: number | null,
+  selectedRanks: number[] | null,
   selectedQuadrant: Quadrant | null,
 ): MatrixPoint[] {
-  const offsets = buildOffsets(ranked);
-  const pad = 7;
-  const clampX = (v: number) => Math.min(Math.max(v, 5), 95);
-  const clampY = (v: number) => Math.min(Math.max(v, 13), 87);
+  const grupos = new Map<string, number[]>();
+  ranked.forEach((x, ri) => {
+    const chave = `${x.item.esforco}|${x.item.impacto2}`;
+    const g = grupos.get(chave);
+    if (g) g.push(ri); else grupos.set(chave, [ri]);
+  });
 
-  return ranked.map((x, ri) => {
-    const o = offsets[ri];
+  const sel = selectedRanks ? new Set(selectedRanks) : null;
+  return [...grupos.values()].map(indices => {
+    const lider = indices[0];
+    const x = ranked[lider];
     const esforco = x.item.esforco as number;
     const impacto2 = x.item.impacto2 as number;
-    const gravidade = x.item.gravidade as number;
-    const xPct = clampX(pad + (esforco / 5) * (100 - 2 * pad) + o.dx);
-    const yPct = clampY(100 - (pad + (impacto2 / 5) * (100 - 2 * pad)) + o.dy);
-    const size = 22 + gravidade * 3.6;
-    const isSelected = selectedRank === ri;
+    const gravidade = Math.max(...indices.map(i => ranked[i].item.gravidade as number));
+    const membros = indices.map(i => ({ rankIndex: i, num: i + 1, rotulo: ranked[i].item.rotulo || '(sem descrição)' }));
+    const noPonto = sel != null && indices.some(i => sel.has(i));
     const quadDim = selectedQuadrant != null && quadrantOf(esforco, impacto2) !== selectedQuadrant;
-    const dimmed = (selectedRank != null && !isSelected) || quadDim;
+    const rotuloLider = membros[0].rotulo;
     return {
-      rankIndex: ri,
-      num: ri + 1,
-      xPct, yPct, size,
+      rankIndex: lider,
+      num: lider + 1,
+      membros,
+      contagem: indices.length,
+      xPct: posicaoNoEixo(esforco),
+      yPct: 100 - posicaoNoEixo(impacto2),
+      size: 22 + gravidade * 3.6,
       tier: priorizTier(x.prioriz),
-      tooltip: `${x.item.rotulo || '(sem descrição)'} — Priorização ${round2(x.prioriz)}`,
-      rotulo: x.item.rotulo || '(sem descrição)',
-      isSelected,
-      dimmed,
+      tooltip: indices.length === 1
+        ? `${rotuloLider} — Priorização ${round2(x.prioriz)}`
+        : `${indices.length} no mesmo ponto (esforço ${esforco}, impacto ${impacto2}): ${membros.map(m => m.rotulo).join('; ')}`,
+      rotulo: indices.length === 1 ? rotuloLider : `${rotuloLider} +${indices.length - 1}`,
+      isSelected: noPonto,
+      dimmed: (sel != null && !noPonto) || quadDim,
     };
   });
+}
+
+/** Quantas bolhas levam o nome escrito embaixo, sem precisar da lista. */
+export const ROTULOS_DIRETOS = 6;
+
+/**
+ * Rótulos que cabem: das primeiras bolhas (e da que está sob o mouse), na
+ * ordem do ranking, tirando a que cairia em cima de um rótulo já colocado —
+ * duas bolhas na mesma altura e a menos de um rótulo de distância brigariam
+ * pelo mesmo pedaço de tela. A perdedora continua com o nome no hover.
+ */
+export function rotulosQueCabem(points: MatrixPoint[], hoverRank: number | null): MatrixPoint[] {
+  const doHover = (pt: MatrixPoint) => hoverRank != null && pt.membros.some(m => m.rankIndex === hoverRank);
+  const candidatos = points
+    .filter(pt => !pt.dimmed && (pt.num <= ROTULOS_DIRETOS || doHover(pt)))
+    .sort((a, b) => (doHover(b) ? 1 : 0) - (doHover(a) ? 1 : 0) || a.num - b.num);
+  const colocados: MatrixPoint[] = [];
+  for (const pt of candidatos) {
+    const briga = colocados.some(o => Math.abs(o.xPct - pt.xPct) < 16 && Math.abs(o.yPct - pt.yPct) < 9);
+    if (!briga) colocados.push(pt);
+  }
+  return colocados;
 }
 
 export interface RankedListItem {

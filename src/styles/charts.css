@@ -531,9 +531,11 @@
 }
 
 .quad-tint-qw { --c: var(--quad-qw); left: 0; top: 0; background: var(--brand-soft); }
-.quad-tint-ga { --c: var(--quad-ga); right: 0; top: 0; }
-.quad-tint-bp { --c: var(--quad-bp); left: 0; bottom: 0; }
-.quad-tint-rv { --c: var(--quad-rv); right: 0; bottom: 0; }
+/* Só o Ganho rápido leva cor (azul): os outros três quadrantes ficam sem tinta,
+   senão a matriz vira um arco-íris e o quadrante que manda se perde. */
+.quad-tint-ga { --c: var(--quad-ga); right: 0; top: 0; background: transparent; }
+.quad-tint-bp { --c: var(--quad-bp); left: 0; bottom: 0; background: transparent; }
+.quad-tint-rv { --c: var(--quad-rv); right: 0; bottom: 0; background: transparent; }
 
 .matrix-divider-v,
 .matrix-divider-h {
@@ -632,12 +634,73 @@
   color: var(--ink-4);
 }
 
-.matrix-yaxis {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
+/* Eixos 1–5: grade fina, limite 2,5 mais firme e tracejado. */
+.matrix-grade {
+  position: absolute;
+  background: var(--line-hairline);
+  pointer-events: none;
 }
+
+.matrix-grade-v { top: 0; bottom: 0; width: 1px; }
+.matrix-grade-h { left: 0; right: 0; height: 1px; }
+
+.matrix-limite {
+  position: absolute;
+  left: calc(50% + var(--sp-1));
+  bottom: var(--sp-1);
+  font-size: var(--fs-3xs);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.matrix-tick-y {
+  position: absolute;
+  left: var(--sp-1);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.matrix-xaxis {
+  position: relative;
+  height: var(--sp-4);
+}
+
+.matrix-tick-x {
+  position: absolute;
+  top: var(--sp-1);
+  transform: translateX(-50%);
+}
+
+.matrix-axis-top {
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.04em;
+  color: var(--viz-axis);
+}
+
+/* Selo de contagem da bolha que reúne vários itens no mesmo ponto. */
+.matrix-bubble-n {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--sp-1);
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-full);
+  background: var(--ink-1);
+  color: var(--bg-surface);
+  font-size: var(--fs-3xs);
+  font-weight: var(--fw-bold);
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
+
+.matrix-rotulo[data-borda='dir'] { transform: translateX(-85%); }
+.matrix-rotulo[data-borda='esq'] { transform: translateX(-15%); }
+.matrix-rotulo[data-borda='dir'][data-acima] { transform: translate(-85%, -100%); }
+.matrix-rotulo[data-borda='esq'][data-acima] { transform: translate(-15%, -100%); }
 
 /* Bolha com anel de superfície de 2px — regra para marcas sobrepostas. */
 .matrix-bubble {
