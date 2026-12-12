@@ -28,7 +28,7 @@ const ana: Pessoa = { id: 'p1', nome: 'Ana', papel: '', area: '', dias_projeto_m
 const cabecalho = (titulo: ReactNode) => <div data-testid="cab">{titulo}</div>;
 
 function montar(records: StoredRiskRecord[], acoes: AcaoRisco[], extra: Partial<Parameters<typeof FilaRiscos>[0]> = {}) {
-  const onAtualizarRisco = vi.fn(async () => true);
+  const onAtualizarRisco = vi.fn(async (_id: string, _patch: object) => true);
   const onAbrirRisco = vi.fn();
   render(
     <FilaRiscos
@@ -97,7 +97,7 @@ describe('FilaRiscos', () => {
     const { onAtualizarRisco } = montar([a], [acao({ risco_id: a.id, status: 'concluida' })], {
       saveStatus: { [a.id]: 'conflict' },
     });
-    onAtualizarRisco.mockResolvedValueOnce(false as never);
+    onAtualizarRisco.mockResolvedValueOnce(false);
     fireEvent.click(screen.getByRole('button', { name: 'Declarar mitigado' }));
     const d = await screen.findByRole('dialog');
     fireEvent.click(within(d).getByRole('button', { name: 'Declarar mitigado' }));

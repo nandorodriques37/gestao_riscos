@@ -82,3 +82,40 @@
   .fila-celula::before { content: attr(data-rotulo) ': '; color: var(--ink-3); }
   .fila-acao { justify-content: flex-start; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Aba Pessoas: layout com painel lateral, barra de concentração, vagas */
+/* ------------------------------------------------------------------ */
+.pessoas-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--sp-5); align-items: start; }
+.pessoas-principal { min-width: 0; display: grid; gap: var(--sp-3); }
+.pessoas-sem-trabalho { color: var(--ink-3); font-size: var(--fs-sm); }
+
+.concentracao { background: var(--bg-surface); border: 1px solid var(--line-hairline); border-radius: var(--r-card); box-shadow: var(--elev-1); padding: var(--sp-4); display: grid; gap: var(--sp-3); }
+.concentracao-titulo { font-weight: var(--fw-bold); color: var(--ink-1); }
+.concentracao-sub { font-weight: var(--fw-regular); color: var(--ink-3); }
+.concentracao-barra { display: flex; gap: var(--viz-gap); height: var(--viz-bar-h); }
+.concentracao-fatia { --c: var(--ink-3); flex-basis: 0; min-width: var(--sp-2); display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--c); border-radius: var(--r-xs); color: var(--ink-on-solid); font-size: var(--fs-xs); }
+.concentracao-fatia[data-posicao='0'], .concentracao-legenda li[data-posicao='0'] { --c: var(--brand); }
+.concentracao-fatia[data-posicao='1'], .concentracao-legenda li[data-posicao='1'] { --c: var(--ink-2); }
+.concentracao-fatia[data-posicao='2'], .concentracao-legenda li[data-posicao='2'] { --c: var(--ink-3); }
+.concentracao-fatia[data-posicao='3'], .concentracao-legenda li[data-posicao='3'] { --c: var(--ink-4); }
+.concentracao-fatia[data-posicao='4'], .concentracao-legenda li[data-posicao='4'] { --c: var(--line-strong); }
+.concentracao-fatia[data-posicao='5'], .concentracao-legenda li[data-posicao='5'] { --c: var(--line-border); }
+/* Sem dono é lacuna, não pessoa: contorno tracejado em vez de preenchimento. */
+.concentracao-fatia[data-sem-dono] { background: transparent; border: 1px dashed var(--ink-3); color: var(--ink-2); }
+.concentracao-legenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); color: var(--ink-1); }
+.concentracao-legenda li { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.concentracao-chave { width: var(--sp-3); height: var(--sp-3); border-radius: var(--r-xs); background: var(--c, var(--ink-3)); }
+.concentracao-legenda li[data-sem-dono] .concentracao-chave { background: transparent; border: 1px dashed var(--ink-3); }
+.concentracao-n { color: var(--ink-3); }
+
+.vagas-agora { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.vagas-agora-quadros { display: inline-flex; gap: var(--sp-1); }
+.vagas-agora-quadros i { width: var(--sp-3); height: var(--sp-3); border-radius: var(--r-xs); border: 1px dashed var(--ink-3); }
+.vagas-agora-quadros i[data-ocupada='true'] { background: var(--brand); border: 1px solid var(--brand); }
+.vagas-agora-texto { color: var(--ink-3); font-size: var(--fs-sm); }
+.vagas-agora[data-cheio] .vagas-agora-texto { color: var(--ink-1); font-weight: var(--fw-bold); }
+
+@media (max-width: 960px) {
+  .pessoas-layout { grid-template-columns: minmax(0, 1fr); }
+}

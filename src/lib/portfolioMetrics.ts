@@ -363,6 +363,64 @@ export function cargaPorPessoa(
 }
 
 /* ------------------------------------------------------------------ */
+/* Concentração do portfólio                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Status que contam como iniciativa "ativa" na pergunta de concentração: o que
+ * foi aprovado ou está sendo tocado. `pausada` fica de fora de propósito — é a
+ * pergunta "de quem depende o que está andando", e uma iniciativa parada não
+ * anda. (`iniciativaAtiva`, que alimenta carga e capacidade, é outra pergunta
+ * e inclui a pausada.)
+ */
+export const STATUS_CONCENTRACAO: readonly StatusIniciativa[] = ['aprovada', 'em_execucao'];
+
+export interface FatiaDeDono {
+  /** `null` = as iniciativas sem dono. */
+  pessoa: Pessoa | null;
+  n: number;
+}
+
+export interface ConcentracaoIniciativas {
+  /** Iniciativas aprovadas ou em execução. */
+  total: number;
+  /** Quem tem alguma, da maior fatia para a menor (empate pelo nome). Sem a fatia "sem dono". */
+  porDono: FatiaDeDono[];
+  semDono: number;
+  /** Maior fatia com dono, ou null quando ninguém é dono de nada. */
+  lider: FatiaDeDono | null;
+  /** Fatia do líder no total, 0–100 inteiro. */
+  pctLider: number;
+  /** Os dois seguintes, para a frase "são os próximos naturais". */
+  proximos: FatiaDeDono[];
+}
+
+/** De quem é cada iniciativa ativa — a base da barra de concentração da aba Pessoas. */
+export function concentracaoDeIniciativas(
+  iniciativas: Iniciativa[], pessoas: Pessoa[],
+): ConcentracaoIniciativas {
+  const ativas = iniciativas.filter(i => STATUS_CONCENTRACAO.includes(i.status));
+  const porId = new Map(pessoas.map(p => [p.id, p]));
+  const contagem = new Map<string, number>();
+  let semDono = 0;
+  for (const i of ativas) {
+    // Dono que a lista de pessoas não conhece é dono que ninguém enxerga: conta como sem dono.
+    if (i.dono_id && porId.has(i.dono_id)) contagem.set(i.dono_id, (contagem.get(i.dono_id) ?? 0) + 1);
+    else semDono++;
+  }
+  const porDono: FatiaDeDono[] = [...contagem.entries()]
+    .map(([id, n]) => ({ pessoa: porId.get(id)!, n }))
+    .sort((a, b) => b.n - a.n || a.pessoa!.nome.localeCompare(b.pessoa!.nome, 'pt-BR'));
+  const total = ativas.length;
+  const lider = porDono[0] ?? null;
+  return {
+    total, porDono, semDono, lider,
+    pctLider: lider && total > 0 ? Math.round((lider.n / total) * 100) : 0,
+    proximos: porDono.slice(1, 3),
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Zumbis e cobertura de objetivo                                      */
 /* ------------------------------------------------------------------ */
 

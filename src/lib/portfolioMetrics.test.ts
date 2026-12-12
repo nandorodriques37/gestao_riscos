@@ -11,7 +11,7 @@ import {
   riscosPorObjetivo, riscosSemObjetivo, cadeiaQuebrada, fluxoDaCadeia,
   impactoDoObjetivo, ameacasDoObjetivo, ameacasSomadas, riscosMapeados, estadoDaAmeaca,
   LIMITE_WIP, DIAS_PARA_ZUMBI,
-  filaDeDecisao, andamentoDoTratamento, donoDoRisco, faltamDadosDosRiscos, riscosSemTratamento,
+  concentracaoDeIniciativas, filaDeDecisao, andamentoDoTratamento, donoDoRisco, faltamDadosDosRiscos, riscosSemTratamento,
   type TrabalhoParaSaude,
 } from './portfolioMetrics';
 
@@ -1425,5 +1425,55 @@ describe('donoDoRisco e faltamDadosDosRiscos', () => {
     const emBranco = risco({ risco: '' });
     const f = faltamDadosDosRiscos([completo, vazio, emBranco], [], nomes);
     expect(f).toEqual({ total: 2, semNota: 1, semResposta: 1, semDono: 1, semExposicao: 1 });
+  });
+});
+
+describe('concentracaoDeIniciativas', () => {
+  it('conta só aprovadas e em execução, por dono, com o líder e os próximos', () => {
+    const joao = pessoa({ nome: 'João Fernando' });
+    const kauan = pessoa({ nome: 'Kauan' });
+    const hugo = pessoa({ nome: 'Hugo' });
+    const inis = [
+      ...Array.from({ length: 3 }, () => iniciativa({ dono_id: joao.id, status: 'em_execucao' })),
+      iniciativa({ dono_id: joao.id, status: 'aprovada' }),
+      iniciativa({ dono_id: kauan.id, status: 'aprovada' }),
+      iniciativa({ dono_id: kauan.id, status: 'em_execucao' }),
+      iniciativa({ dono_id: hugo.id, status: 'em_execucao' }),
+      iniciativa({ dono_id: null, status: 'aprovada' }),
+      // fora da conta: parada, concluída e backlog
+      iniciativa({ dono_id: hugo.id, status: 'pausada' }),
+      iniciativa({ dono_id: hugo.id, status: 'concluida' }),
+      iniciativa({ dono_id: hugo.id, status: 'backlog' }),
+    ];
+    const c = concentracaoDeIniciativas(inis, [hugo, kauan, joao]);
+    expect(c.total).toBe(8);
+    expect(c.semDono).toBe(1);
+    expect(c.lider?.pessoa?.nome).toBe('João Fernando');
+    expect(c.lider?.n).toBe(4);
+    expect(c.pctLider).toBe(50);
+    expect(c.porDono.map(f => [f.pessoa?.nome, f.n])).toEqual([['João Fernando', 4], ['Kauan', 2], ['Hugo', 1]]);
+    expect(c.proximos.map(f => f.pessoa?.nome)).toEqual(['Kauan', 'Hugo']);
+  });
+
+  it('dono que não está na lista conta como sem dono; ninguém com dono não tem líder', () => {
+    const c = concentracaoDeIniciativas([
+      iniciativa({ dono_id: 'fantasma', status: 'em_execucao' }), iniciativa({ dono_id: null, status: 'aprovada' }),
+    ], []);
+    expect(c.total).toBe(2);
+    expect(c.semDono).toBe(2);
+    expect(c.lider).toBeNull();
+    expect(c.pctLider).toBe(0);
+  });
+
+  it('sem iniciativa ativa, tudo zerado', () => {
+    expect(concentracaoDeIniciativas([], []).total).toBe(0);
+  });
+
+  it('empate no topo desempata pelo nome, para o título não dançar', () => {
+    const b = pessoa({ nome: 'Bia' }); const a = pessoa({ nome: 'Ana' });
+    const c = concentracaoDeIniciativas([
+      iniciativa({ dono_id: b.id, status: 'aprovada' }), iniciativa({ dono_id: a.id, status: 'aprovada' }),
+    ], [b, a]);
+    expect(c.lider?.pessoa?.nome).toBe('Ana');
   });
 });
