@@ -962,3 +962,10 @@
 .color-legend-swatch[data-redondo] {
   border-radius: 50%;
 }
+
+/* Celular: 24 bolhas em ~330px não deixam espaço para nome. Menores e sem rótulo
+   embaixo (a lista logo abaixo traz o nome; o hover cruzado continua). */
+@media (max-width: 760px) {
+  .matrix-bubble { scale: 0.72; }
+  .matrix-rotulo { display: none; }
+}

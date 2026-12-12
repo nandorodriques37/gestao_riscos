@@ -64,7 +64,8 @@ a.nota-tarefa-chip:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2);
-  margin: 0 0 var(--sp-3);
+  margin: 0;
+  padding: 0 var(--nota-margem-dir) var(--sp-3) var(--nota-margem-esq);
   font-size: var(--fs-sm);
 }
 
