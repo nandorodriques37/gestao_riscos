@@ -466,6 +466,12 @@ export function IniciativasTab({
                       {marco && (dataPlanoMarco(marco)
                         ? <small>{formatarData(dataPlanoMarco(marco))}</small>
                         : <button type="button" className="link-ini ini-definir-data" onClick={() => setMarcoSemData(marco)}>definir data →</button>)}
+                      {(() => {
+                        const semData = lista.find(m => m.status === 'previsto' && !dataPlanoMarco(m));
+                        return semData && semData.id !== marco?.id
+                          ? <button type="button" className="link-ini ini-definir-data" onClick={() => setMarcoSemData(semData)}>“{semData.nome || 'Marco'}”: definir data →</button>
+                          : null;
+                      })()}
                       {atencao.has(i.id) && <span className="badge" data-badge="atencao">{saude.atrasadas.some(a => a.id === i.id) ? 'Marco vencido' : 'Sem marco'}</span>}
                     </div>
                     <div className="ini-row-cell" data-label="Prioridade" title="Impacto ÷ esforço + gravidade, de 1,2 a 10. Quanto maior, maior a prioridade.">
@@ -488,7 +494,7 @@ export function IniciativasTab({
         <Insight>
           {sugestao.kind === 'atrasada' && <>
             <b>{plural(sugestao.n, 'iniciativa com marco vencido', 'iniciativas com marco vencido')}</b>.
-            {' '}Comece por <b>{sugestao.iniciativa.nome || 'iniciativa sem nome'}</b>: o marco “{sugestao.marco.nome || 'sem nome'}” venceu há <b>{plural(sugestao.dias, 'dia', 'dias')}</b>.
+            {' '}O mais antigo é de <b>{sugestao.iniciativa.nome || 'iniciativa sem nome'}</b>: o marco “{sugestao.marco.nome || 'sem nome'}” venceu há <b>{plural(sugestao.dias, 'dia', 'dias')}</b>.
           </>}
           {sugestao.kind === 'sem_marco' && <>
             <b>{plural(sugestao.n, 'iniciativa ativa sem marco', 'iniciativas ativas sem marco')}</b>.

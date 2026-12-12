@@ -32,7 +32,7 @@
    triângulo laranja = atrasado · tracejado = cancelado. */
 .marco-stepper { display: inline-flex; gap: var(--sp-1); align-items: center; }
 .marco-stepper-n { margin-left: var(--sp-1); font-size: var(--fs-2xs); color: var(--ink-3); }
-.marco-quad { --q: 10px; position: relative; flex: none; display: inline-grid; place-items: center; width: var(--q); height: var(--q); box-sizing: border-box; border: 1.5px solid var(--ink-3); border-radius: var(--r-xs); background: transparent; }
+.marco-quad { --q: 12px; position: relative; flex: none; display: inline-grid; place-items: center; width: var(--q); height: var(--q); box-sizing: border-box; border: 1.5px solid var(--ink-3); border-radius: var(--r-xs); background: transparent; }
 .marco-quad-n { font-size: var(--fs-2xs); font-weight: var(--fw-bold); line-height: 1; color: var(--ink-2); }
 .marco-quad[data-forma='entregue'] { border-color: var(--badge-ok); background: var(--badge-ok); }
 .marco-quad[data-forma='entregue'] .marco-quad-n { color: var(--ink-on-solid); }
