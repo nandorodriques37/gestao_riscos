@@ -4,10 +4,14 @@ Instruções persistentes para implementar e evoluir este projeto.
 
 ## O que é
 App web de página única para **direção e execução**, organizado pela cadeia
-**objetivo → iniciativa → risco → tarefa**. Nove destinos no trilho: oito em
-três grupos — Direção (Painel, Objetivos, Iniciativas, Priorização), Risco
-(Riscos) e Execução (Tarefas, Pessoas, Anotações) — mais a Triagem temporária
-da migração.
+**objetivo → iniciativa → risco → tarefa**. Oito destinos no trilho, em três
+grupos — Direção (Painel, Objetivos, Iniciativas, Priorização), Risco (Riscos) e
+Execução (Tarefas, Pessoas, Anotações) — mais a Triagem temporária da migração,
+que só entra no menu enquanto a fila tem item, há promoção pendente, a migração
+não começou ou `#tab=triagem` está aberto (`triagemNoMenu`, `lib/triagem.ts`).
+Com a fila zerada ela vira a faixa `FaixaTriagem` no topo de Tarefas. Riscos
+abre na **Fila de decisão** (`RegistroTab/FilaRiscos.tsx`: pronto para fechar,
+sem tratamento, em tratamento, mitigado, aceito).
 
 O **Painel** abre com uma faixa de cinco números sob o título (valor em jogo,
 marcos no prazo, quem está mais carregado, iniciativas paradas, exposição ainda
@@ -173,8 +177,8 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   `pessoaDoAutor`), lida pela Lista, pelo Quadro e pelo filtro. **Sem dono é
   `dono_id` nulo** — a régua de `saudeTrabalho`, para o grupo bater com o "N
   sem dono" do título; linha legada só com `responsavel` em texto cai ali, e
-  não vira um segundo "Derylson". Ordem dos grupos: atrasadas, GUT crítico
-  (`prioridadeLabel`), nome; "Sem dono" sempre no fim, em `--coral-texto`.
+  não vira um segundo "Derylson". Ordem dos grupos: atrasadas, risco crítico
+  (`sinais`), nome; "Sem dono" sempre no fim, em `--coral-texto`.
   - **Filtro de pessoas** (`FiltroPessoas`): lista vazia = todas, como o de
     status; `alternarDono` faz "todas menos ela" e volta ao vazio quando todas
     ficam marcadas (por isso não há "Limpar"). Vive em `useSessionState`, não
@@ -217,7 +221,44 @@ O visual é governado por **tokens**, não por hex soltos. Fonte da verdade:
 `src/styles/tokens.css`. Os demais arquivos de `src/styles/` são importados por `App.css`; `fluidez.css` complementa os formulários e
 vínculos após as regras existentes.
 
-### Identidade Pague Menos (redesign de 10/2026)
+### Identidade Atlas (redesign de 12/2026) — VALE sobre a seção seguinte
+A seção "Identidade Pague Menos" abaixo é a base anterior. **Onde divergir, vale
+esta.** Mantêm-se: tokens em `tokens.css` com `light-dark()`, três estados
+`data-theme`, nenhum hex fora dos tokens, `--sp-*`/`--fs-*`, anel de foco
+sólido, `useConfirmacao`, `data-tier`/`data-badge`/`data-accent`, um primitivo
+por papel, as regras de `transform`/`dvh`/`min-width: 0`.
+- **Fontes:** Bricolage Grotesque (títulos e cifras, `--font-display`) e Hanken
+  Grotesk (texto), auto-hospedadas por `@fontsource-variable/*`. Montserrat saiu.
+- **Claro é o padrão; escuro é alternativo.** Cartão branco, borda 1px, raio 14,
+  **sem sombra, degradê ou vidro** (`--elev-1: none`). Botão primário e rail em
+  petróleo (`--brand-core`); no escuro o primário vira petróleo claro.
+- **Camadas da cadeia:** objetivo verde, iniciativa azul, risco roxo, trabalho
+  âmbar (âmbar só como marca gráfica; texto usa `--camada-trabalho-texto`).
+- **Alerta é laranja** (`--alerta`, `--alerta-texto`, `--alerta-fundo`); `--brand-red`
+  e `--coral-*` são aliases dele. Só para atraso, perda ou elo partido. O laranja
+  `#C8401A` não passa AA como texto sobre a página: só preenchimento e texto grande.
+- **Criticidade** = quatro barras crescentes numa cor mais a palavra
+  (`common/Criticidade.tsx`); faixas e fórmulas inalteradas. **Estado de tarefa**
+  por forma e palavra (`common/EstadoTarefa.tsx`).
+- **Primitivos novos:** `FaixaGrupo` (todo agrupamento: Painel, Tarefas, Riscos),
+  `FaltamDados` (lista de campos em branco, alimentada por `lib/faltamDados.ts`;
+  substitui `Kpi vazio`, que não existe mais), `Insight` = "Comece por aqui".
+  KPIs são um painel dividido por filetes, não cartões soltos.
+- **Fila de tarefas substitui a GUT.** `fila` = agora | proximo | depois
+  (`lib/filaTarefas.ts`); no máximo `LIMITE_AGORA` (3) tarefas "Agora" por pessoa
+  — o servidor recusa a quarta com 422 `limite_agora`. Sinais automáticos
+  (`sinaisDaTarefa`): atrasada, vence em 7 dias, mitiga risco crítico. Tarefa
+  livre exige dono e prazo na criação. A GUT saiu da interface, do tipo `Task`,
+  do servidor e do CSV; as colunas físicas `tasks.g/u/t` só somem pelo script
+  `scripts/apagar-gut.ts --confirmo` (`api/_apagarGut.ts`), **que nunca roda
+  sozinho** e exige backup. Lista abre agrupada por Fila (`listGroupBy.v2`).
+- **Anotações:** "→ tarefa" no bloco cria tarefa (dono, prazo e fila) e deixa o
+  nó `TarefaChip` no documento; a página pode ligar-se a objetivo, iniciativa ou
+  risco (`vinculo_tipo`/`vinculo_id`, validado em `validarNota`).
+- **Pendente do redesign:** marcos em quadradinhos nas Iniciativas, matriz de
+  Priorização em dispersão real, restyle de `modal.css`, `kanban.css` e `notas*.css`.
+
+### Identidade Pague Menos (redesign de 10/2026 — superada pelo Atlas onde divergir)
 A tese: o app é um **registro de governança** — guarda decisões, cobra donos e
 mede promessa contra entrega — com a linguagem visual do sistema Pague Menos:
 **azul é estrutura, coral é alerta**, Montserrat, cantos arredondados como o
