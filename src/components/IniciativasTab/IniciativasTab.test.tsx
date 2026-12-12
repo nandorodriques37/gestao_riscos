@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { IniciativasTab } from './IniciativasTab';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import type { Iniciativa, Marco } from '../../types';
-import { proximoMarco } from './iniciativasUi';
+import { proximoMarco, comecePorAqui } from './iniciativasUi';
+import { formaDoMarco } from '../../lib/marcos';
 vi.mock('../common/Historico', () => ({ Historico: () => null }));
 beforeEach(() => { sessionStorage.clear(); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -40,7 +41,7 @@ it('indicadores filtram e grupos podem ser recolhidos', () => {
   fireEvent.click(screen.getByRole('button', { name: /Concluídas/ }));
   expect(screen.getByRole('button', { name: 'Rever pedidos' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Reformular BI de rupturas' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /Disponibilidade.*iniciativa/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Recolher Disponibilidade/ }));
   expect(screen.queryByRole('button', { name: 'Rever pedidos' })).toBeNull();
 });
 it('próximo marco exclui entregues e cancelados e usa plano atual antes do original', () => {
@@ -52,4 +53,31 @@ it('próximo marco exclui entregues e cancelados e usa plano atual antes do orig
   ] as Marco[];
   expect(proximoMarco(marcos, 'a')?.id).toBe('3');
   expect(proximoMarco(marcos, 'b')).toBeUndefined();
+});
+
+it('forma do marco: atrasado vence, o próximo pendente é em curso', () => {
+  const m = (o: Partial<Marco>) => ({ id: 'x', iniciativa_id: 'a', nome: 'm', status: 'previsto', data_plano_original: '2999-01-01', ...o }) as Marco;
+  expect(formaDoMarco(m({ status: 'entregue' }), '2026-12-12', 'x')).toBe('entregue');
+  expect(formaDoMarco(m({}), '2026-12-12', 'x')).toBe('em_curso');
+  expect(formaDoMarco(m({}), '2026-12-12', 'outro')).toBe('previsto');
+  expect(formaDoMarco(m({ data_plano_original: '2020-01-01' }), '2026-12-12', 'x')).toBe('atrasado');
+});
+it('comece por aqui: vencido primeiro, depois sem marco, sem data e próximo', () => {
+  const base = { iniciativas, hoje: '2026-12-12' };
+  const venc = { id: 'v', iniciativa_id: 'a', nome: 'Vencido', status: 'previsto', data_plano_original: '2026-12-02' } as Marco;
+  const r = comecePorAqui({ ...base, marcos: [venc], atrasadas: [iniciativas[0]], semMarco: [iniciativas[1]] });
+  expect(r).toMatchObject({ kind: 'atrasada', dias: 10 });
+  expect(comecePorAqui({ ...base, marcos: [], atrasadas: [], semMarco: [iniciativas[1]] })).toMatchObject({ kind: 'sem_marco' });
+  const semData = { id: 's', iniciativa_id: 'a', nome: 'S', status: 'previsto' } as Marco;
+  expect(comecePorAqui({ ...base, marcos: [semData], atrasadas: [], semMarco: [] })).toMatchObject({ kind: 'sem_data' });
+  const prox = { id: 'p', iniciativa_id: 'a', nome: 'P', status: 'previsto', data_plano_original: '2027-01-01' } as Marco;
+  expect(comecePorAqui({ ...base, marcos: [prox], atrasadas: [], semMarco: [] })).toMatchObject({ kind: 'proximo', data: '2027-01-01' });
+  expect(comecePorAqui({ ...base, marcos: [], atrasadas: [], semMarco: [] })).toBeNull();
+});
+it('marco sem data oferece "definir data" na linha e abre o modal do marco', () => {
+  const comMarco = { ...pf, portfolio: { ...pf.portfolio, marcos: [{ id: 'm1', iniciativa_id: 'a', nome: 'Entrega X', status: 'previsto', data_plano_original: null, data_plano_atual: null, version: 1 }] } } as unknown as UsePortfolio;
+  render(<IniciativasTab riscos={[]} pf={comMarco} selecionada={null} onSelecionar={vi.fn()} onAbrirRisco={vi.fn()} />);
+  const links = screen.getAllByRole('button', { name: /definir data/ });
+  fireEvent.click(links[0]);
+  expect(screen.getByRole('dialog')).toBeTruthy();
 });
