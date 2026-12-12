@@ -5,9 +5,6 @@ import {
   type Announcements, type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core';
 import type { EnrichedTaskRow } from '../../lib/taskRows';
-import type { TierKind } from '../../lib/calculations';
-import { gutTier } from '../../lib/taskCalculations';
-import { PRIORITY_BANDS, SEM_NOTA } from '../../lib/taskPriority';
 import { TASK_STATUSES } from '../../types';
 import type { KanbanGroupBy } from '../../lib/uiPrefs';
 import { KanbanColumn } from './KanbanColumn';
@@ -15,7 +12,11 @@ import { KanbanCard, KanbanCardFace } from './KanbanCard';
 import type { MoveOption } from './MoveMenu';
 import type { Pessoa, TaskStatus } from '../../types';
 import { agruparPorDono, grupoDaLinha, type OpcaoDono } from '../../lib/agrupamentoDono';
+import { colunasDaFila, compararNaFaixa } from '../../lib/agrupamentoFila';
+import { FILAS } from '../../lib/filaTarefas';
+import { ATALHO_FILA, ROTULO_FILA } from '../../lib/filaRotulos';
 import { plural } from '../../lib/portfolioLabels';
+import type { AoDeclararDono, AoMudarFila } from './FilaControles';
 
 interface TarefasKanbanProps {
   rows: EnrichedTaskRow[];
@@ -35,60 +36,61 @@ interface TarefasKanbanProps {
   opcoesDono: OpcaoDono[];
   /** Mudança de status pelo menu, quando a coluna não é o status. */
   onStatus: (idx: number, status: TaskStatus) => void;
+  /** Troca de fila (menu ⋯ e teclas 1·2·3) e "Declarar dono" no card. */
+  onFila: AoMudarFila;
+  onDono: AoDeclararDono;
+  /**
+   * Todas as tarefas do quadro, antes de busca e filtros, para as vagas do
+   * Agora de cada pessoa na coluna por responsável.
+   */
+  todas?: readonly EnrichedTaskRow[];
 }
 
 interface Column {
   id: string;
   label: string;
-  tier?: TierKind;
   rows: EnrichedTaskRow[];
-  /** Linha de apoio do cabeçalho (atrasadas, GUT crítico). */
+  /** Linha de apoio do cabeçalho (atrasadas, risco crítico). */
   sub?: string;
   semDono?: boolean;
 }
 
-const TIER_POR_FAIXA: Record<string, TierKind> = {
-  'Crítica': 'critico',
-  'Alta': 'alto',
-  'Média': 'medio',
-  'Baixa': 'baixo',
-  [SEM_NOTA]: 'null',
-};
-
-/** GUT decrescente; tarefa sem nota vai para o fim. Mesma ordem padrão da tabela. */
-function porGutDesc(a: EnrichedTaskRow, b: EnrichedTaskRow): number {
-  if (a.gut == null && b.gut == null) return 0;
-  if (a.gut == null) return 1;
-  if (b.gut == null) return -1;
-  return b.gut - a.gut;
-}
-
-function buildColumns(rows: EnrichedTaskRow[], groupBy: KanbanGroupBy, pessoas: Pessoa[]): Column[] {
-  const ordenadas = rows.slice().sort(porGutDesc);
+function buildColumns(
+  rows: EnrichedTaskRow[], groupBy: KanbanGroupBy, pessoas: Pessoa[], todas: readonly EnrichedTaskRow[],
+): Column[] {
+  // Dentro de cada coluna, o que pede atenção primeiro: mais sinais, depois o
+  // prazo mais próximo — a mesma ordem de trabalho da Lista agrupada por fila.
+  const ordenadas = rows.slice().sort(compararNaFaixa);
 
   // Uma coluna por pessoa que tem tarefa na tela, na ordem da Lista agrupada:
   // mais atrasadas primeiro, "Sem dono" no fim. Quem não tem tarefa não vira
   // coluna vazia — recebe pelo menu ⋯ do card.
   if (groupBy === 'responsavel') {
-    return agruparPorDono(ordenadas, pessoas).map(g => ({
+    return agruparPorDono(ordenadas, pessoas, todas).map(g => ({
       id: g.id,
       label: g.nome,
       rows: g.linhas,
       semDono: g.semDono,
       sub: [
         g.atrasadas > 0 ? plural(g.atrasadas, 'atrasada', 'atrasadas') : '',
-        g.criticas > 0 ? `${g.criticas} GUT crítico` : '',
+        g.riscoCritico > 0 ? `${g.riscoCritico} risco crítico` : '',
+        g.agora ? (g.agora.cheio ? 'Agora cheio' : `Agora ${g.agora.ocupadas} de ${g.agora.limite}`) : '',
       ].filter(Boolean).join(' · ') || undefined,
     }));
   }
 
-  if (groupBy === 'prioridade') {
-    const ids = [...PRIORITY_BANDS, SEM_NOTA];
-    return ids.map(id => ({
-      id,
-      label: id,
-      tier: TIER_POR_FAIXA[id],
-      rows: ordenadas.filter(r => (r.prioridade ?? SEM_NOTA) === id),
+  // Três colunas fixas, mesmo vazias: cada uma é um destino de drop, e o Agora
+  // vazio é informação ("ninguém está tocando nada agora").
+  if (groupBy === 'fila') {
+    const porFaixa = colunasDaFila(ordenadas);
+    return FILAS.map(f => ({
+      id: f,
+      label: ROTULO_FILA[f],
+      rows: porFaixa[f],
+      sub: [
+        porFaixa[f].filter(r => r.atrasada).length > 0
+          ? plural(porFaixa[f].filter(r => r.atrasada).length, 'atrasada', 'atrasadas') : '',
+      ].filter(Boolean).join(' · ') || undefined,
     }));
   }
 
@@ -106,21 +108,22 @@ function buildColumns(rows: EnrichedTaskRow[], groupBy: KanbanGroupBy, pessoas: 
 }
 
 /** Coluna vazia diz o que o drop vai fazer, não só que está vazia. */
-function dicaDeDrop(groupBy: KanbanGroupBy, id: string, label: string): string {
+function dicaDeDrop(groupBy: KanbanGroupBy, label: string): string {
   if (groupBy === 'responsavel') return `Solte aqui para passar a tarefa para ${label}`;
   if (groupBy === 'status') return `Solte aqui para marcar como ${label}`;
-  if (id === SEM_NOTA) return 'Solte aqui para apagar as notas G, U e T';
-  return `Solte aqui para priorizar como ${label}`;
+  return `Solte aqui para mover para ${label}`;
 }
 
 const instrucoes = {
   draggable:
     'Para mover a tarefa, arraste o card até outra coluna. '
-    + 'Sem mouse, use o botão de reticências do card e escolha o destino.',
+    + 'Sem mouse, use o botão de reticências do card e escolha o destino, '
+    + 'ou, com o card focado, as teclas 1, 2 e 3 para Agora, Próximo e Depois.',
 };
 
 export function TarefasKanban({
   rows, groupBy, onMove, onOpen, onToggleConcluida, onAdd, onDraggingChange, pessoas, opcoesDono, onStatus,
+  onFila, onDono, todas = rows,
 }: TarefasKanbanProps) {
   const [draggingIdx, setDraggingIdx] = useState<number | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -149,14 +152,15 @@ export function TarefasKanban({
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
   );
 
-  const columns = useMemo(() => buildColumns(rows, groupBy, pessoas), [rows, groupBy, pessoas]);
+  const columns = useMemo(() => buildColumns(rows, groupBy, pessoas, todas), [rows, groupBy, pessoas, todas]);
   const porResponsavel = groupBy === 'responsavel';
+  const porFila = groupBy === 'fila';
 
   const moveOptions: MoveOption[] = useMemo(
     () => (porResponsavel
       ? opcoesDono.map(o => ({ id: o.id, label: o.nome }))
-      : columns.map(c => ({ id: c.id, label: c.label }))),
-    [porResponsavel, opcoesDono, columns],
+      : columns.map(c => ({ id: c.id, label: c.label, atalho: porFila ? ATALHO_FILA[c.id as keyof typeof ATALHO_FILA] : undefined }))),
+    [porResponsavel, porFila, opcoesDono, columns],
   );
 
   // O leitor de tela anuncia a coluna pelo nome, não pelo id (que é um uuid
@@ -167,7 +171,7 @@ export function TarefasKanban({
 
   function colunaDe(row: EnrichedTaskRow): string {
     if (groupBy === 'responsavel') return grupoDaLinha(row);
-    return groupBy === 'prioridade' ? row.prioridade ?? SEM_NOTA : row.normSt;
+    return groupBy === 'fila' ? row.fila : row.normSt;
   }
 
   function handleDragStart(e: DragStartEvent) {
@@ -219,11 +223,10 @@ export function TarefasKanban({
             key={col.id}
             id={col.id}
             label={col.label}
-            tier={col.tier}
             sub={col.sub}
             semDono={col.semDono}
             count={col.rows.length}
-            emptyHint={dicaDeDrop(groupBy, col.id, col.label)}
+            emptyHint={dicaDeDrop(groupBy, col.label)}
             onAdd={onAdd}
           >
             {col.rows.map(row => (
@@ -237,6 +240,10 @@ export function TarefasKanban({
                 onStatus={porResponsavel ? onStatus : undefined}
                 onOpen={onOpen}
                 onToggleConcluida={onToggleConcluida}
+                onFila={onFila}
+                onDono={onDono}
+                pessoas={pessoas}
+                porFila={porFila}
               />
             ))}
           </KanbanColumn>
@@ -246,7 +253,7 @@ export function TarefasKanban({
       {/* O card levantado; o original fica no lugar, esmaecido, servindo de espaço reservado. */}
       <DragOverlay dropAnimation={null}>
         {draggingRow && (
-          <div className="kanban-card kanban-card-overlay" data-tier={gutTier(draggingRow.gut)}>
+          <div className="kanban-card kanban-card-overlay" data-tier={draggingRow.sinais.includes('risco_critico') ? 'critico' : undefined}>
             <KanbanCardFace
               row={draggingRow}
               currentColumnId={colunaDe(draggingRow)}
@@ -254,6 +261,10 @@ export function TarefasKanban({
               moveTitulo={porResponsavel ? 'Passar para' : 'Mover para'}
               onMove={onMove}
               onToggleConcluida={onToggleConcluida}
+              onFila={onFila}
+              onDono={onDono}
+              pessoas={pessoas}
+              porFila={porFila}
             />
           </div>
         )}

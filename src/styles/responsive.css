@@ -186,9 +186,8 @@
     width: 100%;
   }
 
-  /* Duas linhas de subtítulo, no máximo. O da aba Tarefas explica a fórmula GUT
-     em quatro linhas — 90px de prosa antes do primeiro dado, e logo abaixo dele
-     está o botão "Guia GUT", que explica a mesma coisa melhor e sob demanda. Os
+  /* Duas linhas de subtítulo, no máximo. O da aba Tarefas explicava a fórmula
+     em quatro linhas — 90px de prosa antes do primeiro dado. Os
      subtítulos curtos ("62 registros · clique em uma linha para editar") não
      mudam; o texto inteiro continua no DOM para o leitor de tela. */
   .page-subtitle {
@@ -432,33 +431,11 @@
   .legend-status-row {
     gap: var(--sp-4);
   }
-
-  /* O guia GUT vira folha inferior. Antes só virava `fixed` com `top: auto` e
-     sem `bottom` — o que mantém a posição estática do popover, ou seja, o
-     painel ancorava onde o botão estivesse e podia nascer cortado no meio da
-     tela. Aqui ele tem os quatro lados. */
-  .gut-guide-panel {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    top: auto;
-    width: auto;
-    max-width: none;
-    max-height: 80dvh;
-    overflow-y: auto;
-    border-radius: var(--r-float) var(--r-float) 0 0;
-    box-shadow: var(--elev-3);
-    padding-bottom: max(var(--sp-4), env(safe-area-inset-bottom));
-    /* Acima da barra de navegação, que também é fixa na base. */
-    z-index: 45;
-  }
 }
 
 @media (max-width: 560px) {
   /* Duas colunas de campo com rótulo não cabem: "Resultado esperado" e
-     "Responsável" viram duas palavras por linha. A trinca G/U/T (grid-4)
-     continua em duas — ver acima. */
+     "Responsável" viram duas palavras por linha. */
   .modal-grid-3 {
     grid-template-columns: 1fr;
   }

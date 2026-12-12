@@ -1,13 +1,15 @@
 import { useDraggable } from '@dnd-kit/core';
 import type { EnrichedTaskRow } from '../../lib/taskRows';
 import { initials } from '../../lib/taskRows';
-import { gutTier, taskStatusKind } from '../../lib/taskCalculations';
+import { taskStatusKind } from '../../lib/taskCalculations';
 import { onActivateKey } from '../../lib/a11y';
 import { MoveMenu, type MoveOption } from './MoveMenu';
 import { AnexosBadge } from './AnexosBadge';
 import { VinculoChip } from './VinculoChip';
 import { PrazoCell } from './PrazoCell';
-import type { TaskStatus } from '../../types';
+import { DeclararDono, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
+import { DICA_ATALHOS_FILA, filaDaTecla, ROTULO_FILA } from '../../lib/filaRotulos';
+import type { Pessoa, TaskStatus } from '../../types';
 
 interface KanbanCardProps {
   row: EnrichedTaskRow;
@@ -21,6 +23,17 @@ interface KanbanCardProps {
   onStatus?: (idx: number, status: TaskStatus) => void;
   onOpen: (idx: number) => void;
   onToggleConcluida: (idx: number) => void;
+  /** Mover para a fila: pelo menu ⋯ e pelas teclas 1, 2 e 3 no card focado. */
+  onFila: AoMudarFila;
+  /** "Declarar dono" no rodapé do card sem dono. */
+  onDono: AoDeclararDono;
+  pessoas: readonly Pessoa[];
+  /**
+   * Coluna é a fila: o card não repete a faixa (a coluna já diz) e o menu usa
+   * as próprias colunas como destinos. Nos outros agrupamentos o card mostra a
+   * faixa e o menu ganha a seção "Mover para a fila".
+   */
+  porFila?: boolean;
 }
 
 /**
@@ -29,9 +42,10 @@ interface KanbanCardProps {
  * mesmos dados, não outra linguagem.
  */
 export function KanbanCardFace({
-  row, currentColumnId, moveOptions, onMove, onToggleConcluida, moveTitulo, onStatus,
+  row, currentColumnId, moveOptions, onMove, onToggleConcluida, moveTitulo, onStatus, onFila, onDono, pessoas,
+  porFila = false,
 }: Omit<KanbanCardProps, 'onOpen'>) {
-  const { task: t, gut, rank, normSt, idx, vinculo, dono, atrasada } = row;
+  const { task: t, normSt, idx, vinculo, dono, atrasada, venceEmDias } = row;
   const concluida = normSt === 'Concluída';
   const titulo = t.tarefa || 'sem título';
 
@@ -47,18 +61,13 @@ export function KanbanCardFace({
       {vinculo && <div className="kanban-card-vinculo"><VinculoChip vinculo={vinculo} /></div>}
 
       <div className="kanban-card-badges">
-        {/* O número acompanha a cor: a faixa nunca é identificada só pela matiz. */}
-        <span
-          className="tier-chip"
-          data-tier={gutTier(gut)}
-          title={gut != null ? `G ${t.g} × U ${t.u} × T ${t.t} = ${gut}` : 'Sem nota GUT'}
-        >
-          <span className="tier-dot" />
-          GUT {gut ?? '—'}
-        </span>
-        {rank != null && <span className="kanban-card-rank">#{rank}</span>}
+        {/* Fora do agrupamento por fila a coluna não diz a faixa: o card diz. */}
+        {!porFila && normSt !== 'Concluída' && normSt !== 'Cancelada' && (
+          <span className="fila-chip" data-fila={row.fila}>{ROTULO_FILA[row.fila]}</span>
+        )}
+        <SinaisChips row={row} />
         {(t.prazo || vinculo?.rotina) && (
-          <PrazoCell prazo={t.prazo} atrasada={atrasada} rotina={!!vinculo?.rotina} />
+          <PrazoCell prazo={t.prazo} atrasada={atrasada} rotina={!!vinculo?.rotina} venceEm={venceEmDias} />
         )}
         <AnexosBadge quantidade={t.anexos?.length ?? 0} />
       </div>
@@ -70,7 +79,10 @@ export function KanbanCardFace({
             <span className="owner-name">{dono}</span>
           </div>
         ) : (
-          <span className="kanban-card-sem-resp">Sem responsável</span>
+          <>
+            <span className="kanban-card-sem-resp">Sem responsável</span>
+            <DeclararDono row={row} pessoas={pessoas} onDono={onDono} />
+          </>
         )}
         <div className="kanban-card-actions">
           <MoveMenu
@@ -80,6 +92,7 @@ export function KanbanCardFace({
             taskLabel={titulo}
             titulo={moveTitulo}
             status={onStatus ? { atual: normSt, onEscolher: st => onStatus(idx, st) } : undefined}
+            fila={porFila ? undefined : { atual: row.fila, onEscolher: f => { void onFila(idx, f); } }}
           />
           <button
             className="done-btn"
@@ -98,19 +111,35 @@ export function KanbanCardFace({
 }
 
 export function KanbanCard(props: KanbanCardProps) {
-  const { row, onOpen } = props;
+  const { row, onOpen, onFila } = props;
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: row.idx });
+  const aberta = row.normSt !== 'Concluída' && row.normSt !== 'Cancelada';
+
+  // 1 · 2 · 3 no card focado levam a tarefa para Agora · Próximo · Depois. Só
+  // com o foco no card em si: dentro do menu ⋯ ou de um select a tecla é deles.
+  function aoTeclar(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.target === e.currentTarget && aberta && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const destino = filaDaTecla(e.key);
+      if (destino) {
+        e.preventDefault();
+        if (destino !== row.fila) void onFila(row.idx, destino);
+        return;
+      }
+    }
+    onActivateKey(() => onOpen(row.idx))(e);
+  }
 
   return (
     <div
       ref={setNodeRef}
       className="kanban-card"
-      data-tier={gutTier(row.gut)}
+      data-tier={row.sinais.includes('risco_critico') ? 'critico' : undefined}
       data-dragging={isDragging || undefined}
       data-concluida={row.normSt === 'Concluída' || undefined}
       onClick={() => onOpen(row.idx)}
-      onKeyDown={onActivateKey(() => onOpen(row.idx))}
+      onKeyDown={aoTeclar}
       aria-label={`Tarefa: ${row.task.tarefa || 'sem título'}`}
+      title={aberta ? `Teclas ${DICA_ATALHOS_FILA}` : undefined}
       // `attributes` já traz role="button", tabIndex e aria-roledescription="draggable".
       {...attributes}
       {...listeners}

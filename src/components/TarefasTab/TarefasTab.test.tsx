@@ -1,0 +1,226 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Pessoa, StoredRiskRecord, StoredTask } from '../../types';
+import type { UsePortfolio } from '../../hooks/usePortfolio';
+import { useTasks } from '../../hooks/useTasks';
+import { TarefasTab } from './TarefasTab';
+
+// Aqui o hook é o de verdade e só o `fetch` é falso: o que se confere é o
+// caminho inteiro — a tela pede, o servidor recusa com 422, a tela volta.
+
+const CHEIO = 'O Agora dessa pessoa já tem 3 tarefas. Conclua ou passe uma para o Próximo.';
+
+function tarefa(p: Partial<StoredTask>): StoredTask {
+  return {
+    id: 't', tipo: '', tarefa: 'Tarefa', detalhes: '',
+    status: 'A fazer', responsavel: '', obs: '',
+    prazo: null, fila: 'depois', dono_id: null, risco_id: null, iniciativa_id: null,
+    triagem: '', indicador_sucesso: '', version: 1, anexos: [],
+    ...p,
+  };
+}
+
+const PESSOAS = [
+  { id: 'p1', nome: 'João Fernando', ativo: true },
+  { id: 'p2', nome: 'Hugo Braga', ativo: true },
+] as unknown as Pessoa[];
+
+const RISCO_CRITICO = { id: 'rc', risco: 'Ruptura', probab: 4, impact: 4 } as unknown as StoredRiskRecord;
+
+const PF = {
+  portfolio: { pessoas: PESSOAS, iniciativas: [] },
+  error: null,
+  criarERetornar: vi.fn(),
+} as unknown as UsePortfolio;
+
+let servidor: StoredTask[];
+let chamadas: { metodo: string; url: string; corpo?: Record<string, unknown> }[];
+let recusarFila: boolean;
+let recusarCriacao: boolean;
+
+function resposta(status: number, corpo: unknown) {
+  return Promise.resolve(new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } }));
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  recusarFila = false;
+  recusarCriacao = false;
+  chamadas = [];
+  servidor = [
+    tarefa({ id: 'a', tarefa: 'Plano de excessos', dono_id: 'p1', fila: 'proximo', prazo: '2099-01-01' }),
+    tarefa({ id: 'b', tarefa: 'Mitigar ruptura', dono_id: null, risco_id: 'rc' }),
+  ];
+  vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+    const metodo = init?.method ?? 'GET';
+    const corpo = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : undefined;
+    chamadas.push({ metodo, url, corpo });
+    if (metodo === 'GET') return resposta(200, servidor);
+    if (metodo === 'POST') {
+      if (recusarCriacao) return resposta(422, { error: CHEIO, code: 'limite_agora' });
+      const nova = tarefa({ ...(corpo as Partial<StoredTask>), id: 'nova' });
+      servidor = [...servidor, nova];
+      return resposta(201, nova);
+    }
+    if (metodo === 'PATCH') {
+      const id = decodeURIComponent(url.split('/').pop() ?? '');
+      if (recusarFila && corpo && 'fila' in corpo) return resposta(422, { error: CHEIO, code: 'limite_agora' });
+      const atual = servidor.find(t => t.id === id)!;
+      const { expectedVersion: _v, ...patch } = corpo ?? {};
+      const novo = { ...atual, ...patch, version: atual.version + 1 } as StoredTask;
+      servidor = servidor.map(t => (t.id === id ? novo : t));
+      return resposta(200, novo);
+    }
+    return resposta(204, {});
+  }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function Quadro() {
+  const tarefas = useTasks();
+  return (
+    <TarefasTab
+      records={[RISCO_CRITICO]}
+      pf={PF}
+      tarefas={tarefas}
+      selecionada={null}
+      onSelecionar={() => {}}
+    />
+  );
+}
+
+const tabela = () => within(screen.getByRole('table'));
+
+async function abrir() {
+  render(<Quadro />);
+  await screen.findByText('Plano de excessos', { selector: '.clamp-2' });
+}
+
+describe('troca de fila pela linha', () => {
+  it('grava a fila no servidor e a tarefa passa de seção', async () => {
+    await abrir();
+    const seletor = tabela().getByRole('combobox', { name: 'Fila de: Plano de excessos' }) as HTMLSelectElement;
+    expect(seletor.value).toBe('proximo');
+    fireEvent.change(seletor, { target: { value: 'agora' } });
+
+    await waitFor(() => expect(
+      (tabela().getByRole('combobox', { name: 'Fila de: Plano de excessos' }) as HTMLSelectElement).value,
+    ).toBe('agora'));
+    const patch = chamadas.find(c => c.metodo === 'PATCH');
+    expect(patch?.corpo).toMatchObject({ fila: 'agora' });
+    expect(servidor.find(t => t.id === 'a')?.fila).toBe('agora');
+  });
+
+  it('com o Agora cheio o servidor recusa (422): a escolha é desfeita e a mensagem dele aparece', async () => {
+    recusarFila = true;
+    await abrir();
+    const seletor = tabela().getByRole('combobox', { name: 'Fila de: Plano de excessos' }) as HTMLSelectElement;
+    fireEvent.change(seletor, { target: { value: 'agora' } });
+
+    // O aviso de erro de gravação da aba traz o texto do servidor, sem tradução.
+    expect(await screen.findByText(CHEIO)).toBeTruthy();
+    expect((tabela().getByRole('combobox', { name: 'Fila de: Plano de excessos' }) as HTMLSelectElement).value).toBe('proximo');
+    // E não tentou de novo: 422 não se resolve repetindo.
+    await new Promise(r => setTimeout(r, 50));
+    expect(chamadas.filter(c => c.metodo === 'PATCH')).toHaveLength(1);
+  });
+
+  it('"Declarar dono" grava dono_id pela própria linha', async () => {
+    await abrir();
+    fireEvent.change(tabela().getByRole('combobox', { name: 'Declarar dono de: Mitigar ruptura' }), { target: { value: 'p2' } });
+    await waitFor(() => expect(servidor.find(t => t.id === 'b')?.dono_id).toBe('p2'));
+    await waitFor(() => expect(tabela().queryByRole('combobox', { name: /Declarar dono de: Mitigar/ })).toBeNull());
+  });
+});
+
+describe('o que a aba afirma', () => {
+  it('título pelo achado mais grave: mitigação de risco crítico sem dono', async () => {
+    await abrir();
+    expect(screen.getByText('1 mitigação de risco crítico não tem dono')).toBeTruthy();
+  });
+
+  it('quatro números: Abertas, Atrasadas, Sem dono e Sem prazo — e nada de GUT', async () => {
+    await abrir();
+    for (const rotulo of ['Abertas', 'Atrasadas', 'Sem dono', 'Sem prazo']) {
+      expect(screen.getAllByText(rotulo).length).toBeGreaterThan(0);
+    }
+    expect(screen.queryByText(/GUT/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Guia GUT/ })).toBeNull();
+    expect(screen.getByText('1 mitigam risco crítico')).toBeTruthy();
+  });
+
+  it('a Lista abre agrupada por fila, e o agrupamento mora na chave v2', async () => {
+    await abrir();
+    expect(screen.getByRole('button', { name: 'Por fila' }).getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('riskMatrix.tasks.listGroupBy.v2')).toBe('"fila"');
+  });
+});
+
+describe('criação por rascunho', () => {
+  async function abrirNova() {
+    await abrir();
+    fireEvent.click(screen.getByRole('button', { name: '+ Adicionar tarefa' }));
+    return screen.findByRole('dialog', { name: 'Nova tarefa' });
+  }
+
+  it('abrir o modal não cria nada no servidor', async () => {
+    await abrirNova();
+    expect(chamadas.some(c => c.metodo === 'POST')).toBe(false);
+    expect(servidor).toHaveLength(2);
+  });
+
+  it('fechar sem preencher não deixa tarefa vazia para trás', async () => {
+    const modal = await abrirNova();
+    fireEvent.click(within(modal).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nova tarefa' })).toBeNull());
+    expect(chamadas.some(c => c.metodo === 'POST')).toBe(false);
+  });
+
+  it('criar em branco mostra o que falta, campo a campo, e não grava', async () => {
+    const modal = await abrirNova();
+    fireEvent.click(within(modal).getByRole('button', { name: 'Criar tarefa' }));
+    expect(await within(modal).findByText('Diga o que precisa ser feito.')).toBeTruthy();
+    expect(within(modal).getByText('Escolha quem responde por esta tarefa.')).toBeTruthy();
+    expect(within(modal).getByText('Defina o prazo combinado.')).toBeTruthy();
+    expect(chamadas.some(c => c.metodo === 'POST')).toBe(false);
+    expect(document.activeElement?.id).toBe('campo-tarefa');
+    // Corrigir o campo apaga o aviso dele, e só dele.
+    fireEvent.change(within(modal).getByLabelText('Tarefa'), { target: { value: 'Revisar pedido' } });
+    expect(within(modal).queryByText('Diga o que precisa ser feito.')).toBeNull();
+    expect(within(modal).getByText('Defina o prazo combinado.')).toBeTruthy();
+  });
+
+  it('com título, dono e prazo, cria a tarefa — uma vez — e fecha', async () => {
+    const modal = await abrirNova();
+    fireEvent.change(within(modal).getByLabelText('Tarefa'), { target: { value: 'Revisar pedido' } });
+    fireEvent.change(within(modal).getByLabelText('Responsável'), { target: { value: 'joão fernando' } });
+    fireEvent.change(within(modal).getByLabelText('Prazo'), { target: { value: '2026-12-20' } });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Criar tarefa' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nova tarefa' })).toBeNull());
+    const posts = chamadas.filter(c => c.metodo === 'POST');
+    expect(posts).toHaveLength(1);
+    // Casa a ficha existente por nome (sem acento e caixa) — não cria pessoa nova.
+    expect(posts[0].corpo).toMatchObject({ tarefa: 'Revisar pedido', prazo: '2026-12-20', dono_id: 'p1', fila: 'depois' });
+    expect(PF.criarERetornar).not.toHaveBeenCalled();
+    expect(servidor.map(t => t.tarefa)).toContain('Revisar pedido');
+  });
+
+  it('o servidor pode recusar (422): a mensagem aparece no modal e o rascunho fica', async () => {
+    recusarCriacao = true;
+    const modal = await abrirNova();
+    fireEvent.change(within(modal).getByLabelText('Tarefa'), { target: { value: 'Revisar pedido' } });
+    fireEvent.change(within(modal).getByLabelText('Responsável'), { target: { value: 'João Fernando' } });
+    fireEvent.change(within(modal).getByLabelText('Prazo'), { target: { value: '2026-12-20' } });
+    fireEvent.change(within(modal).getByLabelText('Fila'), { target: { value: 'agora' } });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Criar tarefa' }));
+    expect(await within(modal).findByText(CHEIO)).toBeTruthy();
+    expect((within(modal).getByLabelText('Tarefa') as HTMLTextAreaElement).value).toBe('Revisar pedido');
+  });
+});

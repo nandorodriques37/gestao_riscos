@@ -407,10 +407,9 @@ tbody tr:last-child td {
   color: var(--ink-3);
 }
 
-/* Cartão de tarefa: mesma casca, mais o acento de faixa de GUT à esquerda —
-   o mesmo que a linha da tabela leva em `.gut-accent`, e pelo mesmo motivo
-   (prioridade escaneável sem ler o chip). A cor vem do data-tier do próprio
-   cartão, então claro e escuro trocam sozinhos. */
+/* Cartão de tarefa: mesma casca, mais o acento à esquerda quando mitiga risco
+   crítico — o mesmo que a linha da tabela leva em `.linha-acento`. A cor vem do
+   data-tier do próprio cartão, então claro e escuro trocam sozinhos. */
 /* Celular agrupado: cada pessoa é um bloco com o mesmo cabeçalho da tabela.
    O cartão do grupo é o próprio bloco; os cartões das tarefas ficam dentro. */
 .tarefa-card-grupo {
@@ -442,7 +441,7 @@ tbody tr:last-child td {
   bottom: 0;
   width: 3px;
   border-radius: var(--r-card) 0 0 var(--r-card);
-  background: var(--c, var(--tier-null));
+  background: var(--c, transparent);
 }
 
 .tarefa-card-list .risk-card[data-tier='baixo'] { --c: var(--tier-baixo); }
@@ -702,20 +701,21 @@ tbody tr:last-child td {
   font-weight: var(--fw-medium);
 }
 
-/* Acento de GUT na primeira célula da linha. A cor vem do data-tier da <tr>,
-   então claro e escuro trocam sozinhos. */
-.gut-accent {
+/* Acento na primeira célula da linha — só quando a tarefa mitiga risco crítico.
+   A cor vem do data-tier da <tr>, então claro e escuro trocam sozinhos; sem
+   data-tier a barra fica transparente. */
+.linha-acento {
   position: relative;
 }
 
-.gut-accent::before {
+.linha-acento::before {
   content: '';
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
   width: 3px;
-  background: var(--c, var(--tier-null));
+  background: var(--c, transparent);
 }
 
 tr[data-tier='baixo'] { --c: var(--tier-baixo); }
@@ -763,95 +763,6 @@ tr[data-tier='null'] { --c: var(--tier-null); }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* ---------- Guia GUT (popover) ---------- */
-
-.gut-guide {
-  position: relative;
-}
-
-.gut-guide-panel {
-  position: absolute;
-  right: 0;
-  top: calc(100% + var(--sp-2));
-  z-index: 20;
-  width: 420px;
-  max-width: calc(100vw - var(--sp-6));
-  background: var(--bg-surface);
-  border: 1px solid var(--line-border);
-  border-radius: var(--r-float);
-  box-shadow: var(--elev-2);
-  padding: var(--sp-4);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .gut-guide-panel {
-    animation: popover-in var(--dur-fast) var(--ease) both;
-  }
-
-  @keyframes popover-in {
-    from {
-      opacity: 0;
-      transform: translateY(-4px);
-    }
-  }
-}
-
-.gut-guide-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  margin-bottom: var(--sp-2);
-}
-
-.gut-guide-title {
-  font-size: var(--fs-md);
-  font-weight: var(--fw-semibold);
-  color: var(--ink-1);
-}
-
-.gut-guide-intro {
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
-  line-height: 1.5;
-  margin-bottom: var(--sp-3);
-}
-
-.gut-guide-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: var(--fs-xs);
-  color: var(--ink-2);
-}
-
-.gut-guide-table th {
-  text-align: left;
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  padding: 0 var(--sp-2) var(--sp-1);
-  border-bottom: 1px solid var(--line-border);
-}
-
-.gut-guide-table td {
-  padding: var(--sp-1) var(--sp-2);
-  border-bottom: 1px solid var(--line-hairline);
-}
-
-.gut-guide-title-faixas {
-  margin-top: var(--sp-4);
-}
-
-.gut-guide-faixas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  margin-top: var(--sp-3);
 }
 
 /* Marca de imagem anexada na célula da tarefa. Fica na linha de baixo do título

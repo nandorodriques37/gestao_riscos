@@ -4,7 +4,8 @@ import { DensityToggle } from '../common/DensityToggle';
 import { FiltrosDobraveis } from '../common/FiltrosDobraveis';
 import type { KanbanGroupBy, ListGroupBy, TaskView } from '../../lib/uiPrefs';
 import type { FiltroVinculo } from './TarefasTab';
-import type { GrupoDono, OpcaoDono } from '../../lib/agrupamentoDono';
+import type { OpcaoDono } from '../../lib/agrupamentoDono';
+import type { GrupoLista } from './GrupoCabecalho';
 import { EtiquetasPessoas, FiltroPessoas } from './FiltroPessoas';
 
 /** Rótulos do recorte por origem. "Livres" e não "Tarefas": desde a unificação
@@ -16,8 +17,9 @@ const VINCULO_OPTIONS: { value: FiltroVinculo; label: string; title: string }[] 
 ];
 
 const LIST_GROUP_OPTIONS: { value: ListGroupBy; label: string; title: string }[] = [
+  { value: 'fila', label: 'Por fila', title: 'Agora, Próximo e Depois, com o mais urgente de cada faixa no topo' },
+  { value: 'responsavel', label: 'Por responsável', title: 'Um grupo por pessoa, com as vagas do Agora, atrasadas e risco crítico de cada uma' },
   { value: 'nenhum', label: 'Sem grupo', title: 'Uma lista corrida, na ordem da tabela' },
-  { value: 'responsavel', label: 'Por responsável', title: 'Um grupo por pessoa, com atrasadas e GUT crítico de cada uma' },
 ];
 
 const VIEW_OPTIONS: { value: TaskView; label: string; title: string }[] = [
@@ -52,7 +54,7 @@ interface TarefasFilterBarProps {
   listGroupBy: ListGroupBy;
   onListGroupByChange: (v: ListGroupBy) => void;
   /** Grupos na tela, para o "Recolher todos / Abrir todos". */
-  grupos: GrupoDono[] | null;
+  grupos: GrupoLista[] | null;
   gruposFechados: string[];
   onGruposFechadosChange: (ids: string[]) => void;
 }
@@ -95,7 +97,10 @@ export function TarefasFilterBar({
           {visibleCount} de {totalCount} tarefas
           {agrupada ? (
             <>
-              {' · '}{grupos.length} {grupos.length === 1 ? 'pessoa' : 'pessoas'} ·{' '}
+              {' · '}
+              {listGroupBy === 'fila'
+                ? `${grupos.length} ${grupos.length === 1 ? 'faixa' : 'faixas'}`
+                : `${grupos.length} ${grupos.length === 1 ? 'pessoa' : 'pessoas'}`} ·{' '}
               <button
                 type="button"
                 className="filter-count-acao"
@@ -172,7 +177,7 @@ export function TarefasFilterBar({
           onChange={e => onGroupByChange(e.target.value as KanbanGroupBy)}
           aria-label="Agrupar o quadro por"
         >
-          <option value="prioridade">Agrupar por prioridade</option>
+          <option value="fila">Agrupar por fila</option>
           <option value="status">Agrupar por status</option>
           <option value="responsavel">Agrupar por responsável</option>
         </select>

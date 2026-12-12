@@ -1,10 +1,12 @@
 import type { EnrichedTaskRow } from '../../lib/taskRows';
 import { initials } from '../../lib/taskRows';
-import { gutTier, taskStatusKind } from '../../lib/taskCalculations';
+import { taskStatusKind } from '../../lib/taskCalculations';
 import { onActivateKey } from '../../lib/a11y';
 import { AnexosBadge } from './AnexosBadge';
 import { VinculoChip } from './VinculoChip';
 import { PrazoCell } from './PrazoCell';
+import { DeclararDono, FilaSelect, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
+import type { Pessoa } from '../../types';
 
 interface TarefasTableRowProps {
   row: EnrichedTaskRow;
@@ -13,11 +15,19 @@ interface TarefasTableRowProps {
   onDelete: (idx: number) => void;
   /** Agrupada por responsável, a coluna sai: o cabeçalho do grupo já diz quem é. */
   semResponsavel?: boolean;
+  /** Troca de fila na própria linha. */
+  onFila: AoMudarFila;
+  /** "Declarar dono" para a tarefa aberta sem dono, e as fichas que ele oferece. */
+  onDono: AoDeclararDono;
+  pessoas: readonly Pessoa[];
 }
 
-export function TarefasTableRow({ row, onOpen, onToggleConcluida, onDelete, semResponsavel = false }: TarefasTableRowProps) {
-  const { task: t, gut, prioridade, prioridadeHerdada, normSt, idx, vinculo, dono, atrasada } = row;
+export function TarefasTableRow({
+  row, onOpen, onToggleConcluida, onDelete, semResponsavel = false, onFila, onDono, pessoas,
+}: TarefasTableRowProps) {
+  const { task: t, normSt, idx, vinculo, dono, atrasada, sinais, venceEmDias } = row;
   const concluida = normSt === 'Concluída';
+  const semDonoAberta = !t.dono_id && normSt !== 'Concluída' && normSt !== 'Cancelada';
   const titulo = t.tarefa || 'sem título';
 
   // Enter/Espaço num botão da linha dispara o clique do próprio botão; sem
@@ -31,12 +41,12 @@ export function TarefasTableRow({ row, onOpen, onToggleConcluida, onDelete, semR
       tabIndex={0}
       role="button"
       aria-label={`Editar tarefa: ${t.tarefa || 'sem título'}`}
-      data-tier={gutTier(gut)}
+      data-tier={sinais.includes('risco_critico') ? 'critico' : undefined}
     >
-      {/* Acento à esquerda colorido pela faixa de GUT — prioridade escaneável.
-          A zebra saiu junto com a da aba Registro: hairline entre linhas lê
-          mais limpo e não briga com o fundo dos chips. */}
-      <td className="gut-accent" title={t.tipo}>
+      {/* Acento à esquerda só quando a linha mitiga risco crítico — a cor é
+          sinal, não decoração. A zebra saiu junto com a da aba Registro:
+          hairline entre linhas lê mais limpo e não briga com o fundo dos chips. */}
+      <td className="linha-acento" title={t.tipo}>
         {t.tipo ? <span className="type-tag">{t.tipo}</span> : '—'}
       </td>
       <td className="tarefa-cell" title={t.tarefa}>
@@ -46,45 +56,30 @@ export function TarefasTableRow({ row, onOpen, onToggleConcluida, onDelete, semR
           <span className="clamp-2">{t.tarefa}</span>
           <AnexosBadge quantidade={t.anexos?.length ?? 0} />
           {vinculo && <VinculoChip vinculo={vinculo} />}
+          <SinaisChips row={row} />
+          {semResponsavel && <DeclararDono row={row} pessoas={pessoas} onDono={onDono} />}
         </div>
       </td>
       <td className="center">
-        {/* O tooltip mostra a conta: um "126" solto não diz de onde veio. */}
-        <span
-          className="tier-chip"
-          data-tier={gutTier(gut)}
-          title={gut != null ? `G ${t.g} × U ${t.u} × T ${t.t} = ${gut}` : 'Sem nota GUT'}
-        >
-          <span className="tier-dot" />
-          {gut ?? '—'}
-        </span>
-      </td>
-      <td className="center">
-        <span
-          className="tier-chip"
-          data-tier={prioridadeHerdada ? vinculo?.tier : gutTier(gut)}
-          data-herdada={prioridadeHerdada}
-          title={prioridadeHerdada ? 'Faixa herdada da criticidade do risco — esta linha não tem nota GUT' : undefined}
-        >
-          <span className="tier-dot" />
-          {prioridade ?? '—'}
-          {prioridadeHerdada && <span className="tier-chip-herdada" aria-label="herdada do risco">*</span>}
-        </span>
+        <FilaSelect row={row} onFila={onFila} />
       </td>
       <td className="center">
         <span className="badge" data-badge={taskStatusKind(normSt)}>{normSt}</span>
       </td>
       <td className="center">
-        <PrazoCell prazo={t.prazo} atrasada={atrasada} rotina={!!vinculo?.rotina} />
+        <PrazoCell prazo={t.prazo} atrasada={atrasada} rotina={!!vinculo?.rotina} venceEm={venceEmDias} />
       </td>
       {!semResponsavel && (
         <td title={dono}>
-          {dono ? (
-            <div className="owner-cell">
-              <span className="owner-avatar" aria-hidden="true">{initials(dono)}</span>
-              <span className="owner-name">{dono}</span>
-            </div>
-          ) : '—'}
+          <div className="owner-cell">
+            {dono ? (
+              <>
+                <span className="owner-avatar" aria-hidden="true">{initials(dono)}</span>
+                <span className="owner-name">{dono}</span>
+              </>
+            ) : !semDonoAberta && '—'}
+            <DeclararDono row={row} pessoas={pessoas} onDono={onDono} />
+          </div>
         </td>
       )}
       <td className="center">

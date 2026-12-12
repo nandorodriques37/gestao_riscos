@@ -1,21 +1,25 @@
 import type { EnrichedTaskRow } from '../../lib/taskRows';
 import { initials } from '../../lib/taskRows';
-import { gutTier, taskStatusKind } from '../../lib/taskCalculations';
+import { taskStatusKind } from '../../lib/taskCalculations';
 import { onActivateKey } from '../../lib/a11y';
 import { AnexosBadge } from './AnexosBadge';
 import { VinculoChip } from './VinculoChip';
 import { PrazoCell } from './PrazoCell';
-import type { GrupoDono } from '../../lib/agrupamentoDono';
-import { GrupoCabecalho } from './GrupoCabecalho';
+import type { Pessoa } from '../../types';
+import { GrupoCabecalho, type GrupoLista } from './GrupoCabecalho';
+import { DeclararDono, FilaSelect, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
 
 interface TarefaCardListProps {
   rows: EnrichedTaskRow[];
   onOpen: (idx: number) => void;
   onToggleConcluida: (idx: number) => void;
   /** Mesmo agrupamento da tabela; ausente = lista corrida. */
-  grupos?: GrupoDono[] | null;
+  grupos?: GrupoLista[] | null;
   fechados?: readonly string[];
   onToggleGrupo?: (id: string) => void;
+  onFila: AoMudarFila;
+  onDono: AoDeclararDono;
+  pessoas: readonly Pessoa[];
 }
 
 /**
@@ -33,14 +37,18 @@ interface TarefaCardListProps {
  * cartões nunca aparecem juntos, e o modo salvo (lista ⇄ quadro) continua
  * valendo, porque nenhum dos dois monta condicionalmente por largura.
  *
- * O que o cartão mostra é o que se escaneia numa lista; G, U, T avulsos, rank e
- * detalhes ficam no modal, que abre ao toque como na tabela.
+ * O que o cartão mostra é o que se escaneia numa lista — a fila, o prazo e os
+ * sinais; os detalhes ficam no modal, que abre ao toque como na tabela.
  */
 export function TarefaCardList({
   rows, onOpen, onToggleConcluida, grupos = null, fechados = [], onToggleGrupo = () => {},
+  onFila, onDono, pessoas,
 }: TarefaCardListProps) {
   const cartao = (row: EnrichedTaskRow) => (
-    <TarefaCard key={row.idx} row={row} onOpen={onOpen} onToggleConcluida={onToggleConcluida} />
+    <TarefaCard
+      key={row.idx} row={row} onOpen={onOpen} onToggleConcluida={onToggleConcluida}
+      onFila={onFila} onDono={onDono} pessoas={pessoas}
+    />
   );
 
   if (grupos) {
@@ -69,16 +77,19 @@ interface TarefaCardProps {
   row: EnrichedTaskRow;
   onOpen: (idx: number) => void;
   onToggleConcluida: (idx: number) => void;
+  onFila: AoMudarFila;
+  onDono: AoDeclararDono;
+  pessoas: readonly Pessoa[];
 }
 
-function TarefaCard({ row, onOpen, onToggleConcluida }: TarefaCardProps) {
-  const { task: t, gut, prioridade, prioridadeHerdada, normSt, idx, vinculo, dono, atrasada } = row;
+function TarefaCard({ row, onOpen, onToggleConcluida, onFila, onDono, pessoas }: TarefaCardProps) {
+  const { task: t, normSt, idx, vinculo, dono, atrasada, sinais, venceEmDias } = row;
   const concluida = normSt === 'Concluída';
 
   return (
     <div
       className="risk-card"
-      data-tier={gutTier(gut)}
+      data-tier={sinais.includes('risco_critico') ? 'critico' : undefined}
       role="button"
       tabIndex={0}
       aria-label={`Editar tarefa: ${t.tarefa || 'sem título'}`}
@@ -106,28 +117,10 @@ function TarefaCard({ row, onOpen, onToggleConcluida }: TarefaCardProps) {
       </div>
 
       <div className="risk-card-badges">
-        <span
-          className="tier-chip"
-          data-tier={prioridadeHerdada ? vinculo?.tier : gutTier(gut)}
-          data-herdada={prioridadeHerdada}
-          title={prioridadeHerdada
-            ? 'Faixa herdada da criticidade do risco — esta linha não tem nota GUT'
-            : undefined}
-        >
-          <span className="tier-dot" />
-          {prioridade ?? 'Sem nota'}
-          {prioridadeHerdada && <span className="tier-chip-herdada" aria-label="herdada do risco">*</span>}
-        </span>
-        {/* GUT numérico só quando existe: um "—" ao lado da faixa não
-            informa nada e rouba largura de quem informa. */}
-        {gut != null && (
-          <span className="tier-chip" data-tier={gutTier(gut)}>
-            <span className="tier-dot" />
-            GUT {gut}
-          </span>
-        )}
+        <FilaSelect row={row} onFila={onFila} />
         <span className="badge" data-badge={taskStatusKind(normSt)}>{normSt}</span>
-        <PrazoCell prazo={t.prazo} atrasada={atrasada} rotina={!!vinculo?.rotina} />
+        <PrazoCell prazo={t.prazo} atrasada={atrasada} rotina={!!vinculo?.rotina} venceEm={venceEmDias} />
+        <SinaisChips row={row} />
       </div>
 
       {vinculo && <VinculoChip vinculo={vinculo} />}
@@ -141,6 +134,7 @@ function TarefaCard({ row, onOpen, onToggleConcluida }: TarefaCardProps) {
         ) : (
           <span className="muted">Sem dono</span>
         )}
+        <DeclararDono row={row} pessoas={pessoas} onDono={onDono} />
         <AnexosBadge quantidade={t.anexos?.length ?? 0} />
       </div>
     </div>

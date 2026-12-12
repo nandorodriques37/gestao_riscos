@@ -70,7 +70,7 @@
   color: var(--coral-texto);
 }
 
-/* Apoio sob o nome: atrasadas e GUT crítico da pessoa. Quebra para a própria
+/* Apoio sob o nome: atrasadas, risco crítico e vagas do Agora. Quebra para a própria
    linha, para o nome e a contagem continuarem na primeira. */
 .kanban-column-sub {
   flex-basis: 100%;
@@ -154,8 +154,8 @@
 }
 
 /* ---------- Card ----------
-   Molde do .risk-card, mais uma faixa lateral pela faixa de GUT: a coluna já diz
-   a prioridade, mas a faixa mantém a leitura correta no agrupamento por status. */
+   Molde do .risk-card, mais uma faixa lateral que só aparece quando a tarefa
+   mitiga risco crítico — em qualquer agrupamento. */
 
 .kanban-card {
   position: relative;
@@ -181,7 +181,7 @@
   inset: var(--sp-2) auto var(--sp-2) 0;
   width: 2px;
   border-radius: var(--r-full);
-  background: var(--c, var(--tier-null));
+  background: var(--c, transparent);
 }
 
 .kanban-card[data-tier='baixo'] { --c: var(--tier-baixo); }
@@ -268,13 +268,6 @@
   align-items: center;
   gap: var(--sp-2);
   flex-wrap: wrap;
-}
-
-.kanban-card-rank {
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-4);
 }
 
 .kanban-card-foot {
@@ -380,8 +373,8 @@
   cursor: default;
 }
 
-/* No card a marca divide a linha com o chip de GUT e o rank — sem a margem
-   superior que ela usa dentro da célula da tabela. */
+/* No card a marca divide a linha com os chips — sem a margem superior que ela
+   usa dentro da célula da tabela. */
 .kanban-card-badges .anexos-badge {
   margin-top: 0;
 }
@@ -487,13 +480,4 @@
   border-radius: var(--r-full);
   background: color-mix(in oklab, var(--brand) 14%, transparent);
   font-size: var(--fs-2xs);
-}
-
-/* Asterisco da faixa herdada: a mitigação não tem nota GUT, e a faixa veio da
-   criticidade do risco. Sem a marca, o "Crítica" ao lado de um GUT vazio parece
-   erro de conta. */
-.tier-chip-herdada {
-  margin-left: 1px;
-  font-size: var(--fs-2xs);
-  opacity: 0.7;
 }
