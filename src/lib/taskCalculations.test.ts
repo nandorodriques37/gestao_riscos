@@ -9,7 +9,7 @@ function task(partial: Partial<Task> = {}): Task {
   return {
     tipo: '', tarefa: '', detalhes: '',
     g: null, u: null, t: null,
-    status: '', responsavel: '', obs: '', prazo: null, dono_id: null,
+    status: '', responsavel: '', obs: '', prazo: null, fila: 'depois', dono_id: null,
     ...partial,
   };
 }

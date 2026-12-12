@@ -8,6 +8,10 @@ import { ensureAttachmentsSchema, listAttachments, attachmentsByTask } from './_
 import { ensureColunasDeVinculo, sincronizarResumoDoPlano } from './_trabalhoDb.js';
 import { toDateISO } from './_table.js';
 
+/** Vagas do Agora por pessoa. Espelha `LIMITE_AGORA` de `src/lib/filaTarefas.ts`. */
+export const LIMITE_AGORA = 3;
+const FILAS = new Set(['agora', 'proximo', 'depois']);
+
 export { neonSql };
 export type { Sql };
 
@@ -18,6 +22,8 @@ export type { StoredTask };
 /** Resultado de uma tentativa de atualização com checagem de concorrência otimista. */
 export type TaskUpdateOutcome =
   | { status: 'ok'; task: StoredTask }
+  /** O Agora da pessoa já está cheio, ou a fila não existe. Nada foi gravado. */
+  | { status: 'invalid'; code: 'limite_agora' | 'sem_dono' | 'fila_invalida'; message: string }
   | { status: 'conflict'; task: StoredTask }
   | { status: 'not_found' };
 
@@ -28,6 +34,8 @@ export const TASK_FIELDS = [
   // que dono é decisão do quadro — quem toca a entrega —, e vínculo é decisão
   // do plano de ação do risco.
   'dono_id',
+  // Fila de execução (Agora · Próximo · Depois). Substitui a nota GUT.
+  'fila',
 ] as const;
 
 type TaskField = (typeof TASK_FIELDS)[number];
@@ -55,6 +63,7 @@ function rowToTask(row: Record<string, unknown>, anexos: TaskAttachment[] = []):
     responsavel: (row.responsavel as string) ?? '',
     obs: (row.obs as string) ?? '',
     prazo: toDateISO(row.prazo),
+    fila: FILAS.has(String(row.fila)) ? (String(row.fila) as StoredTask['fila']) : 'depois',
     dono_id: row.dono_id == null ? null : String(row.dono_id),
     // Vínculo: só leitura por aqui. Quem edita é o plano de ação do risco, e
     // deixar de fora da allowlist é o que impede o quadro de desvincular uma
@@ -83,7 +92,43 @@ function fieldValue(rec: Partial<Task>, field: TaskField): unknown {
   if (NUMERIC_FIELDS.has(field) || DATE_FIELDS.has(field) || UUID_FIELDS.has(field)) {
     return v == null || v === '' ? null : v;
   }
+  if (field === 'fila') return FILAS.has(String(v)) ? v : 'depois';
   return v ?? '';
+}
+
+type Invalida = Extract<TaskUpdateOutcome, { status: 'invalid' }>;
+
+/**
+ * Regra do Agora: só com dono, e no máximo `LIMITE_AGORA` abertas por pessoa.
+ * Mora no servidor porque duas abas abertas ao mesmo tempo passariam do limite
+ * se só a tela conferisse. Só confere o que vai ficar no Agora; concluída e
+ * cancelada liberam a vaga.
+ */
+async function checarAgora(
+  sql: Sql, idDaTarefa: string | null, fila: unknown, donoId: unknown, status: unknown,
+): Promise<Invalida | null> {
+  if (fila !== undefined && fila !== null && !FILAS.has(String(fila))) {
+    return { status: 'invalid', code: 'fila_invalida', message: 'Fila desconhecida.' };
+  }
+  if (fila !== 'agora') return null;
+  const st = String(status ?? '').toUpperCase();
+  if (st.startsWith('CONCLU') || st.startsWith('CANCEL')) return null;
+  if (!donoId) {
+    return { status: 'invalid', code: 'sem_dono', message: 'Tarefa sem dono não entra no Agora.' };
+  }
+  const rows = await sql(
+    `select count(*)::int as n from tasks
+      where dono_id = $1 and fila = 'agora' and id <> coalesce($2::uuid, '00000000-0000-0000-0000-000000000000')
+        and upper(status) not like 'CONCLU%' and upper(status) not like 'CANCEL%'`,
+    [donoId, idDaTarefa],
+  );
+  if (Number(rows[0]?.n ?? 0) >= LIMITE_AGORA) {
+    return {
+      status: 'invalid', code: 'limite_agora',
+      message: `O Agora dessa pessoa já tem ${LIMITE_AGORA} tarefas. Conclua ou passe uma para o Próximo.`,
+    };
+  }
+  return null;
 }
 
 export async function ensureTasksSchema(sql: Sql, opts: OpcoesSchema = {}): Promise<void> {
@@ -149,7 +194,19 @@ export async function listTasks(sql: Sql): Promise<StoredTask[]> {
   return rows.map(row => rowToTask(row, byTask.get(String(row.id)) ?? []));
 }
 
+/** Recusa de regra (Agora cheio, tarefa sem dono). A rota devolve 422. */
+export class TarefaInvalidaError extends Error {
+  code: Invalida['code'];
+  constructor(code: Invalida['code'], message: string) {
+    super(message);
+    this.name = 'TarefaInvalidaError';
+    this.code = code;
+  }
+}
+
 export async function createTask(sql: Sql, data: Partial<Task>): Promise<StoredTask> {
+  const invalida = await checarAgora(sql, null, data.fila, data.dono_id, data.status);
+  if (invalida) throw new TarefaInvalidaError(invalida.code, invalida.message);
   const cols = [...TASK_FIELDS];
   const params = TASK_FIELDS.map(f => fieldValue(data, f));
   const ph = params.map((_, i) => `$${i + 1}`);
@@ -174,6 +231,24 @@ export async function updateTaskById(
   if (entries.length === 0) {
     const rows = await sql('select * from tasks where id = $1', [id]);
     return rows[0] ? { status: 'ok', task: await rowWithAnexos(sql, rows[0]) } : { status: 'not_found' };
+  }
+  // A regra do Agora olha o estado que a tarefa TERÁ: um PATCH que só troca o
+  // dono de uma tarefa que já está no Agora também pode estourar o limite.
+  if ('fila' in patch || 'dono_id' in patch || 'status' in patch) {
+    const atual = (await sql('select fila, dono_id, status from tasks where id = $1', [id]))[0];
+    if (atual) {
+      const fila = 'fila' in patch ? patch.fila : atual.fila;
+      const dono = 'dono_id' in patch ? patch.dono_id : atual.dono_id;
+      const status = 'status' in patch ? patch.status : atual.status;
+      // Só barra o que mudou para pior: tarefa que já estava no Agora e não
+      // mexeu em fila nem dono continua editável mesmo com o Agora lotado.
+      const mudou = 'fila' in patch || 'dono_id' in patch
+        || (status !== atual.status && fila === 'agora');
+      if (mudou) {
+        const invalida = await checarAgora(sql, id, fila, dono, status);
+        if (invalida) return invalida;
+      }
+    }
   }
   const params: unknown[] = [];
   const sets = entries.map(([k, v]) => {

@@ -1,6 +1,6 @@
 import type { Sql } from './_db.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { neonSql, ensureTasksSchema, listTasks, createTask } from './_tasksDb.js';
+import { neonSql, ensureTasksSchema, listTasks, createTask, TarefaInvalidaError } from './_tasksDb.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse, database?: Sql) {
   try {
@@ -23,6 +23,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse, d
     res.setHeader('Allow', 'GET, POST');
     res.status(405).json({ error: 'Método não permitido' });
   } catch (err) {
+    if (err instanceof TarefaInvalidaError) {
+      res.status(422).json({ error: err.message, code: err.code });
+      return;
+    }
     console.error('[api/tasks]', err);
     res.status(500).json({ error: err instanceof Error ? err.message : 'Erro interno' });
   }

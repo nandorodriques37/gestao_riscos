@@ -78,3 +78,57 @@ describe('updateTaskById — concorrência otimista', () => {
     expect(result.status).toBe('not_found');
   });
 });
+
+describe('fila de execução — Agora, no máximo 3 por pessoa', () => {
+  const DONO = '11111111-1111-4111-8111-111111111111';
+  const OUTRO = '22222222-2222-4222-8222-222222222222';
+
+  it('tarefa nova entra em "depois" por padrão', async () => {
+    const t = await createTask(sql, { tarefa: 'sem fila' });
+    expect(t.fila).toBe('depois');
+  });
+
+  it('aceita três no Agora e recusa a quarta, na criação', async () => {
+    for (let i = 0; i < 3; i++) {
+      await createTask(sql, { tarefa: `agora ${i}`, dono_id: DONO, fila: 'agora' });
+    }
+    await expect(createTask(sql, { tarefa: 'quarta', dono_id: DONO, fila: 'agora' }))
+      .rejects.toMatchObject({ code: 'limite_agora' });
+    // Outra pessoa tem as próprias vagas.
+    const ok = await createTask(sql, { tarefa: 'de outro', dono_id: OUTRO, fila: 'agora' });
+    expect(ok.fila).toBe('agora');
+  });
+
+  it('recusa na edição: mover a quarta para o Agora e passar a tarefa de dono', async () => {
+    const fora = await createTask(sql, { tarefa: 'fora', dono_id: DONO, fila: 'proximo' });
+    const r1 = await updateTaskById(sql, fora.id, { fila: 'agora' });
+    expect(r1).toMatchObject({ status: 'invalid', code: 'limite_agora' });
+
+    const doOutro = await createTask(sql, { tarefa: 'migra', dono_id: OUTRO, fila: 'agora' });
+    const r2 = await updateTaskById(sql, doOutro.id, { dono_id: DONO });
+    expect(r2).toMatchObject({ status: 'invalid', code: 'limite_agora' });
+  });
+
+  it('concluir libera a vaga', async () => {
+    const abertas = await sql(
+      `select id from tasks where dono_id = $1 and fila = 'agora' limit 1`, [DONO],
+    );
+    await updateTaskById(sql, String(abertas[0].id), { status: 'Concluída' });
+    const nova = await createTask(sql, { tarefa: 'cabe agora', dono_id: DONO, fila: 'agora' });
+    expect(nova.fila).toBe('agora');
+  });
+
+  it('sem dono não entra no Agora e fila desconhecida é recusada', async () => {
+    await expect(createTask(sql, { tarefa: 'órfã', fila: 'agora' }))
+      .rejects.toMatchObject({ code: 'sem_dono' });
+    const t = await createTask(sql, { tarefa: 'x' });
+    const r = await updateTaskById(sql, t.id, { fila: 'urgente' as never });
+    expect(r).toMatchObject({ status: 'invalid', code: 'fila_invalida' });
+  });
+
+  it('editar o título de quem já está no Agora com o Agora cheio continua permitido', async () => {
+    const lotado = await sql(`select id from tasks where dono_id = $1 and fila = 'agora' limit 1`, [DONO]);
+    const r = await updateTaskById(sql, String(lotado[0].id), { tarefa: 'renomeada' });
+    expect(r.status).toBe('ok');
+  });
+});

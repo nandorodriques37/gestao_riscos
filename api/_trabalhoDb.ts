@@ -84,6 +84,9 @@ export async function ensureColunasDeVinculo(sql: Sql): Promise<void> {
     ['prazo', 'date'],
     ['indicador_sucesso', "text not null default ''"],
     ['triagem', "text not null default ''"],
+    // Fila de execução. A regra de "no máximo 3 no Agora" é do servidor
+    // (`checarAgora`); aqui só o domínio da coluna.
+    ['fila', "text not null default 'depois' check (fila in ('agora', 'proximo', 'depois'))"],
   ];
   for (const [nome, tipo] of colunas) {
     await sql(`alter table tasks add column if not exists ${nome} ${tipo}`);

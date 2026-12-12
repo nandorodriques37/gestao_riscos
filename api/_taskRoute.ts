@@ -27,6 +27,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse, d
         res.status(404).json({ error: 'Tarefa não encontrada' });
         return;
       }
+      if (result.status === 'invalid') {
+        res.status(422).json({ error: result.message, code: result.code });
+        return;
+      }
       if (result.status === 'conflict') {
         res.status(409).json(result.task);
         return;

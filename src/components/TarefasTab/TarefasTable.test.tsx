@@ -13,7 +13,7 @@ function tarefa(p: Partial<StoredTask>): StoredTask {
   return {
     id: 't', tipo: '', tarefa: 'Tarefa', detalhes: '',
     g: null, u: null, t: null, status: 'A fazer', responsavel: '', obs: '',
-    prazo: null, dono_id: null, risco_id: null, iniciativa_id: null,
+    prazo: null, fila: 'depois', dono_id: null, risco_id: null, iniciativa_id: null,
     triagem: '', indicador_sucesso: '', version: 1, anexos: [],
     ...p,
   };

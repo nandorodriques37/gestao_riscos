@@ -118,6 +118,11 @@ export interface Task {
   /** 'YYYY-MM-DD'. Nulo = sem data combinada; rotina nunca tem. */
   prazo: string | null;
   /**
+   * Fila de execução: o que fazer primeiro. No máximo 3 'agora' por pessoa
+   * (`LIMITE_AGORA`); o servidor recusa a quarta. Substitui a nota GUT.
+   */
+  fila: 'agora' | 'proximo' | 'depois';
+  /**
    * Quem responde, como pessoa de verdade (FK `pessoas`).
    *
    * `responsavel` continua na tabela, congelado, com o texto que estava escrito
