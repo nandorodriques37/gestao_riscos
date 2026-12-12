@@ -317,7 +317,7 @@ export function FilaRiscos({
                   {plural(fila.encerrados, 'risco obsoleto ou descartado fica', 'riscos obsoletos ou descartados ficam')} fora da fila — não pedem decisão.
                 </p>
               )}
-              {dica && <Insight>Comece por aqui: <b>{dica}</b></Insight>}
+              {dica && <Insight><b>{dica}</b></Insight>}
             </div>
 
             <FaltamDados
