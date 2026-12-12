@@ -6,9 +6,15 @@ def faixa(k):
     return f'<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:{c["tx"]}"><span style="width:8px;height:8px;border-radius:2px;background:{col}"></span>{k}</span>'
 def slots(n):
     return '<span style="display:inline-flex;gap:4px;vertical-align:middle">'+''.join(f'<span style="width:12px;height:12px;border-radius:3px;background:{c["al"] if n==3 else c["ini"]}"></span>' if k<n else f'<span style="width:12px;height:12px;border-radius:3px;border:1.5px dashed {c["tx3"]};box-sizing:border-box"></span>' for k in range(3))+'</span>'
+def ini(nome):
+    p=nome.split();return (p[0][0]+(p[1][0] if len(p)>1 else '')).upper()
+def gh(nome,n,right,cor=None,av=True):
+    cor=cor or c['side']
+    avatar=f'<span style="width:30px;height:30px;border-radius:50%;background:{cor};color:#FFFFFF;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none">{ini(nome)}</span>' if av else f'<span style="width:30px;height:30px;border-radius:50%;border:1.5px dashed {cor};color:{cor};display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:none">?</span>'
+    return f'<tr><td colspan="4" style="padding:16px 0 6px;border-bottom:0"></td></tr><tr><th scope="rowgroup" colspan="4" style="padding:10px 14px;background:{c["chip"]};border:1px solid {c["bd"]};border-left:4px solid {cor};border-radius:10px;font-weight:400"><span style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span style="display:flex;align-items:center;gap:12px">{avatar}<b style="font-family:Bricolage Grotesque;font-size:18px;color:{c["tx"] if cor==c["side"] else c["alTx"]}">{nome}</b><span class="num" style="font-size:13px;font-weight:700;color:{c["tx2"]};background:#FFFFFF;border:1px solid {c["bd"]};border-radius:999px;padding:2px 10px">{n} tarefas</span></span>{right}</span></th></tr>'
 def pg(nome,n,ag,extra=''):
-    right=f'<span style="display:flex;gap:10px;align-items:center;font-size:13px;color:{c["tx3"]}">Agora {slots(ag)} <span style="color:{c["alTx"] if ag==3 else c["tx3"]};font-weight:{700 if ag==3 else 400}">{"cheio" if ag==3 else f"{ag} de 3"}</span>{extra}<span aria-hidden="true">▾</span></span>'
-    return f'<tr><th scope="rowgroup" colspan="5" style="padding-top:18px;border-bottom:1px solid {c["bd"]};font-weight:400"><span style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-family:Bricolage Grotesque;font-size:17px">{nome} <span class="num" style="color:{c["tx3"]};font-weight:600">· {n} tarefas</span></b>{right}</span></th></tr>'
+    right=f'<span style="display:flex;gap:10px;align-items:center;font-size:13px;color:{c["tx2"]}">Agora {slots(ag)} <span style="color:{c["alTx"] if ag==3 else c["tx2"]};font-weight:{700 if ag==3 else 500}">{"cheio" if ag==3 else f"{ag} de 3"}</span>{extra}<span aria-hidden="true" style="color:{c["tx2"]}">▾</span></span>'
+    return gh(nome,n,right)
 def r(t,orig,fx,est):
     return f'<tr><td style="font-weight:600">{t}</td><td>{orig}</td><td>{faixa(fx)}</td><td>{est}</td></tr>'
 livre=f'<span style="color:{c["tx3"]};font-size:13px">livre</span>'
@@ -29,7 +35,7 @@ rows+=r('Organizar fechamento de Hypera',livre,'Próximo',state('afazer','sem pr
 rows+=f'<tr><td colspan="4" style="color:{c["tx3"]};font-size:13px">e mais 3 · {link("ver todas")}</td></tr>'
 for nome,n in [('Anyelly Batista',3),('Gabriel De Oliveira',3)]:
     rows+=pg(nome,n,0).replace('▾','▸')
-rows+=f'<tr><th scope="rowgroup" colspan="5" style="padding-top:18px;border-bottom:1px solid {c["bd"]};font-weight:400"><span style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-family:Bricolage Grotesque;font-size:17px;color:{c["alTx"]}">Sem dono <span class="num" style="color:{c["tx3"]};font-weight:600">· 35 tarefas</span></b><span style="display:flex;gap:12px;align-items:center;font-size:13px"><span style="color:{c["alTx"]};font-weight:600">10 de risco crítico</span>{link("Distribuir →")}<span style="color:{c["tx3"]}">▸</span></span></span></th></tr>'
+rows+=gh('Sem dono',35,f'<span style="display:flex;gap:12px;align-items:center;font-size:13px"><span style="color:{c["alTx"]};font-weight:600">10 de risco crítico</span>{link("Distribuir →")}<span style="color:{c["tx2"]}">▸</span></span>',c['al'],av=False)
 tab=tbl([('TAREFA',360),('ORIGEM',150),('FILA',110),('ESTADO',170)],rows)
 nota=card(f'<b style="font-family:Bricolage Grotesque;font-size:17px">Como o agrupamento funciona</b><ul style="margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.5;color:{c["tx2"]}"><li>Um grupo por pessoa com tarefa na tela; recolhe pelo ▾.</li><li>Ordem: quem tem atrasada primeiro, depois quem tem risco crítico, depois o nome.</li><li><b style="color:{c["tx"]}">Sem dono</b> fica sempre no fim, com o mesmo número do título.</li><li>No Quadro, vira uma coluna por pessoa; arrastar troca o dono, com confirmação.</li></ul>','18px 20px')
 main=f'''<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px"><div style="display:flex;flex-direction:column;gap:10px">{kicker("EXECUÇÃO · TAREFAS")}{h1(al("10 mitigações")+" de risco crítico não têm dono")}{lead("A mesma lista, agrupada por pessoa: cada grupo mostra quantas vagas do Agora ela ainda tem. A fila continua visível na coluna Fila.")}</div><div style="display:flex;gap:10px">{seg(["Lista","Quadro"],"Lista")}{btn("+ Tarefa",True)}</div></div>
@@ -40,5 +46,5 @@ main=f'''<div style="display:flex;justify-content:space-between;align-items:flex
 </div>
 <div style="display:flex;flex-direction:column;gap:16px">{comece("João Fernando está com o Agora cheio e 3 atrasadas. Passe uma para Hugo Diógenes, que tem as 3 vagas livres.")}{nota}</div>
 </div>'''
-open(OUT+'Proposta-Tarefas-Pessoa.dc.html','w').write(page('Proposta — Tarefas por pessoa','Tarefas','Sexta, 12 de dezembro',main,1440))
+open(OUT+'Proposta-Tarefas-Pessoa.dc.html','w').write(page('Proposta — Tarefas por pessoa','Tarefas','Sexta, 12 de dezembro',main,1580))
 print('ok')
