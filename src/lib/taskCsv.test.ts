@@ -6,7 +6,7 @@ import { tasksToCSV } from './taskCsv';
 function tarefa(p: Partial<StoredTask> = {}): StoredTask {
   return {
     id: 't1', tipo: '', tarefa: 'Fazer algo', detalhes: '',
-    g: null, u: null, t: null, status: 'A fazer', responsavel: '', obs: '',
+    status: 'A fazer', responsavel: '', obs: '',
     prazo: null, fila: 'depois', dono_id: null, risco_id: null, iniciativa_id: null,
     triagem: '', indicador_sucesso: '', version: 1, anexos: [],
     ...p,
@@ -49,9 +49,19 @@ describe('CSV do quadro', () => {
     expect(csv).toContain('Tarefa livre');
   });
 
-  it('marca a prioridade herdada, para o número ausente não confundir', () => {
-    const csv = tasksToCSV(buildTaskRows([tarefa({ risco_id: 'r1' })], CTX));
-    expect(csv).toContain('Crítica (herdada do risco)');
+  it('sai com Fila e Sinais no lugar de GUT e Prioridade', () => {
+    const csv = tasksToCSV(buildTaskRows(
+      [tarefa({ risco_id: 'r1', fila: 'agora', prazo: '2026-07-15' })], CTX,
+    ));
+    const [cabecalho] = csv.split('\r\n');
+    expect(cabecalho).toContain('"Fila";"Sinais"');
+    expect(cabecalho).not.toMatch(/GUT|Prioridade|Gravidade|Urgência|Tendência/);
+    expect(csv).toContain('"Agora";"atrasada · risco crítico"');
+  });
+
+  it('tarefa na fila padrão e sem sinais sai com Sinais vazio', () => {
+    const csv = tasksToCSV(buildTaskRows([tarefa()], CTX));
+    expect(csv).toContain('"Depois";""');
   });
 
   it('escapa aspas', () => {

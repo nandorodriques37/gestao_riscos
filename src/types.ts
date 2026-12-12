@@ -104,14 +104,11 @@ export type ColWidths = Record<string, number>;
 /** Densidade das linhas da tabela de registro (persistida entre sessões). */
 export type Density = 'comfortable' | 'compact';
 
-/** Tarefa do dia a dia, priorizada pela Matriz GUT (Gravidade × Urgência × Tendência). */
+/** Tarefa do dia a dia, priorizada pela fila Agora · Próximo · Depois. */
 export interface Task {
   tipo: string;
   tarefa: string;
   detalhes: string;
-  g: number | null;
-  u: number | null;
-  t: number | null;
   status: string;
   responsavel: string;
   obs: string;
@@ -183,7 +180,7 @@ export type TaskStatus = 'A fazer' | 'Em andamento' | 'Concluída' | 'Cancelada'
 // tarefa também se cancela. Fica por último — é saída, não etapa.
 export const TASK_STATUSES: readonly TaskStatus[] = ['A fazer', 'Em andamento', 'Concluída', 'Cancelada'];
 
-export type TaskSortKey = 'gut' | 'prazo' | null;
+export type TaskSortKey = 'fila' | 'prazo' | null;
 
 /* ==========================================================================
    Portfólio — objetivo → iniciativa → marco, mais riscos e suas ações.

@@ -1,14 +1,7 @@
 import type { Iniciativa, Pessoa, StoredRiskRecord, StoredTask } from '../types';
-import { computeGUT, normTaskStatus, prioridadeLabel, computeTaskRanks } from './taskCalculations';
+import { normTaskStatus } from './taskCalculations';
 import { computeScore, scoreTier } from './calculations';
-
-/** Faixa de criticidade do risco → faixa de prioridade do quadro. */
-const FAIXA_POR_TIER: Record<string, 'Crítica' | 'Alta' | 'Média' | 'Baixa'> = {
-  critico: 'Crítica',
-  alto: 'Alta',
-  medio: 'Média',
-  baixo: 'Baixa',
-};
+import { ehFila, sinaisDaTarefa, type Fila, type SinalFila } from './filaTarefas';
 
 /**
  * De onde a linha veio, quando ela é mitigação de risco.
@@ -42,18 +35,15 @@ export interface EnrichedTaskRow {
   idx: number;
   /** Tarefa como veio do banco — a tabela e o quadro também mostram os anexos. */
   task: StoredTask;
-  gut: number | null;
-  prioridade: 'Crítica' | 'Alta' | 'Média' | 'Baixa' | null;
+  /** Faixa de execução. Valor desconhecido no banco cai em 'depois'. */
+  fila: Fila;
   /**
-   * A faixa não veio de G × U × T: foi herdada da criticidade do risco. Só
-   * acontece em mitigação sem nota, que é o caso de toda linha vinda do plano
-   * de ação — o GUT é o esquema do quadro, a criticidade é o do risco, e
-   * forçar um sobre o outro apagaria a diferença. Sem isso as mitigações caem
-   * todas em "Sem nota" e o quadro por prioridade fica inútil para metade das
-   * linhas.
+   * O que o sistema já sabe sobre a urgência da linha, sem ninguém preencher:
+   * atrasada, vence em 7 dias, mitiga risco crítico. Substitui a nota GUT.
    */
-  prioridadeHerdada: boolean;
-  rank: number | null;
+  sinais: SinalFila[];
+  /** Dias até o prazo quando ele vence em até 7 dias (0 = hoje); senão nulo. */
+  venceEmDias: number | null;
   normSt: string;
   /** Nulo = tarefa livre. */
   vinculo: VinculoDaLinha | null;
@@ -92,6 +82,12 @@ export function diasDeAtraso(prazo: string, hoje: string = hojeISO()): number {
   return Math.max(0, Math.round(ms / 86400000));
 }
 
+/** Dias de hoje até o prazo (0 = vence hoje); negativo se já venceu. */
+export function diasAteVencer(prazo: string, hoje: string = hojeISO()): number {
+  const ms = Date.parse(`${prazo}T00:00:00Z`) - Date.parse(`${hoje}T00:00:00Z`);
+  return Math.round(ms / 86400000);
+}
+
 function hojeISO(): string {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, '0');
@@ -101,12 +97,14 @@ function hojeISO(): string {
 export function buildTaskRows(
   tasks: StoredTask[], ctx: ContextoDoQuadro = VAZIO,
 ): EnrichedTaskRow[] {
-  const guts = tasks.map(t => computeGUT(t));
-  const ranks = computeTaskRanks(guts.map(gut => ({ gut })));
   const riscoPorId = new Map(ctx.riscos.map(r => [r.id, r]));
   const iniciativaPorId = new Map(ctx.iniciativas.map(i => [i.id, i.nome]));
   const pessoaPorId = new Map(ctx.pessoas.map(p => [p.id, p.nome]));
   const hoje = ctx.hoje ?? hojeISO();
+  const scoreDoRisco = (riscoId: string) => {
+    const r = riscoPorId.get(riscoId);
+    return r ? computeScore(r) : null;
+  };
 
   return tasks.map((task, idx) => {
     const normSt = normTaskStatus(task.status);
@@ -132,17 +130,14 @@ export function buildTaskRows(
     const dono = (task.dono_id ? pessoaPorId.get(task.dono_id) ?? '' : '')
       || task.responsavel;
 
-    const propria = prioridadeLabel(guts[idx]);
-    const herdada = propria == null && vinculo ? FAIXA_POR_TIER[vinculo.tier] ?? null : null;
-
     const aberta = normSt !== 'Concluída' && normSt !== 'Cancelada';
+    const sinais = sinaisDaTarefa(task, scoreDoRisco, hoje);
     return {
       idx,
       task,
-      gut: guts[idx],
-      prioridade: propria ?? herdada,
-      prioridadeHerdada: propria == null && herdada != null,
-      rank: ranks[idx],
+      fila: ehFila(task.fila) ? task.fila : 'depois',
+      sinais,
+      venceEmDias: sinais.includes('vence_7d') && task.prazo ? diasAteVencer(task.prazo, hoje) : null,
       normSt,
       vinculo,
       dono,

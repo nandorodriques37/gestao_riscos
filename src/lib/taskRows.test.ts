@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import type { Iniciativa, Pessoa, StoredRiskRecord, StoredTask } from '../types';
-import { buildTaskRows, diasDeAtraso } from './taskRows';
+import { buildTaskRows, diasAteVencer, diasDeAtraso } from './taskRows';
 
 function tarefa(p: Partial<StoredTask> = {}): StoredTask {
   return {
     id: 't1', tipo: '', tarefa: 'Fazer algo', detalhes: '',
-    g: null, u: null, t: null, status: 'A fazer', responsavel: '', obs: '',
+    status: 'A fazer', responsavel: '', obs: '',
     prazo: null, fila: 'depois', dono_id: null, risco_id: null, iniciativa_id: null,
     triagem: '', indicador_sucesso: '', version: 1, anexos: [],
     ...p,
@@ -117,31 +117,69 @@ describe('atraso', () => {
   });
 });
 
-describe('prioridade — dois esquemas, um quadro', () => {
-  it('tarefa com nota usa a própria faixa de GUT', () => {
-    const [row] = buildTaskRows([tarefa({ g: 5, u: 5, t: 5 })], CTX);
-    expect(row.prioridade).toBe('Crítica');
-    expect(row.prioridadeHerdada).toBe(false);
+describe('fila e sinais — o que substituiu a nota GUT', () => {
+  it('traz a fila da tarefa; valor desconhecido no banco cai em "depois"', () => {
+    const rows = buildTaskRows([
+      tarefa({ id: 'a', fila: 'agora' }),
+      tarefa({ id: 'b', fila: 'proximo' }),
+      tarefa({ id: 'c', fila: 'lixo' as never }),
+    ], CTX);
+    expect(rows.map(r => r.fila)).toEqual(['agora', 'proximo', 'depois']);
   });
 
-  it('mitigação sem nota herda a criticidade do risco', () => {
-    // Sem isso as 50 linhas vindas do plano de ação caem todas em "Sem nota" e
-    // o quadro por prioridade fica inútil para metade das linhas.
+  it('tarefa sem nada de especial não tem sinal', () => {
+    const [row] = buildTaskRows([tarefa({ prazo: '2026-12-31' })], CTX);
+    expect(row.sinais).toEqual([]);
+    expect(row.venceEmDias).toBeNull();
+  });
+
+  it('atrasada: prazo vencido e trabalho aberto', () => {
+    const [row] = buildTaskRows([tarefa({ prazo: '2026-08-01' })], CTX);
+    expect(row.sinais).toEqual(['atrasada']);
+    expect(row.atrasada).toBe(true);
+  });
+
+  it('vence em até 7 dias, com os dias que faltam', () => {
+    const [hoje, dia7, dia8] = buildTaskRows([
+      tarefa({ id: 'a', prazo: '2026-08-23' }),
+      tarefa({ id: 'b', prazo: '2026-08-30' }),
+      tarefa({ id: 'c', prazo: '2026-08-31' }),
+    ], CTX);
+    expect(hoje.sinais).toEqual(['vence_7d']);
+    expect(hoje.venceEmDias).toBe(0);
+    expect(dia7.venceEmDias).toBe(7);
+    expect(dia8.sinais).toEqual([]);
+  });
+
+  it('mitigação de risco crítico leva o sinal, vinda do contexto (P × I acima de 14)', () => {
+    // RISCO: 4 × 4 = 16.
     const [row] = buildTaskRows([tarefa({ risco_id: 'r1' })], CTX);
-    expect(row.prioridade).toBe('Crítica');
-    expect(row.prioridadeHerdada).toBe(true);
+    expect(row.sinais).toEqual(['risco_critico']);
   });
 
-  it('nota própria ganha da herdada — quem pontuou decidiu', () => {
-    const [row] = buildTaskRows([tarefa({ risco_id: 'r1', g: 1, u: 1, t: 1 })], CTX);
-    expect(row.prioridade).toBe('Baixa');
-    expect(row.prioridadeHerdada).toBe(false);
+  it('risco que não é crítico, ou que sumiu, não dá sinal', () => {
+    const ctx = { ...CTX, riscos: [{ ...RISCO, probab: 2, impact: 2 } as unknown as StoredRiskRecord] };
+    expect(buildTaskRows([tarefa({ risco_id: 'r1' })], ctx)[0].sinais).toEqual([]);
+    expect(buildTaskRows([tarefa({ risco_id: 'apagado' })], CTX)[0].sinais).toEqual([]);
   });
 
-  it('tarefa livre sem nota continua sem faixa', () => {
-    const [row] = buildTaskRows([tarefa()], CTX);
-    expect(row.prioridade).toBeNull();
-    expect(row.prioridadeHerdada).toBe(false);
+  it('os sinais se somam: atrasada e risco crítico', () => {
+    const [row] = buildTaskRows([tarefa({ risco_id: 'r1', prazo: '2026-08-01' })], CTX);
+    expect(row.sinais).toEqual(['atrasada', 'risco_critico']);
+  });
+
+  it('concluída e rotina não carregam sinal de prazo', () => {
+    const rows = buildTaskRows([
+      tarefa({ id: 'a', status: 'Concluída', prazo: '2026-08-01' }),
+      tarefa({ id: 'b', risco_id: 'r1', triagem: 'rotina', prazo: '2026-08-01' }),
+    ], CTX);
+    expect(rows[0].sinais).toEqual([]);
+    expect(rows[1].sinais).toEqual(['risco_critico']);
+  });
+
+  it('conta os dias até o prazo', () => {
+    expect(diasAteVencer('2026-08-26', '2026-08-23')).toBe(3);
+    expect(diasAteVencer('2026-08-20', '2026-08-23')).toBe(-3);
   });
 });
 

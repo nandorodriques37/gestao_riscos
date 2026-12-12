@@ -23,7 +23,9 @@ async function parse<T>(res: Response): Promise<T> {
     } catch {
       // corpo não-JSON — mantém a mensagem padrão
     }
-    throw new Error(msg);
+    // `status` deixa `isDefinitiveError` separar o 4xx que repetir não resolve
+    // (o 422 do limite do Agora) da falha de rede, que merece nova tentativa.
+    throw Object.assign(new Error(msg), { status: res.status });
   }
   return res.json() as Promise<T>;
 }

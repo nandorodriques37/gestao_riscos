@@ -1,5 +1,6 @@
 import type { EnrichedTaskRow } from './taskRows';
-import { computeGUT, normTaskStatus } from './taskCalculations';
+import { normTaskStatus } from './taskCalculations';
+import { ROTULO_FILA, ROTULO_SINAL } from './filaRotulos';
 
 /**
  * O CSV sai da LINHA ENRIQUECIDA, não da tarefa crua.
@@ -18,11 +19,8 @@ const COLUNAS: [string, Valor][] = [
   ['Vínculo', r => (r.vinculo ? (r.vinculo.rotina ? 'Rotina de risco' : 'Mitigação de risco') : 'Tarefa livre')],
   ['Risco de origem', r => r.vinculo?.risco ?? ''],
   ['Iniciativa', r => r.vinculo?.iniciativa ?? ''],
-  ['Gravidade', r => r.task.g],
-  ['Urgência', r => r.task.u],
-  ['Tendência', r => r.task.t],
-  ['GUT', r => computeGUT(r.task) ?? ''],
-  ['Prioridade', r => (r.prioridade ?? '') + (r.prioridadeHerdada ? ' (herdada do risco)' : '')],
+  ['Fila', r => ROTULO_FILA[r.fila]],
+  ['Sinais', r => r.sinais.map(s => ROTULO_SINAL[s]).join(' · ')],
   ['Status', r => normTaskStatus(r.task.status)],
   ['Responsável', r => r.dono],
   ['Prazo', r => r.task.prazo ?? ''],

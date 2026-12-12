@@ -8,7 +8,7 @@ import {
   riscosAbertos, exposicaoResidual, riscosPorIniciativa,
   usoPorPessoa, progressoObjetivo,
   saudeObjetivos, saudeIniciativas, saudeRiscos, saudeTrabalho,
-  riscosPorObjetivo, riscosSemObjetivo, cadeiaQuebrada, fluxoDaCadeia,
+  riscosPorObjetivo, riscosSemObjetivo, cadeiaQuebrada, fluxoDaCadeia, semDonoEmRiscoCritico,
   impactoDoObjetivo, ameacasDoObjetivo, ameacasSomadas, riscosMapeados, estadoDaAmeaca,
   LIMITE_WIP, DIAS_PARA_ZUMBI,
   type TrabalhoParaSaude,
@@ -949,7 +949,46 @@ describe('saudeRiscos', () => {
   });
 });
 
+describe('semDonoEmRiscoCritico', () => {
+  // r-crit: P × I = 16 (crítico, acima de 14); r-alto: 9 (não crítico).
+  const score = (riscoId: string) => ({ 'r-crit': 16, 'r-alto': 9 } as Record<string, number>)[riscoId] ?? null;
+
+  it('conta só as abertas, sem dono, que mitigam risco crítico', () => {
+    const n = semDonoEmRiscoCritico([
+      trabalho({ status: 'A fazer', risco_id: 'r-crit', dono_id: null }),
+      trabalho({ status: 'Em andamento', risco_id: 'r-crit', dono_id: null }),
+      trabalho({ status: 'A fazer', risco_id: 'r-crit', dono_id: 'p1' }),
+      trabalho({ status: 'Concluída', risco_id: 'r-crit', dono_id: null }),
+      trabalho({ status: 'A fazer', risco_id: 'r-alto', dono_id: null }),
+      trabalho({ status: 'A fazer', risco_id: null, dono_id: null }),
+    ], score);
+    expect(n).toBe(2);
+  });
+
+  it('risco sem nota, ou já excluído, não é crítico', () => {
+    expect(semDonoEmRiscoCritico([trabalho({ risco_id: 'apagado', dono_id: null })], score)).toBe(0);
+  });
+
+  it('é um recorte de saudeTrabalho.semDono — nunca passa dele', () => {
+    const t = [
+      trabalho({ risco_id: 'r-crit', dono_id: null }),
+      trabalho({ risco_id: null, dono_id: null }),
+    ];
+    expect(semDonoEmRiscoCritico(t, score)).toBeLessThanOrEqual(saudeTrabalho(t, '2026-06-15').semDono);
+  });
+});
+
 describe('saudeTrabalho', () => {
+  it('conta as abertas sem prazo, deixando a rotina de fora', () => {
+    const r = saudeTrabalho([
+      trabalho({ status: 'A fazer', prazo: null }),
+      trabalho({ status: 'A fazer', prazo: '2026-07-01' }),
+      trabalho({ status: 'A fazer', prazo: null, triagem: 'rotina' }),
+      trabalho({ status: 'Concluída', prazo: null }),
+    ], '2026-06-15');
+    expect(r.semPrazo).toBe(1);
+  });
+
   it('conta por status e separa mitigação de tarefa livre', () => {
     const r = saudeTrabalho([
       trabalho({ status: 'A fazer', risco_id: 'r1' }),

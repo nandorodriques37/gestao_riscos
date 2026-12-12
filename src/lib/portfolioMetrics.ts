@@ -1007,6 +1007,8 @@ export interface SaudeTrabalho {
   livres: number;
   /** Abertas sem dono — ninguém responde por elas. */
   semDono: number;
+  /** Abertas sem prazo combinado. Rotina fica de fora: para ela a ausência é a regra. */
+  semPrazo: number;
 }
 
 export function saudeTrabalho(
@@ -1016,6 +1018,7 @@ export function saudeTrabalho(
   let atrasadas = 0;
   let semDono = 0;
   let deRisco = 0;
+  let semPrazo = 0;
 
   for (const t of trabalho) {
     const norm = normTaskStatus(t.status);
@@ -1024,6 +1027,7 @@ export function saudeTrabalho(
     const aberta = norm !== 'Concluída' && norm !== 'Cancelada';
     if (!aberta) continue;
     if (!t.dono_id) semDono++;
+    if (t.triagem !== 'rotina' && !t.prazo) semPrazo++;
     if (t.triagem !== 'rotina' && !!t.prazo && t.prazo < hoje) atrasadas++;
   }
 
@@ -1044,7 +1048,31 @@ export function saudeTrabalho(
     deRisco,
     livres: trabalho.length - deRisco,
     semDono,
+    semPrazo,
   };
+}
+
+/**
+ * Quantas das abertas SEM dono mitigam risco CRÍTICO (criticidade acima de 14,
+ * a mesma faixa de `scoreTier`). É o recorte que dá o título da aba Tarefas —
+ * "10 mitigações de risco crítico não têm dono" —, e usa a mesma régua de
+ * "sem dono" de `saudeTrabalho`: `dono_id` nulo, trabalho aberto.
+ *
+ * `scoreDoRisco` devolve P × I do risco, ou null quando não há nota (ou o
+ * risco foi excluído): sem nota não é crítico.
+ */
+export function semDonoEmRiscoCritico(
+  trabalho: readonly TrabalhoParaSaude[],
+  scoreDoRisco: (riscoId: string) => number | null,
+): number {
+  let n = 0;
+  for (const t of trabalho) {
+    const norm = normTaskStatus(t.status);
+    if (norm === 'Concluída' || norm === 'Cancelada') continue;
+    if (t.dono_id || !t.risco_id) continue;
+    if (scoreTier(scoreDoRisco(t.risco_id)) === 'critico') n++;
+  }
+  return n;
 }
 
 /* ------------------------------------------------------------------ */
