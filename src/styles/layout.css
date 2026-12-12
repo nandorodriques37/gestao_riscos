@@ -35,13 +35,13 @@
   }
 }
 
-/* ---------- Header ----------
-   Papel branco opaco, hairline, sem gradiente, sem sombra e sem vidro: o
-   conteúdo passa por baixo, não através. O peso visual pertence aos dados, não
-   ao chrome. Acima de 760px ele mora à direita do rail — que carrega a marca,
-   expandido ou recolhido — e traz a migalha, a busca, o estado de
-   sincronização, o tema e o autor; abaixo disso o rail sai de cena e a marca
-   volta para cá. O header não navega: não há fita de abas em faixa nenhuma. */
+/* ---------- Topo da área de conteúdo ----------
+   Atlas: não é uma barra com filete, é a primeira linha da página — a data, o
+   estado de sincronização e, à direita, a busca, o tema e quem está
+   escrevendo. Fundo da própria página, sem borda e sem sombra. O header não
+   navega: quem navega é o rail (e, no celular, a barra inferior). Abaixo de
+   760px ele vira a barra petróleo do celular, com o glifo da marca (rail.css
+   e responsive.css). */
 
 .app-header {
   grid-area: header;
@@ -49,16 +49,18 @@
   top: 0;
   z-index: 30;
   height: var(--header-h);
-  background: var(--surface-1);
-  border-bottom: 1px solid var(--line-hairline);
+  background: var(--surface-0);
 }
 
 .app-header-inner {
   height: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
   padding-inline: var(--sp-6);
   display: flex;
   align-items: center;
   gap: var(--sp-4);
+  white-space: nowrap;
 }
 
 /* A marca só aparece aqui quando o rail não aparece — a regra que a acende
@@ -70,84 +72,69 @@
   flex: none;
 }
 
-/* O glifo é a rede de decisão: quatro nós ligados, o de risco em coral — o
-   único ponto coral do chrome. */
+/* O glifo é a rede de decisão: quatro nós ligados, um em cada cor de camada. */
 .brand-mark {
-  width: 38px;
+  width: 30px;
   height: 30px;
-  flex: 0 0 38px;
+  flex: 0 0 30px;
   display: grid;
   place-items: center;
-  overflow: hidden;
-  border-radius: var(--r-md);
-  background: var(--brand-mark-bg);
 }
 
 .brand-mark svg {
   width: 30px;
-  height: 22px;
+  height: 30px;
   overflow: visible;
-  fill: none;
-  stroke: var(--brand-ink);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.6;
 }
 
-.brand-mark .brand-mark-risk {
-  fill: var(--coral-claro);
-  stroke: var(--coral-claro);
+.brand-mark-fio {
+  fill: none;
+  stroke: var(--rail-ink-3);
+  stroke-width: 1.5;
 }
+
+.brand-mark-objetivo { fill: var(--camada-objetivo); }
+.brand-mark-iniciativa { fill: var(--camada-iniciativa); }
+.brand-mark-risco { fill: var(--camada-risco); }
+.brand-mark-trabalho { fill: var(--camada-trabalho); }
 
 .brand-copy {
   display: grid;
   align-content: center;
-  line-height: 1;
+  line-height: 1.15;
 }
 
 .brand-name {
-  font-size: var(--fs-md);
-  font-weight: var(--fw-heavy);
-  letter-spacing: var(--tracking-tighter);
-  color: var(--ink-1);
+  font-family: var(--font-display);
+  font-size: var(--fs-card);
+  font-weight: var(--fw-bold);
+  color: var(--rail-ink);
   white-space: nowrap;
 }
 
 .brand-signature {
-  margin-top: var(--sp-1);
-  font-size: var(--fs-3xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: 0.095em;
-  text-transform: uppercase;
-  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  color: var(--rail-ink-3);
 }
 
-/* Migalha: "Direção · Painel". Rótulo em caixa alta com o destino no azul de
-   texto. Com o rail recolhido (761–1100px) é o único lugar ESCRITO que diz onde
-   se está, e por isso não encolhe: quem cede espaço é a busca, cujo texto já
-   corta com reticências. Some abaixo de 760px (responsive.css), onde a marca
-   ocupa o lugar e a barra inferior marca o destino. */
+/* Data e sincronização, à esquerda: "Sexta, 12 de dezembro · ● sincronizado". */
 .header-route {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--sp-2);
   flex: none;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  letter-spacing: var(--tracking-rotulo);
-  text-transform: uppercase;
-  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
   white-space: nowrap;
 }
 
-.header-route span::after {
-  content: '·';
-  margin-left: var(--sp-2);
+.header-secao {
+  display: none;
 }
 
-.header-route strong {
-  font-weight: var(--fw-heavy);
-  color: var(--brand-text);
+.header-data::after {
+  content: '·';
+  margin-left: var(--sp-2);
 }
 
 .header-aside {
@@ -161,12 +148,11 @@
 /* Busca de comandos: um campo que abre a paleta. Encolhe antes de empurrar os
    vizinhos; o texto cede com reticências e o atalho fica sempre à direita. */
 .header-paleta {
-  flex: 0 1 280px;
+  flex: 0 1 auto;
   min-width: 0;
   justify-content: flex-start;
   gap: var(--sp-3);
   color: var(--ink-2);
-  border-color: var(--line-strong);
   font-weight: var(--fw-semibold);
 }
 
@@ -215,11 +201,14 @@
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
-  color: var(--ink-2);
+  color: var(--success);
   white-space: nowrap;
 }
+
+.sync-status[data-state='saving'] { color: var(--ink-2); }
+.sync-status[data-state='error'] { color: var(--alerta-texto); }
 
 .sync-dot {
   width: 8px;
@@ -230,11 +219,11 @@
 }
 
 .sync-status[data-state='saving'] .sync-dot {
-  background: var(--tier-alto);
+  background: var(--camada-trabalho);
 }
 
 .sync-status[data-state='error'] .sync-dot {
-  background: var(--danger);
+  background: var(--alerta);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -255,13 +244,12 @@
   }
 }
 
-/* Tema: três segmentos escritos, um deles marcado. */
+/* Tema: três segmentos escritos num trilho cinza, o ativo em branco. */
 .seletor-tema {
   display: inline-flex;
   padding: 3px;
-  border-radius: var(--r-full);
-  background: var(--surface-2);
-  border: 1px solid var(--line-hairline);
+  border-radius: var(--r-lg);
+  background: var(--trilho);
   flex: none;
 }
 
@@ -269,10 +257,10 @@
   min-height: max(28px, var(--tap-min));
   padding: 0 var(--sp-3);
   border: 0;
-  border-radius: var(--r-full);
+  border-radius: var(--r-md);
   background: none;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
   color: var(--ink-2);
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
@@ -282,8 +270,9 @@
 }
 
 .seletor-tema-opcao[aria-checked='true'] {
-  background: var(--brand);
-  color: var(--brand-ink);
+  background: var(--bg-surface);
+  color: var(--ink-1);
+  box-shadow: inset 0 0 0 1px var(--line-border);
 }
 
 /* ---------- Páginas de aba ---------- */
@@ -336,27 +325,41 @@
   min-height: 46px;
 }
 
-/* O título AFIRMA o achado, com número ("21 elos soltos travam a cadeia"). O
-   trecho que carrega o alerta vai em <em> — um por título, no máximo — e é o
-   único coral da página; se nada está em alerta, o título inteiro é azul. */
+/* O título AFIRMA o achado, com número ("21 elos soltos travam a cadeia"), em
+   Bricolage Grotesque. O trecho que carrega o alarme vai em <em> — um por
+   título, no máximo — e é o único laranja da página; se nada está em alarme, o
+   título inteiro é tinta. Acima dele, o kicker em caixa alta; abaixo, o lead. */
 .page-title {
   margin: 0;
-  font-size: clamp(var(--fs-2xl), 2.25vw, var(--fs-num-lg));
-  font-weight: var(--fw-heavy);
-  line-height: 1.08;
-  letter-spacing: -0.022em;
-  color: var(--brand-text);
+  font-family: var(--font-display);
+  font-size: clamp(var(--fs-2xl), 2.9vw, var(--fs-display));
+  font-weight: var(--fw-bold);
+  line-height: 1.06;
+  letter-spacing: var(--tracking-tight);
+  color: var(--ink-1);
 }
 
 .page-title em {
   font-style: normal;
-  color: var(--coral-texto);
+  color: var(--alerta);
+}
+
+.page-kicker {
+  display: block;
+  margin-bottom: var(--sp-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-rotulo);
+  text-transform: uppercase;
+  color: var(--ink-3);
 }
 
 .page-subtitle {
-  margin-top: var(--sp-2);
+  margin-top: var(--sp-3);
+  max-width: 780px;
   font-size: var(--fs-lg);
-  font-weight: var(--fw-medium);
+  line-height: 1.5;
+  font-weight: var(--fw-regular);
   color: var(--ink-2);
 }
 
@@ -377,20 +380,23 @@
 }
 
 /* ---------- KPIs ----------
-   Sem sombra e sem hover-lift: o lift em cartão que não clica é affordance
-   falsa. O acento de cor é uma barra de 3px na borda esquerda.
+   Atlas: a faixa é UM painel — cartão de borda de 1px dividido por filetes
+   verticais —, não uma fileira de cartões coloridos com barra lateral. O
+   filete é o próprio fundo da faixa aparecendo no vão de 1px entre os
+   tiles. Cada tile: rótulo em caixa alta (opcional), a cifra em Bricolage,
+   o rótulo, o apoio e, quando há julgamento, a palavra dele. O laranja só
+   tinge o tile em alarme (`data-accent='critico'`).
 
-   Um NOME só. `.kpi-tile` era um segundo seletor com exatamente as mesmas
-   regras, e o resultado eram dois tamanhos de número para o mesmo papel
-   dependendo da aba. Quem monta o tile agora é `components/common/Kpi.tsx`. */
+   Um NOME só: `.kpi-card`. Quem monta o tile é `components/common/Kpi.tsx`. */
 
 .kpi-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  /* Cartões separados, cada um com a sua sombra curta: o indicador é uma
-     unidade que se lê sozinha. A faixa anterior era um envelope com filetes,
-     que fundia cinco números numa caixa só. */
-  gap: var(--sp-4);
+  gap: 1px;
+  background: var(--line-hairline);
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--r-card);
+  overflow: hidden;
 }
 
 /* Contagem fixa de colunas, quando a faixa tem um número redondo de tiles e
@@ -399,7 +405,7 @@
 .kpi-strip[data-colunas='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .kpi-strip[data-colunas='5'] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 
-/* Cinco números de 28px não cabem lado a lado em notebook: abaixo disso a
+/* Cinco números de 34px não cabem lado a lado em notebook: abaixo disso a
    contagem fixa cede e a faixa se acomoda sozinha. */
 @media (max-width: 1360px) {
   .kpi-strip[data-colunas='4'],
@@ -408,65 +414,60 @@
   }
 }
 
-/* O cartão carrega o julgamento: a barra lateral de 6px e o número levam a cor
-   do status (`--c`), e o status também é ESCRITO na etiqueta — a cor nunca
-   viaja sozinha. */
 .kpi-card {
-  --c: var(--brand-text);
+  --c: var(--ink-1);
   position: relative;
   min-width: 0;
   min-height: 88px;
-  padding: var(--sp-3) var(--sp-4) var(--sp-3) calc(var(--sp-5) - var(--sp-1));
+  padding: var(--sp-4) var(--sp-5);
   background: var(--bg-surface);
-  border: 1px solid var(--line-hairline);
-  border-radius: var(--r-card);
-  box-shadow: var(--elev-1);
-  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
 }
 
-.kpi-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 6px;
-  background: var(--c);
-}
+/* O acento é semântico e viaja por atributo. Só o alarme tem cor própria; os
+   demais são tinta — a cor de um número não diz "bom" ou "médio", diz "avisa". */
+.kpi-card[data-accent='critico'] { --c: var(--alerta); }
 
-.kpi-card[data-accent='brand'] { --c: var(--brand-text); }
-.kpi-card[data-accent='baixo'] { --c: var(--tier-baixo); }
-.kpi-card[data-accent='medio'] { --c: var(--tier-medio); }
-.kpi-card[data-accent='alto'] { --c: var(--tier-alto); }
-.kpi-card[data-accent='critico'] { --c: var(--tier-critico); }
-.kpi-card[data-accent='null'] { --c: var(--tier-null); }
-
-/* Número em cima, depois o rótulo, o apoio e a etiqueta de status. No DOM o
-   rótulo vem primeiro (é assim que o leitor de tela lê); a ordem visual sai
-   de `order`. */
+/* Número em cima do rótulo: no DOM o rótulo vem primeiro (é assim que o leitor
+   de tela lê); a ordem visual sai de `order`. O kicker em caixa alta, quando
+   existe, vai antes de tudo. */
 .kpi-body {
   display: flex;
   flex-direction: column;
+  gap: var(--sp-1);
   min-width: 0;
 }
 
-.kpi-body > * { order: 3; }
+.kpi-body > * { order: 4; }
+.kpi-body > .kpi-kicker { order: 0; }
 .kpi-body > .kpi-value,
 .kpi-body > .kpi-value-row { order: 1; }
 .kpi-body > .kpi-label { order: 2; }
+.kpi-body > .kpi-value-sub { order: 3; }
 
-.kpi-label {
-  margin-top: var(--sp-1);
-  font-size: var(--fs-md);
-  color: var(--ink-1);
+.kpi-kicker {
+  font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-rotulo);
+  text-transform: uppercase;
+  color: var(--ink-3);
 }
 
-/* O número do KPI é cifra como qualquer outra (ver a regra de cifra em
-   base.css). O corpo escala com a viewport entre dois degraus da escala;
-   abaixo de 760px a folha responsiva fixa o degrau menor. */
+.kpi-label {
+  font-size: var(--fs-md);
+  color: var(--ink-1);
+  font-weight: var(--fw-regular);
+}
+
+/* A cifra é Bricolage Grotesque, tabular, e escala com a viewport entre dois
+   degraus da escala; abaixo de 760px a folha responsiva fixa o degrau menor. */
 .kpi-value {
-  font-size: clamp(var(--fs-xl), 1.9vw, var(--fs-num));
-  font-weight: var(--fw-heavy);
-  letter-spacing: var(--tracking-display);
+  font-family: var(--font-display);
+  font-size: clamp(var(--fs-num), 2.4vw, var(--fs-num-lg));
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-tight);
   line-height: 1;
   color: var(--c);
   white-space: nowrap;
@@ -480,10 +481,14 @@
 }
 
 .kpi-value-sub {
-  margin-top: 1px;
-  font-size: var(--fs-xs);
-  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
   font-weight: var(--fw-regular);
+}
+
+.kpi-card[data-accent='critico'] .kpi-value-sub {
+  color: var(--alerta-texto);
+  font-weight: var(--fw-semibold);
 }
 
 .kpi-value-row .kpi-value-sub {
@@ -497,7 +502,7 @@
 
 .kpi-progress-track {
   height: 4px;
-  background: var(--bg-sunken);
+  background: var(--trilho);
   border-radius: var(--r-full);
   margin-top: var(--sp-2);
   overflow: hidden;
@@ -506,20 +511,23 @@
 .kpi-progress-bar {
   height: 100%;
   border-radius: var(--r-full);
-  background: var(--c);
+  background: var(--brand);
   transition: width var(--dur) var(--ease);
+}
+
+.kpi-card[data-accent='critico'] .kpi-progress-bar {
+  background: var(--alerta);
 }
 
 /* Tile que clica (filtra a lista): o único com hover e estado. */
 .kpi-strip > button.kpi-card {
   width: 100%;
-  text-align: left;
   cursor: pointer;
 }
 
 .kpi-strip > button.kpi-card:hover,
 .kpi-strip > .kpi-card[aria-pressed='true'] {
-  background: var(--brand-soft);
+  background: var(--bg-selected);
 }
 
 /* Estado vazio no lugar do número. */

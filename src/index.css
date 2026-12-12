@@ -1,4 +1,6 @@
-/* Tipografia auto-hospedada do sistema visual Pague Menos: Montserrat Variable
-   (eixo de peso) para interface, prosa e cifra. Uma família só; os algarismos
-   tabulares vêm de `font-variant-numeric: tabular-nums`. */
-@import '@fontsource-variable/montserrat/wght.css';
+/* Tipografia auto-hospedada da identidade Atlas: Bricolage Grotesque Variable
+   (títulos e cifras) e Hanken Grotesk Variable (texto). Os eixos de peso vêm
+   dos arquivos variáveis; os algarismos tabulares, de
+   `font-variant-numeric: tabular-nums`. */
+@import '@fontsource-variable/bricolage-grotesque/wght.css';
+@import '@fontsource-variable/hanken-grotesk/wght.css';

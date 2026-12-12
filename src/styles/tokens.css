@@ -5,217 +5,178 @@
    - Nenhum hex literal fora deste arquivo.
    - Nenhum espaçamento fora da escala --sp-*.
    - Nenhum tamanho de fonte fora da escala --fs-*.
-   - Elevação: cartão em repouso leva --elev-1 (sombra curta); o que flutua
-     leva --elev-2 (popover) ou --elev-3 (modal).
+   - Cartão é borda de 1px e raio 14px, SEM sombra, sem degradê, sem vidro.
+     Elevação (--elev-*) só existe para o que flutua: popover, menu, modal.
 
-   Identidade: sistema visual Pague Menos (azul estrutura, coral alerta,
-   Montserrat, raio 14/22, títulos que afirmam o achado). O app não usa o logo
-   da Pague Menos: o glifo da marca é a rede de decisão própria do produto.
+   Identidade: ATLAS. A estrutura fica quieta e o laranja avisa. Petróleo é o
+   chrome (rail, botão primário), as quatro camadas da cadeia têm cor própria
+   (objetivo verde, iniciativa azul, risco roxo, trabalho âmbar) e o laranja
+   é ALARME — atraso, perda, elo partido — e nada mais. Se nada está em
+   alerta, a tela não tem laranja. Verde só para o que foi concluído.
+   Bricolage Grotesque nos títulos e cifras, Hanken Grotesk no texto.
 
    Tema: cada token declara claro e escuro numa linha só, via light-dark(). O
    `color-scheme` no :root decide qual lado vale, e [data-theme] no <html>
-   força um dos três estados. Não há bloco duplicado.
+   força um dos três estados. O escuro tem os MESMOS papéis e degraus próprios
+   para passar AA. Não há bloco duplicado.
 
-   O PADRÃO é o tema claro: a cor oficial da marca, #0000BE, rende 12,0:1
-   sobre o papel e não sustenta fundo escuro (1,6:1 sobre navy). Por isso o
-   escuro tem degraus próprios do azul — `--brand` (preenchimento de controle)
-   e `--brand-text` (azul como texto) — e o claro mostra a cor exata.
-
-   As faixas e as cores de criticidade (--tier-*) são regra de negócio
-   documentada no CLAUDE.md — os hex do tema claro são exatamente os
-   especificados e NÃO mudam com o redesign. O tema escuro usa degraus próprios
-   das mesmas famílias de matiz, porque #15803D sobre superfície escura é
-   ilegível.
+   Contraste verificado (texto >= 4,5:1) — claro | escuro:
+     tinta 17,5 | 15,1 · tinta-2 8,0 | 8,6 · tinta-3 5,6 | 6,0 (sobre cartão)
+     alerta-texto 6,5 | 8,4 · link/iniciativa 6,2 | 7,0 · objetivo 5,2 | 7,8
+     risco 6,4 | 6,5. O laranja #C8401A (4,4:1 sobre a página) é de PREENCHIMENTO
+     e de cifra grande; texto corrido de alarme usa --alerta-texto.
+     O âmbar do trabalho (4,2:1 no claro) é só marca gráfica, nunca texto.
    ========================================================================= */
 
 :root {
   /* Claro por omissão. Declarado aqui, e não no JS, para que o PRIMEIRO frame
-     já pinte claro: se o padrão dependesse do useEffect, quem está num SO
-     escuro veria a página nascer escura e virar clara. */
+     já pinte claro. */
   color-scheme: light;
 
   /* ---------- Superfícies: escada de quatro planos ----------
-     0 página · 1 cartão e tabela · 2 zebra, bloco secundário, campo em repouso
-     · 3 o que sobe acima do cartão (modal, popover).
+     0 página · 1 cartão e tabela · 2 chip, faixa, bloco secundário, campo em
+     repouso · 3 o que sobe acima do cartão (modal, popover). */
+  --surface-0: light-dark(#EEF1F4, #0D1014);
+  --surface-1: light-dark(#FFFFFF, #151A21);
+  --surface-2: light-dark(#F2F5F7, #1B2129);
+  --surface-3: light-dark(#FFFFFF, #1B2129);
 
-     Neutros AZULADOS do sistema Pague Menos: no claro a página e o bloco
-     secundário são o mesmo #F6F7FB (o cartão branco se separa por borda e
-     sombra); no escuro cada degrau sobe de tinta a partir do palco #070A1F. */
-  --surface-0: light-dark(#F6F7FB, #070A1F);
-  --surface-1: light-dark(#FFFFFF, #10163A);
-  --surface-2: light-dark(#F6F7FB, #0B1030);
-  --surface-3: light-dark(#FFFFFF, #161C4A);
-
-  /* Nomes antigos, mantidos como alias: as ~8.400 linhas de CSS já escritas
-     continuam válidas sem uma única alteração. */
+  /* Nomes antigos, mantidos como alias. */
   --bg-canvas: var(--surface-0);
   --bg-surface: var(--surface-1);
   --bg-sunken: var(--surface-2);
-  --bg-hover: light-dark(#EFF1FE, #1D2252);
-  --bg-selected: light-dark(#EDEDFA, #21265A);
-  /* Véu do modal. Já valia para os dois temas; o escuro estava repetido à mão
-     em [data-theme='dark'] .modal-overlay, que não disparava no modo sistema. */
-  --bg-overlay: rgba(7, 10, 31, 0.62);
-  /* Vocabulário curto da camada nova. Estes aliases mantêm os componentes
-     legíveis sem invalidar os nomes históricos acima. */
+  --bg-hover: light-dark(#E7EBEF, #212932);
+  --bg-selected: light-dark(#E1ECEE, #1A2B30);
+  --bg-overlay: rgba(10, 16, 20, 0.58);
   --bg: var(--surface-0);
   --surface: var(--surface-1);
   --surface-raised: var(--surface-2);
   --surface-sunken: var(--surface-2);
-  /* Fundo do visualizador de imagem em tela cheia. Escuro nos dois temas — de
-     propósito: o assunto ali é a imagem, e um scrim claro lava as cores dela.
-     Por isso a tinta sobre ele também não segue --ink-1. */
-  --scrim: light-dark(rgba(7, 10, 31, 0.88), rgba(2, 3, 10, 0.9));
-  --scrim-ink: #F2F3FA;
+  /* Trilho cinza dos controles segmentados e das barras de progresso. */
+  --trilho: light-dark(#E7EBEF, #252D37);
+  /* Fundo do visualizador de imagem em tela cheia. Escuro nos dois temas. */
+  --scrim: light-dark(rgba(10, 16, 20, 0.88), rgba(2, 4, 6, 0.9));
+  --scrim-ink: #F2F4F6;
 
   /* ---------- Traços ----------
-     Sólidos, não alpha: o hairline do sistema Pague Menos é #E4E6F0 sobre o
-     papel e #2A3060 sobre o navy. --line-strong é a borda de CONTROLE: precisa
-     de 3:1 contra a superfície, e #7E8798 rende 3,6:1 no claro. */
-  --line-hairline: light-dark(#E4E6F0, #2A3060);
-  --line-border: light-dark(#C9CDE0, #3A4278);
-  --line-strong: light-dark(#7E8798, #5F6A9A);
+     --line-strong é a borda de CONTROLE: precisa de 3:1 contra a superfície. */
+  --line-hairline: light-dark(#DDE2E8, #252D37);
+  --line-border: light-dark(#C8D0D8, #323C48);
+  --line-strong: light-dark(#7C8893, #66727F);
   --line: var(--line-hairline);
-  /* A casca deixou de ter grade vertical no fundo (composição plana). O token
-     fica porque ainda há regra que o lê; transparente, ela não desenha nada. */
   --grid-line: transparent;
 
   /* ---------- Tinta ----------
-     --ink-4 é o degrau que NÃO passa AA em corpo pequeno nos dois temas. Ele
-     existe para texto ≥14px e para o que é decorativo; a régua é: nada com
-     13px ou menos desce abaixo de --ink-3. --ink-3 sai um passo mais escuro
-     que o do sistema (#717689) porque ele aparece também sobre a zebra
-     #F6F7FB, onde #717689 rende só 4,2:1. */
-  --ink-1: light-dark(#10163A, #F2F3FA);
-  --ink-2: light-dark(#4B5273, #B9BEDA);
-  --ink-3: light-dark(#666C85, #9197B8);
-  --ink-4: light-dark(#9AA0B6, #6E759B);
+     --ink-4 NÃO passa AA em corpo pequeno: só para texto >= 14px e para o
+     decorativo. A régua: nada com 13px ou menos desce abaixo de --ink-3. */
+  --ink-1: light-dark(#141A1F, #ECEFF2);
+  --ink-2: light-dark(#47525C, #AEB7C1);
+  --ink-3: light-dark(#5E6973, #8E99A5);
+  --ink-4: light-dark(#8A949E, #66717D);
   --ink: var(--ink-1);
   --ink-muted: var(--ink-3);
   --ink-subtle: var(--ink-4);
-  /* Tinta sobre preenchimento de série SEM faixa de criticidade. Sobre tier
-     use --on-tier-* (abaixo), que acerta por faixa. */
-  --ink-on-solid: light-dark(#FFFFFF, #070A1F);
+  --ink-on-solid: light-dark(#FFFFFF, #0D1014);
 
   /* ---------- Marca ----------
-     Dois azuis porque medem coisas diferentes: --brand preenche controle
-     (botão, aba ativa, seleção) e leva tinta branca; --brand-text é o azul
-     COMO TEXTO (título, link, número neutro). No claro são a mesma cor; no
-     escuro o preenchimento sobe para #5250F5 e o texto clareia para #A5A8FF,
-     porque o núcleo #0000BE não sustenta fundo escuro. */
-  --brand-core: #0000BE;
-  --brand: light-dark(#0000BE, #5250F5);
-  --brand-hover: light-dark(#2B2BE0, #4B48F2);
-  --brand-soft: light-dark(#EDEDFA, #21265A);
-  --brand-ink: #FFFFFF;
-  --brand-text: light-dark(#0000BE, #A5A8FF);
-  /* Tinta sobre o NÚCLEO da marca (cabeçalho de tabela, faixa de insight,
-     rail). O núcleo é azul nos dois temas, então a tinta é sempre branca. */
+     --brand é o petróleo: preenche controle (botão primário, seleção) e leva
+     tinta --brand-ink. No escuro o preenchimento sobe para um petróleo claro
+     (11,3:1 com a tinta escura), porque petróleo sobre #151A21 não se vê.
+     --brand-text é o AZUL de link (iniciativa): o texto clicável do app. */
+  --brand-core: light-dark(#0F2A30, #0A0C0F);
+  --brand: light-dark(#0F2A30, #CFE3E6);
+  --brand-hover: light-dark(#1D434B, #E3EEF0);
+  --brand-soft: light-dark(#E1ECEE, #1A2B30);
+  --brand-ink: light-dark(#FFFFFF, #0F2A30);
+  --brand-text: light-dark(#2D639A, #6AA8E8);
   --ink-on-brand-core: #FFFFFF;
-  /* Fundo do glifo da marca. */
-  --brand-mark-bg: var(--brand-core);
+  --brand-mark-bg: transparent;
 
-  /* Coral da marca. É ALERTA, nunca decoração: ameaça, atraso, perda, elo
-     partido. #FF2342 rende 3,8:1 sobre o papel — serve de preenchimento, ícone
-     e cifra grande, e reprova AA em texto pequeno. Para texto de ameaça existe
-     o degrau escurecido (5,2:1 no claro). */
-  --brand-red: #FF2342;
-  /* Coral CLARO: ênfase e glifo sobre o azul da marca (rail, faixa de insight),
-     onde #FF2342 rende só ~1,9:1. */
-  --coral-claro: #FF8DA0;
-  --coral-texto: light-dark(#C80027, #FF6B82);
+  /* ---------- Alerta (laranja) ----------
+     É ALARME, nunca decoração: atraso, perda, elo partido. O laranja
+     preenche e dá cifra grande; texto corrido usa --alerta-texto. */
+  --alerta: light-dark(#C8401A, #FF7A4D);
+  --alerta-texto: light-dark(#A8361A, #FF9A75);
+  --alerta-fundo: light-dark(#FCEDE6, #2A1712);
+  --alerta-borda: light-dark(#F2C9B8, #5A2D1E);
+  /* Aliases históricos do coral: seguem existindo, agora resolvem ao alerta. */
+  --brand-red: var(--alerta);
+  --coral-claro: light-dark(#FFB59A, #FF9A75);
+  --coral-texto: var(--alerta-texto);
 
-  /* ---------- Marca-texto (destaque da aba Anotações) ----------
-     Amarelo próprio, NUNCA coral: destaque é ênfase de quem escreveu, não
-     alerta. A tinta por cima é sempre --on-marca-texto (a --ink-1): 15,2:1
-     no claro e 7,7:1 no escuro. Link ou texto azul dentro do destaque herda
-     essa tinta — #A5A8FF sobre o oliva fica em 3,9:1 e reprova AA. */
+  /* ---------- "Faltam dados" ----------
+     Painel âmbar-claro: campo em branco que impede a medição. Não é alarme
+     (não é laranja) — é pendência de cadastro. */
+  --faltam-fundo: light-dark(#FFF6E5, #211B10);
+  --faltam-borda: light-dark(#F1D9A8, #4A3A1A);
+
+  /* ---------- Marca-texto (destaque da aba Anotações) ---------- */
   --marca-texto: light-dark(#FFF0A3, #5B4B12);
   --on-marca-texto: var(--ink-1);
 
-  /* ---------- Foco ----------
-     Anel SÓLIDO, nunca translúcido. A espessura e o vão são tokens porque o
-     anel aparece em cinco folhas diferentes. */
-  --focus: light-dark(#2B2BE0, #A5A8FF);
+  /* ---------- Foco ---------- */
+  --focus: light-dark(#2D639A, #6AA8E8);
   --focus-ring: var(--focus);
   --focus-w: 2px;
   --focus-offset: 2px;
 
   /* ---------- Criticidade / priorização ----------
-     Os hex do tema claro são os documentados no CLAUDE.md e não mudam — nem
-     com redesign. Os degraus escuros passam 3:1 contra a superfície escura. A
-     escada semáforo verde→amarelo→laranja→vermelho não passa nos limites de
-     daltonismo por matiz sozinha, em nenhum tema — por isso toda cor de tier
-     neste app aparece sempre junto do número ou do rótulo, nunca sozinha. */
-  --tier-baixo: light-dark(#15803D, #34C98A);
-  --tier-medio: light-dark(#B8901F, #E3BE4A);
-  --tier-alto: light-dark(#D97706, #F59E0B);
-  --tier-critico: light-dark(#DC2626, #FF6B82);
-  --tier-null: light-dark(#94A3B8, #7E8798);
-  /* Tinta sobre preenchimento de tier (bolha da matriz, célula do heatmap,
-     número do ranking). O contraste muda por faixa: branco serve ao crítico e
-     ao baixo no claro, mas reprova no médio e no alto; no escuro os degraus
-     são claros e a tinta é sempre a escura do palco. */
-  --on-tier-baixo: light-dark(#FFFFFF, #070A1F);
-  --on-tier-medio: light-dark(#10163A, #070A1F);
-  --on-tier-alto: light-dark(#10163A, #070A1F);
-  --on-tier-critico: light-dark(#FFFFFF, #070A1F);
-  --on-tier-null: light-dark(#10163A, #070A1F);
+     As FAIXAS não mudam (<=4, 5-9, 10-14, >14). A apresentação sim: uma cor só
+     (roxo, a camada de risco), em quatro intensidades. No mapa de calor é uma
+     escala sequencial de roxo; a pontuação e a palavra vêm sempre escritas, e
+     a faixa nunca viaja só por cor. */
+  --tier-baixo: light-dark(#C6B0D6, #5A4373);
+  --tier-medio: light-dark(#A27CBF, #7E5CA0);
+  --tier-alto: light-dark(#7B4A9C, #A583C8);
+  --tier-critico: light-dark(#52287A, #CDAAEB);
+  --tier-null: light-dark(#A5AEB8, #56616C);
+  --on-tier-baixo: light-dark(#141A1F, #ECEFF2);
+  --on-tier-medio: light-dark(#141A1F, #FFFFFF);
+  --on-tier-alto: light-dark(#FFFFFF, #0D1014);
+  --on-tier-critico: light-dark(#FFFFFF, #0D1014);
+  --on-tier-null: light-dark(#141A1F, #ECEFF2);
 
   /* ---------- Etiquetas ----------
-     São QUATRO papéis, e só três recebem croma:
-
-       neutro   texto + hairline, SEM preenchimento colorido. É o destino de
-                toda etiqueta que apenas nomeia uma categoria (origem, vetor,
-                resposta padrão, status inicial). Categoria não é severidade.
-       atencao  algo está em curso e ainda pode escapar.
-       ok       concluído, ou dentro do limite.
-       risco    ameaça, atraso, perda.
-
-     Quem decide o papel são respostaKind/statusKind e os mapas BADGE_* em
-     src/lib — o CSS só resolve a cor. A tinta de texto vem dos degraus
-     "-texto" do sistema Pague Menos (≥4,5:1 sobre o próprio fundo tingido),
-     não dos degraus de criticidade, que passam 3:1 e servem a marca gráfica. */
-  --badge-neutro: light-dark(#666C85, #9197B8);
-  --badge-atencao: light-dark(#9A5200, #F59E0B);
-  --badge-ok: light-dark(#0F7A4D, #34C98A);
-  --badge-risco: light-dark(#C80027, #FF6B82);
+     Quatro papéis, só três com croma: neutro (categoria), atencao (em curso),
+     ok (concluído), risco (alarme). */
+  --badge-neutro: light-dark(#5E6973, #8E99A5);
+  --badge-atencao: light-dark(#2D639A, #6AA8E8);
+  --badge-ok: light-dark(#2F7A55, #5CC08C);
+  --badge-risco: var(--alerta-texto);
 
   /* ---------- Camadas da cadeia ----------
-     Objetivo → iniciativa → risco → trabalho. São quatro e sempre serão quatro:
-     é o modelo de dados, não uma paleta categórica que pode crescer. A camada
-     de risco é ROXA, não coral: coral é reservado a ameaça e elo partido, e o
-     toco do Sankey precisa se distinguir da própria camada. */
-  --camada-objetivo: light-dark(#0000BE, #7A78FF);
-  --camada-iniciativa: light-dark(#3B36CB, #A5A8FF);
-  --camada-risco: light-dark(#640D8D, #B86AE3);
-  --camada-trabalho: light-dark(#7E8798, #7E8798);
+     Objetivo → iniciativa → risco → trabalho: quatro, sempre quatro. */
+  --camada-objetivo: light-dark(#2F7A55, #5CC08C);
+  --camada-iniciativa: light-dark(#2D639A, #6AA8E8);
+  --camada-risco: light-dark(#7B4A9C, #B98AE0);
+  --camada-trabalho: light-dark(#A8701A, #E3A94A);
+  /* Âmbar escurecido, para o raro texto na cor da camada (>= 4,5:1). */
+  --camada-trabalho-texto: light-dark(#7A5110, #E3A94A);
 
-  /* ---------- Quadrantes da matriz esforço × impacto ----------
-     Derivados, não inventados: ganho rápido é a marca (azul, não coral nem
-     verde — é decisão, não ameaça), não compensa é "atenção", grande aposta
-     é o azul-médio da camada de iniciativa e não priorizada é ausência. */
-  --quad-qw: var(--brand);
-  --quad-ga: var(--camada-iniciativa);
+  /* ---------- Quadrantes da matriz esforço × impacto ---------- */
+  --quad-qw: var(--camada-iniciativa);
+  --quad-ga: var(--camada-risco);
   --quad-bp: var(--tier-null);
-  --quad-rv: var(--tier-medio);
+  --quad-rv: var(--camada-trabalho);
 
   /* ---------- Estado ---------- */
-  --danger: light-dark(#C80027, #FF6B82);
-  --danger-ink: light-dark(#FFFFFF, #070A1F);
-  --danger-soft: light-dark(#FFECEF, #36183B);
-  --success: light-dark(#0F7A4D, #34C98A);
+  --danger: var(--alerta-texto);
+  --danger-ink: light-dark(#FFFFFF, #0D1014);
+  --danger-soft: var(--alerta-fundo);
+  --success: var(--camada-objetivo);
 
-  /* ---------- Coluna "Riscos" (acento, não fundo cheio) ---------- */
   --risco-accent: var(--camada-risco);
 
-  /* ---------- Chrome de navegação (rail, cabeçalho de tabela, insight) ----------
-     O rail é o bloco azul da marca: #0000BE no claro e o palco no escuro. */
-  --rail-bg: light-dark(#0000BE, #0B1030);
-  --rail-ink: light-dark(#FFFFFF, #F2F3FA);
-  --rail-ink-2: light-dark(#C3C8FF, #9197B8);
-  --rail-ativo: light-dark(rgba(255, 255, 255, 0.16), #1D2252);
-  --rail-linha: light-dark(rgba(255, 255, 255, 0.18), #2A3060);
+  /* ---------- Chrome de navegação (rail) ---------- */
+  --rail-bg: light-dark(#0F2A30, #0A0C0F);
+  --rail-ink: light-dark(#FFFFFF, #ECEFF2);
+  --rail-ink-2: light-dark(#C9DADB, #AEB7C1);
+  --rail-ink-3: light-dark(#8FAAAC, #8E99A5);
+  --rail-ativo: light-dark(#1D434B, #1A2028);
+  --rail-linha: light-dark(rgba(255, 255, 255, 0.12), #252D37);
+  /* Pílula de pendência no rail: laranja só quando é alarme. */
+  --rail-alarme-bg: light-dark(#4A2A22, #3A1F16);
+  --rail-alarme-ink: #FFB59A;
 
   /* ---------- Espaçamento ---------- */
   --sp-1: 4px;
@@ -227,61 +188,46 @@
   --sp-7: 48px;
 
   /* ---------- Raio ----------
-     Cantos arredondados, como o símbolo da marca. A escala crua continua
-     (peças internas pequenas), mas o que os componentes leem é o PAPEL:
-     controle e cartão 14px, linha de tabela reta, o que flutua 22px. */
+     Cartão 14px; controle 8px (botão, campo, segmento); linha de tabela
+     reta; o que flutua 18px. Chips e pílulas usam --r-full. */
   --r-xs: 4px;
   --r-sm: 6px;
   --r-md: 8px;
-  --r-lg: 12px;
-  --r-xl: 16px;
+  --r-lg: 10px;
+  --r-xl: 14px;
   --r-full: 999px;
 
-  --r-control: 14px;
+  --r-control: 8px;
   --r-card: 14px;
   --r-row: 0px;
-  /* O que FLUTUA (modal, gaveta, popover, folha, snackbar) leva o degrau
-     maior: é o único caso em que o raio precisa separar a peça do que está
-     embaixo dela, e não só arredondar um canto. */
-  --r-float: 22px;
+  --r-float: 18px;
 
   /* ---------- Tipografia ----------
-     Montserrat Variable (eixo de peso 100–900), uma família só para interface,
-     prosa e cifra. A cifra deixou de ser mono: Montserrat tem algarismos
-     tabulares (`font-variant-numeric: tabular-nums`), e é isso que alinha
-     coluna de número. Montserrat é ~10% mais larga que a Plex que ela
-     substitui: confira tabela densa a 1280px antes de apertar coluna. */
-  --font-sans: 'Montserrat Variable', 'Montserrat', 'Segoe UI', system-ui, -apple-system, sans-serif;
+     Bricolage Grotesque (títulos e cifras, 600-800) e Hanken Grotesk (texto),
+     auto-hospedadas. Tabela 14px, apoio 13px, rótulo em caixa alta 12px/700. */
+  --font-sans: 'Hanken Grotesk Variable', 'Hanken Grotesk', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Hanken Grotesk Variable', system-ui, sans-serif;
 
-  /* Degrau de micro-rótulo: caixa alta com tracking aberto, que lê maior que o
-     corpo nominal (rótulo de KPI, cabeçalho de tabela, caption de grupo do
-     trilho). Existe para dar destino aos 9px e 10px que estavam espalhados em
-     literal — não para autorizar texto miúdo novo. Prosa nunca desce até aqui. */
-  --fs-3xs: 10px;
-  --fs-2xs: 11px;
+  --fs-3xs: 11px;
+  --fs-2xs: 12px;
   --fs-xs: 12px;
   --fs-sm: 13px;
   --fs-md: 14px;
   --fs-lg: 16px;
-  /* Título de cartão e de seção. */
   --fs-card: 18px;
-  --fs-xl: 20px;
-  /* Título de página. O degrau faltava: `--fs-xl` (20px) servia ao mesmo tempo
-     de título de página e de subtítulo grande, e as duas hierarquias
-     empatavam. */
-  --fs-2xl: 24px;
-  --fs-num: 28px;
-  --fs-num-lg: 32px;
+  /* Título de seção (h2 do cartão). */
+  --fs-xl: 21px;
+  --fs-2xl: 28px;
+  --fs-num: 30px;
+  --fs-num-lg: 34px;
+  /* Título de página: afirma o achado. */
   --fs-display: 40px;
 
-  /* O tracking negativo já existia, espalhado em regra de componente
-     (.kpi-value -0.025em, .section-title -0.01em). Vira token para parar de
-     ser redecidido a cada tela. Quanto maior o corpo, mais fechado. */
   --tracking-tight: -0.01em;
-  --tracking-tighter: -0.02em;
-  --tracking-display: -0.03em;
-  /* Rótulo em caixa alta (cabeçalho de tabela, rótulo de campo e de painel). */
-  --tracking-rotulo: 0.1em;
+  --tracking-tighter: -0.01em;
+  --tracking-display: -0.015em;
+  /* Rótulo em caixa alta (cabeçalho de tabela, kicker, rótulo de campo). */
+  --tracking-rotulo: 0.07em;
 
   --fw-regular: 400;
   --fw-medium: 500;
@@ -290,86 +236,43 @@
   --fw-heavy: 800;
 
   /* ---------- Elevação ----------
-     Cartão em repouso leva --elev-1: borda de hairline MAIS a sombra curta do
-     sistema Pague Menos. --elev-2 é para popover e menu, --elev-3 para modal. */
-  --elev-1:
-    0 1px 2px light-dark(rgba(13, 18, 55, 0.05), rgba(0, 0, 0, 0.35)),
-    0 4px 14px light-dark(rgba(13, 18, 55, 0.07), rgba(0, 0, 0, 0.4));
-  --elev-2:
-    0 2px 6px light-dark(rgba(13, 18, 55, 0.07), rgba(0, 0, 0, 0.4)),
-    0 14px 34px light-dark(rgba(13, 18, 55, 0.12), rgba(0, 0, 0, 0.55));
-  --elev-3: 0 24px 60px -12px light-dark(rgba(7, 10, 31, 0.4), rgba(0, 0, 0, 0.7));
-  /* Só na faixa de insight. */
-  --elev-insight: 0 10px 26px light-dark(rgba(0, 0, 190, 0.22), rgba(0, 0, 0, 0.5));
+     Cartão em repouso NÃO tem sombra: borda de 1px. Só o que flutua sobe. */
+  --elev-1: none;
+  --elev-2: 0 8px 24px light-dark(rgba(15, 24, 28, 0.12), rgba(0, 0, 0, 0.5));
+  --elev-3: 0 24px 60px -12px light-dark(rgba(10, 16, 20, 0.36), rgba(0, 0, 0, 0.7));
+  --elev-insight: none;
 
   /* ---------- Movimento ---------- */
   --ease: cubic-bezier(0.33, 0, 0.18, 1);
   --dur-fast: 120ms;
   --dur: 180ms;
-  /* Painel que abre e troca de seção: acima disto vira espera, abaixo o olho
-     não acompanha de onde a coisa veio. */
   --dur-slow: 260ms;
 
   /* ---------- Layout ---------- */
   --container: 1600px;
   --header-h: 56px;
-  --rail-w: 232px;
+  --rail-w: 236px;
   --rail-w-mini: 76px;
-  /* Barra de navegação inferior — só existe abaixo de 760px. */
   --nav-bottom-h: 60px;
-  /* Largura da coluna do Kanban. É token porque três lugares precisam da MESMA
-     medida — a coluna, a cópia levantada no arraste e a redefinição do celular.
-     Enquanto eram literais (288px e 272px), o card levantado nascia mais estreito
-     que o buraco que deixava, e a coluna de 82vw do celular não levava o overlay
-     junto. */
   --kanban-col-w: 288px;
-  /* Altura-base medida nos cards compactos. Cards com vínculo ou título extenso
-     podem crescer, mas nunca encolhem abaixo desta medida. */
   --kanban-card-h: 172px;
   --kanban-visible-cards: 5;
-  /* Altura da coluna: cinco cards à vista, com rolagem apenas no corpo.
-     A conta é o corpo (5 cards + 4 vãos) mais o cromo da coluna: cabeçalho 40px,
-     padding de baixo do rodapé e do corpo (8 + 8) e o botão "+ Adicionar tarefa",
-     que lê --control-h e cresce no toque. */
   --kanban-col-h: calc(var(--kanban-visible-cards) * var(--kanban-card-h) + 4 * var(--sp-2) + var(--control-h) + var(--sp-7) + var(--sp-2));
 
   /* ---------- Controles ----------
-     Altura de botão/campo e alvo mínimo de toque. São a ÚNICA porta de entrada
-     da adaptação a toque: todo controle lê estes tokens, então o bloco de
-     ponteiro grosso lá embaixo adapta o app inteiro sem uma regra por
-     componente.
-
-     36px: com raio 14px, a 34px o botão virava quase pílula. Dois pixels
-     devolvem o corpo do retângulo sem estufar a tabela densa.
-
-     --tap-min é um PISO, não um tamanho: cada botão de ícone declara
-     `max(<tamanho em repouso>, var(--tap-min))`, e no desktop o piso é zero —
-     o desenho manda. Isso é o que deixa o × de 22px na linha da tabela
-     continuar com 22px no mouse e virar 44px no dedo, sem duas regras. */
+     --control-h e --tap-min são a ÚNICA porta de entrada da adaptação a toque;
+     ver o bloco de ponteiro grosso. */
   --control-h: 36px;
   --tap-min: 0px;
-
-  /* Corpo do texto DENTRO de um campo. Separado de --fs-sm porque muda por
-     motivo próprio: abaixo de 16px o Safari do iOS dá zoom na viewport a cada
-     foco e não desfaz depois. Ver o bloco de ponteiro grosso. */
   --fs-field: var(--fs-md);
 
-  /* ---------- Impressão ----------
-     Papel não tem tema: o fundo é branco e o traço precisa de tinta suficiente
-     para sobreviver a uma impressora a laser. Ficam aqui, e não soltos no
-     @media print, porque a regra de "nenhum hex fora deste arquivo" não abre
-     exceção — ela existe justamente para que ninguém precise caçar cor pelo
-     CSS. */
+  /* ---------- Impressão ---------- */
   --print-paper: #FFFFFF;
   --print-line: #999999;
 
   /* ---------- Data viz ---------- */
-  /* Vão de superfície entre preenchimentos adjacentes (células do heatmap,
-     segmentos empilhados, arcos do donut, faixas do Sankey). Sempre 2px. */
   --viz-gap: 2px;
   --viz-axis: var(--ink-4);
-  /* Espessura de marca fina. Barra empilhada legível tem corpo para carregar
-     rótulo e valor dentro; a de 8px obrigava uma legenda maior que o dado. */
   --viz-bar-h: 28px;
   --viz-ring-w: 14px;
 }

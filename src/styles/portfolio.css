@@ -393,9 +393,12 @@ button.lista-linha:focus-visible {
 
 .objetivos-colunas {
   padding-block: var(--sp-3);
-  background: var(--brand-core);
-  color: var(--ink-on-brand-core);
-  font-size: var(--fs-2xs);
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-rotulo);
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--line-border);
   align-items: end;
 }
 
@@ -1842,15 +1845,16 @@ button.objetivo-nome:hover {
   margin-top: 0;
 }
 
-/* Cabeçalho é estrutura: azul da marca, texto branco, nos dois temas. */
+/* Cabeçalho é rótulo em caixa alta sobre o cartão, com filete embaixo. */
 .tabela-simples th,
 .marcos-tabela th {
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
-  letter-spacing: 0.07em;
+  letter-spacing: var(--tracking-rotulo);
   text-transform: uppercase;
-  color: var(--ink-on-brand-core);
-  background: var(--brand-core);
+  color: var(--ink-3);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--line-border);
   text-align: left;
   padding: var(--sp-2) var(--sp-3);
   white-space: nowrap;
@@ -2148,9 +2152,11 @@ button.objetivo-nome:hover {
 .rastro-cabecalho {
   align-items: center;
   padding-block: var(--sp-3);
-  border-bottom: 0;
-  background: var(--brand-core);
-  color: var(--ink-on-brand-core);
+  border-bottom: 1px solid var(--line-border);
+  color: var(--ink-3);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-rotulo);
+  text-transform: uppercase;
 }
 
 .rastro-cabecalho .fato-label {

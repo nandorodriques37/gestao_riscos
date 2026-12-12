@@ -158,14 +158,6 @@
   /* O rail sai de cena e a marca volta ao header (rail.css), no lugar da
      migalha: quem marca o destino aqui é a barra inferior. O texto do estado
      de sincronização cede ao ponto. */
-  .header-route {
-    display: none;
-  }
-
-  .sync-status span {
-    display: none;
-  }
-
   .tab-page,
   .tab-page-lg,
   .app-loading {
@@ -235,12 +227,6 @@
     min-width: 0;
   }
 
-  .brand-mark {
-    width: 34px;
-    height: 28px;
-    flex-basis: 34px;
-  }
-
   .brand-signature {
     display: none;
   }
@@ -249,9 +235,14 @@
     grid-column: 1 / -1;
   }
 
+  /* Faixa de dois em dois: o último tile, se sobrar sozinho, ocupa a linha. */
+  .kpi-strip > .kpi-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
   .kpi-card {
     min-height: 78px;
-    padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
+    padding: var(--sp-3) var(--sp-4);
   }
 
   .kpi-value {

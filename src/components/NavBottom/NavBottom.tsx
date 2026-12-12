@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Tab } from '../../types';
 import type { ThemePref } from '../../lib/uiPrefs';
 import { SeletorTema } from '../common/SeletorTema';
+import type { Pendencias } from '../../lib/navPendencias';
 import { useBloqueioDeRolagem } from '../../hooks/useBloqueioDeRolagem';
 import { DESTINOS_BARRA, GRUPOS, ICONES, gruposCom, type Secao } from '../NavRail/secoes';
 
@@ -34,6 +35,8 @@ interface NavBottomProps {
   onChangeTab: (tab: Tab) => void;
   mostrarTriagem: boolean;
   triagemPendente: number;
+  /** Selos de pendência por destino (laranja só quando é alarme). */
+  pendencias?: Pendencias;
   /** Identidade autodeclarada; o `App` é dono do estado, como do tema. */
   autor: string;
   onPedirNome: () => void;
@@ -42,7 +45,7 @@ interface NavBottomProps {
 }
 
 export function NavBottom({
-  tab, onChangeTab, mostrarTriagem, triagemPendente,
+  tab, onChangeTab, mostrarTriagem, triagemPendente, pendencias,
   autor, onPedirNome, theme, onTheme,
 }: NavBottomProps) {
   const [folhaAberta, setFolhaAberta] = useState(false);
@@ -160,7 +163,11 @@ export function NavBottom({
                 <div className="rail-group-label">{g.titulo}</div>
                 {g.itens.map(s => {
                   const ativo = tab === s.id;
-                  const contador = s.id === 'triagem' && triagemPendente > 0 ? triagemPendente : null;
+                  const pend = s.id === 'triagem'
+                    ? (triagemPendente > 0 ? { n: triagemPendente, alarme: true } : undefined)
+                    : pendencias?.[s.id];
+                  const contador = pend && pend.n > 0 ? pend.n : null;
+                  const sufixo = s.id === 'triagem' ? 'na fila' : pend?.alarme ? 'pendentes' : 'no total';
                   return (
                     <button
                       key={s.id}
@@ -172,7 +179,7 @@ export function NavBottom({
                       {s.icone}
                       <span className="rail-item-label">{s.label}</span>
                       {contador != null && (
-                        <span className="rail-item-count tabular" aria-label={`${contador} na fila`}>
+                        <span className="rail-item-count tabular" data-alarme={pend?.alarme || undefined} aria-label={`${contador} ${sufixo}`}>
                           {contador}
                         </span>
                       )}

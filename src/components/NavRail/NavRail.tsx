@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { Tab } from '../../types';
 import { gruposCom, type Grupo, type Secao } from './secoes';
 import { Marca } from '../common/Marca';
+import type { Pendencias } from '../../lib/navPendencias';
 
 /**
  * Navegação lateral. Substitui as abas do topo, que já quebravam linha em
@@ -60,10 +61,12 @@ interface NavRailProps {
   onToggle: () => void;
   mostrarTriagem: boolean;
   triagemPendente: number;
+  /** Selos de pendência por destino (laranja só quando é alarme). */
+  pendencias?: Pendencias;
 }
 
 export function NavRail({
-  tab, onChangeTab, expandido, onToggle, mostrarTriagem, triagemPendente,
+  tab, onChangeTab, expandido, onToggle, mostrarTriagem, triagemPendente, pendencias,
 }: NavRailProps) {
   const grupos: Grupo[] = gruposCom(mostrarTriagem);
   // Lido no primeiro render (sem pulo de largura) e atualizado ao cruzar o corte.
@@ -74,7 +77,11 @@ export function NavRail({
 
   function item(s: Secao) {
     const ativo = tab === s.id;
-    const contador = s.id === 'triagem' && triagemPendente > 0 ? triagemPendente : null;
+    const pend = s.id === 'triagem'
+      ? (triagemPendente > 0 ? { n: triagemPendente, alarme: true } : undefined)
+      : pendencias?.[s.id];
+    const contador = pend && pend.n > 0 ? pend.n : null;
+    const sufixo = s.id === 'triagem' ? 'na fila' : pend?.alarme ? 'pendentes' : 'no total';
     return (
       <button
         key={s.id}
@@ -85,12 +92,12 @@ export function NavRail({
         // Recolhido o rótulo some da tela, mas não do leitor nem do tooltip. O
         // contador entra no nome: o `aria-label` do botão cobre o do selo.
         title={aberto ? undefined : s.label}
-        aria-label={aberto ? undefined : contador != null ? `${s.label}, ${contador} na fila` : s.label}
+        aria-label={aberto ? undefined : contador != null ? `${s.label}, ${contador} ${sufixo}` : s.label}
       >
         {s.icone}
         <span className="rail-item-label">{s.label}</span>
         {contador != null && (
-          <span className="rail-item-count tabular" aria-label={`${contador} na fila`}>
+          <span className="rail-item-count tabular" data-alarme={pend?.alarme || undefined} aria-label={`${contador} ${sufixo}`}>
             {contador}
           </span>
         )}
@@ -103,8 +110,8 @@ export function NavRail({
       <div className="rail-brand">
         <Marca />
         <div className="rail-brand-copy">
-          <div className="rail-brand-name">Matriz de Risco</div>
-          <div className="rail-brand-sig">Rede de decisão</div>
+          <div className="rail-brand-name">Gestão de Riscos</div>
+          <div className="rail-brand-sig">objetivo → tarefa</div>
         </div>
       </div>
 

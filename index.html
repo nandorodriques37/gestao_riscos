@@ -6,6 +6,11 @@
     <!-- viewport-fit=cover: sem ele env(safe-area-inset-*) devolve zero, e a
          barra de navegação inferior fica embaixo do indicador de gestos. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Cor da barra do navegador: o petróleo do rail no claro, o palco no escuro.
+         As fontes são importadas pelo CSS e saem com hash no build, então não há
+         <link rel="preload"> com caminho fixo para elas. -->
+    <meta name="theme-color" content="#0F2A30" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0A0C0F" media="(prefers-color-scheme: dark)" />
     <title>Gestão da Matriz de Risco</title>
   </head>
   <body>

@@ -12,12 +12,9 @@ body,
   min-height: 100%;
 }
 
-/* A família fica no <html>, não só no <body>.
-   Não é purismo: `getComputedStyle(document.documentElement).fontFamily`
-   devolvia "Times New Roman", e todo elemento que o navegador resolve contra o
-   elemento-raiz — e todo nó que por algum caminho não herda do body — caía em
-   serif de sistema se a Plex demorasse ou falhasse. A queda tem que ser para a
-   pilha do sistema, não para um serif que ninguém escolheu. */
+/* A família fica no <html>, não só no <body>: todo nó que o navegador resolve
+   contra o elemento-raiz herda o Hanken Grotesk, e a queda, se a fonte demorar
+   ou falhar, é para a pilha do sistema, não para um serif que ninguém escolheu. */
 html {
   font-family: var(--font-sans);
   background: var(--bg);
@@ -38,23 +35,21 @@ body {
   text-rendering: optimizeLegibility;
   /* Sem peso sintético: sem isto o navegador finge um semibold engordando o
      traço quando o eixo não é aplicado, e o resultado é sujo ao lado do real.
-     Nenhuma `font-feature-settings` aqui: as alternativas estilísticas que o
-     app pedia (cv05, ss01…) eram da IBM Plex e não existem em Montserrat. */
+     Nenhuma `font-feature-settings` aqui. */
   font-synthesis: none;
 }
 
 ::selection {
-  color: var(--ink-on-brand-core);
-  background: var(--brand-core);
+  color: var(--ink-1);
+  background: var(--brand-soft);
 }
 
 /* ---------- Cifra ----------
    Todo número que informa — score, GUT, prazo, percentual, valor, contagem,
    o número grande do KPI e o do centro do donut — sai com algarismos
-   TABULARES, na mesma família do texto. Não é ornamento: em tabela densa o
-   número proporcional não alinha, e um painel que alinha número lê como
-   instrumento, não como template. A cifra deixou de ser mono quando a
-   identidade passou a Montserrat, que tem algarismos tabulares de verdade.
+   TABULARES. Não é ornamento: em tabela densa o número proporcional não
+   alinha, e um painel que alinha número lê como instrumento, não como template.
+   A cifra GRANDE (KPI, título) sai em Bricolage Grotesque, a mesma dos títulos.
 
    A lista é de CLASSE DE CIFRA, não de tudo que contém dígito: `.lista-nota`
    às vezes traz prosa, `.acao-prazo` é o contêiner de um campo de data e
@@ -108,9 +103,11 @@ button {
   cursor: pointer;
 }
 
+/* Títulos e cifras grandes em Bricolage Grotesque; o texto, em Hanken. */
 h1, h2, h3, h4 {
   margin: 0;
-  font-weight: var(--fw-semibold);
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
 }
 
 /* ---------- Foco ---------- */
@@ -170,7 +167,7 @@ tr:focus-visible,
 .eyebrow {
   font-size: var(--fs-2xs);
   font-weight: var(--fw-semibold);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-rotulo);
   text-transform: uppercase;
   color: var(--ink-3);
 }
