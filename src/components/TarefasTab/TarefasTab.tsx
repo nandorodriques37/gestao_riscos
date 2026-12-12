@@ -25,6 +25,7 @@ import { saudeTrabalho, semDonoEmRiscoCritico } from '../../lib/portfolioMetrics
 import { computeScore } from '../../lib/calculations';
 import { julgar } from '../../lib/portfolioUi';
 import { TarefasFilterBar } from './TarefasFilterBar';
+import { FaixaTriagem } from '../TriagemTab/FaixaTriagem';
 import { TarefasTable } from './TarefasTable';
 import { TarefasKanban } from './TarefasKanban';
 import { TarefaEditModal } from './TarefaEditModal';
@@ -493,6 +494,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               <button className="btn btn-navy" onClick={handleAddRow}>+ Adicionar tarefa</button>
             </div>
           </div>
+
+          <FaixaTriagem pf={pf} />
 
           {/* Quatro números, não sete: "abertas" carrega a divisão entre risco e
               livres na linha de baixo, e ninguém rola duas fileiras de KPI antes

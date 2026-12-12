@@ -4,6 +4,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { Editor } from '@tiptap/react';
 import type { Nota } from '../../types';
 import { EditorNota } from './EditorNota';
+import type { ContextoTarefasNota } from './TarefasNotaContext';
 import { FAIXA_TOQUE } from './BarraFormatoMovel';
 import { lojaDoMenu } from './menuBarra';
 import { pontoDoCursor } from './uploadsDeImagem';
@@ -59,16 +60,16 @@ function doc(...paragrafos: string[]): string {
 
 function nota(conteudo: string): Nota {
   return {
-    id: NOTA_ID, titulo: 'Triagem', conteudo, fixada: false, autor: 'Ana', editado_por: 'Ana',
+    id: NOTA_ID, titulo: 'Triagem', conteudo, fixada: false, autor: 'Ana', editado_por: 'Ana', vinculo_tipo: '', vinculo_id: null,
     version: 1, updated_at: '2026-10-14T12:00:00Z', created_at: '2026-10-01T12:00:00Z',
   } as Nota;
 }
 
-async function montar(conteudo = doc(TEXTO)) {
+async function montar(conteudo = doc(TEXTO), tarefas?: ContextoTarefasNota) {
   const { container } = render(
     <>
       <input aria-label="Título da página" defaultValue="Triagem" />
-      <EditorNota nota={nota(conteudo)} recarregar={0} onChange={() => undefined} />
+      <EditorNota nota={nota(conteudo)} recarregar={0} onChange={() => undefined} tarefas={tarefas} />
     </>,
   );
   // O TipTap avisa "create" num setTimeout 0.
@@ -319,4 +320,19 @@ it('o topo da barra vai para o <html> enquanto ela existe — o aviso da página
   await act(async () => { fireEvent.click(botao('Concluir edição')); });
   expect(barra()).toBeNull();
   expect(raiz.style.getPropertyValue('--nota-formato-topo')).toBe('');
+});
+
+
+it('no toque, "Virar tarefa" entra na barra só com o contexto de tarefas e abre o pedido do item do cursor', async () => {
+  const sem = await montar();
+  await focar(sem.editor);
+  expect(within(barra() as HTMLElement).queryByRole('button', { name: 'Virar tarefa' })).toBeNull();
+  cleanup();
+
+  const ctx: ContextoTarefasNota = { tarefas: [], carregando: false, pessoas: [], criarTarefa: vi.fn() };
+  const { editor } = await montar(doc(TEXTO), ctx);
+  await focar(editor);
+  fireEvent.click(botao('Virar tarefa'));
+  const dialogo = await screen.findByRole('dialog', { name: 'Virar tarefa' });
+  expect(dialogo.textContent).toContain(TEXTO);
 });

@@ -75,12 +75,12 @@ export type Tab =
   | 'tarefas' | 'pessoas' | 'anotacoes' | 'triagem';
 
 /**
- * As três leituras do registro de risco. Não é destino de menu: é a mesma
+ * As leituras do registro de risco: a fila de decisão, a tabela, o rastro e a análise. Não é destino de menu: é a mesma
  * seção vista pelo cadastro (tabela), pelo tratamento (rastro) ou pela
  * distribuição (análise).
  */
-export type ModoRisco = 'tabela' | 'rastro' | 'analise';
-export const MODOS_RISCO: readonly ModoRisco[] = ['tabela', 'rastro', 'analise'];
+export type ModoRisco = 'fila' | 'tabela' | 'rastro' | 'analise';
+export const MODOS_RISCO: readonly ModoRisco[] = ['fila', 'tabela', 'rastro', 'analise'];
 
 export type StatusFilterValue = 'Todos' | 'Não iniciado' | 'Em andamento' | 'Concluído';
 
@@ -381,6 +381,9 @@ export interface Nota extends EntidadePortfolio {
   autor: string;
   /** Quem gravou por último. */
   editado_por: string;
+  /** Ligação opcional da página a um objetivo, iniciativa ou risco (`vinculo_id`). `''` = sem ligação. */
+  vinculo_tipo: '' | 'objetivo' | 'iniciativa' | 'risco';
+  vinculo_id: string | null;
 }
 
 /** Metadado de uma imagem de página. Os bytes saem pela rota da imagem. */

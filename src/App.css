@@ -12,6 +12,7 @@
 @import './styles/modal.css';
 @import './styles/portfolio.css';
 @import './styles/triagem.css';
+@import './styles/fila-risco.css';
 @import './styles/responsive.css';
 @import './styles/fluidez.css';
 @import './styles/fila.css';
@@ -21,3 +22,4 @@
 @import './styles/notas-bolha.css';
 @import './styles/notas-alca.css';
 @import './styles/notas-movel.css';
+@import './styles/notas-tarefa.css';

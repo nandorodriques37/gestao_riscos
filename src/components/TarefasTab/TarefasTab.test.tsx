@@ -29,7 +29,7 @@ const PESSOAS = [
 const RISCO_CRITICO = { id: 'rc', risco: 'Ruptura', probab: 4, impact: 4 } as unknown as StoredRiskRecord;
 
 const PF = {
-  portfolio: { pessoas: PESSOAS, iniciativas: [] },
+  portfolio: { pessoas: PESSOAS, iniciativas: [], acoes_risco: [] },
   error: null,
   criarERetornar: vi.fn(),
 } as unknown as UsePortfolio;

@@ -4,6 +4,8 @@ import { EmptyState } from '../common/EmptyState';
 import { quandoEditada, trechoDaNota, type RecorteNotas } from '../../lib/notas';
 import { routeHash } from '../../lib/navigation';
 import { plural } from '../../lib/portfolioLabels';
+import { ROTULO_VINCULO, alvoDoVinculo, type AlvoVinculo } from '../../lib/vinculoNota';
+import { destinoDoVinculo } from './destinoVinculo';
 
 /**
  * Coluna das páginas: busca, recorte Todas | Minhas e as duas seções (Fixadas
@@ -31,6 +33,12 @@ export interface ListaNotasProps {
   onAbrirAbaixo?: (id: string) => void;
   agora: Date;
   carregando: boolean;
+  /** Registros a que as páginas se ligam: dá nome ao chip de ligação. */
+  alvos?: readonly AlvoVinculo[];
+  /** Para cada página que parece repetir outra, a outra (`paginasRepetidas`). */
+  gemeas?: ReadonlyMap<string, Nota>;
+  /** Abre as duas páginas lado a lado. Sem ele (tela estreita) a dica não oferece "juntar". */
+  onJuntar?: (id: string, outraId: string) => void;
 }
 
 const RECORTES: { valor: RecorteNotas; rotulo: string }[] = [
@@ -46,7 +54,7 @@ const idDoItem = (id: string) => `nota-item-${id}`;
 
 export function ListaNotas({
   fixadas, recentes, busca, onBusca, recorte, onRecorte, contagens,
-  autor, onPedirNome, selecionada, abaixo, onAbrir, onAbrirAbaixo, agora, carregando,
+  autor, onPedirNome, selecionada, abaixo, onAbrir, onAbrirAbaixo, agora, carregando, alvos, gemeas, onJuntar,
 }: ListaNotasProps) {
   const vazia = fixadas.length === 0 && recentes.length === 0;
 
@@ -90,8 +98,8 @@ export function ListaNotas({
         />
       ) : (
         <>
-          <Secao id="notas-fixadas" titulo="Fixadas" notas={fixadas} {...{ selecionada, abaixo, onAbrir, onAbrirAbaixo, agora }} />
-          <Secao id="notas-recentes" titulo="Recentes" notas={recentes} {...{ selecionada, abaixo, onAbrir, onAbrirAbaixo, agora }} />
+          <Secao id="notas-fixadas" titulo="Fixadas" notas={fixadas} {...{ selecionada, abaixo, onAbrir, onAbrirAbaixo, agora, alvos, gemeas, onJuntar }} />
+          <Secao id="notas-recentes" titulo="Recentes" notas={recentes} {...{ selecionada, abaixo, onAbrir, onAbrirAbaixo, agora, alvos, gemeas, onJuntar }} />
         </>
       )}
     </section>
@@ -107,15 +115,21 @@ interface SecaoProps {
   onAbrir: (id: string) => void;
   onAbrirAbaixo?: (id: string) => void;
   agora: Date;
+  alvos?: readonly AlvoVinculo[];
+  gemeas?: ReadonlyMap<string, Nota>;
+  onJuntar?: (id: string, outraId: string) => void;
 }
 
-function Secao({ id, titulo, notas, selecionada, abaixo, onAbrir, onAbrirAbaixo, agora }: SecaoProps) {
+function Secao({ id, titulo, notas, selecionada, abaixo, onAbrir, onAbrirAbaixo, agora, alvos, gemeas, onJuntar }: SecaoProps) {
   if (notas.length === 0) return null;
   return (
     <>
       <h2 className="notas-secao" id={id}>{titulo}</h2>
       <ul className="notas-itens" aria-labelledby={id}>
-        {notas.map(n => (
+        {notas.map(n => {
+          const gemea = gemeas?.get(n.id);
+          const alvo = alvos ? alvoDoVinculo(n.vinculo_tipo, n.vinculo_id, alvos) : null;
+          return (
           <li key={n.id} className="notas-li">
             <ItemNota nota={n} ativa={n.id === selecionada} embaixo={n.id === abaixo} onAbrir={onAbrir} agora={agora} />
             {/* Irmão do link, não filho: botão dentro de <a> não é HTML válido.
@@ -137,8 +151,30 @@ function Secao({ id, titulo, notas, selecionada, abaixo, onAbrir, onAbrirAbaixo,
                 </svg>
               </button>
             )}
+            {(alvo || gemea) && (
+              <div className="notas-item-extras">
+                {alvo && (
+                  <a className="nota-vinculo-chip" href={destinoDoVinculo(alvo.tipo, alvo.id)} title={`Abrir ${ROTULO_VINCULO[alvo.tipo].toLowerCase()}`}>
+                    <span className="nota-vinculo-tipo">{ROTULO_VINCULO[alvo.tipo]}</span>
+                    {alvo.rotulo}
+                  </a>
+                )}
+                {gemea && (
+                  <span className="notas-repete">
+                    parece repetir “{gemea.titulo.trim() || 'Sem título'}”
+                    {onJuntar && (
+                      <>
+                        {' · '}
+                        <button type="button" className="notas-repete-juntar" onClick={() => onJuntar(n.id, gemea.id)}>juntar</button>
+                      </>
+                    )}
+                  </span>
+                )}
+              </div>
+            )}
           </li>
-        ))}
+          );
+        })}
       </ul>
     </>
   );

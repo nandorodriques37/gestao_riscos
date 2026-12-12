@@ -154,3 +154,37 @@ export const ROTULO_DESTINO: Record<DestinoSugerido, string> = {
   iniciativa: 'Vira iniciativa',
   rotina: 'É rotina',
 };
+
+/** O que a regra de visibilidade da Triagem lê. */
+export interface EstadoDaTriagem {
+  /** Aba aberta agora: link direto (`#tab=triagem`) nunca é recusado. */
+  abaAtual: boolean;
+  /** Já existe alguma ação extraída (a migração rodou). */
+  migracaoIniciada: boolean;
+  /** Ações sem destino — a fila. */
+  naFila: number;
+  /** Classificadas como iniciativa que ainda não viraram iniciativa. */
+  promocoesPendentes: number;
+}
+
+/**
+ * A Triagem é aba de mudança: fica no trilho, na barra e na paleta só enquanto
+ * há trabalho — fila com item, promoção por fazer ou migração ainda por
+ * iniciar. Com a fila zerada ela sai do menu; o recurso continua de pé, por
+ * `FaixaTriagem` (quando chega item novo) e pelo link direto.
+ */
+export function triagemNoMenu(e: EstadoDaTriagem): boolean {
+  return e.abaAtual || !e.migracaoIniciada || e.naFila > 0 || e.promocoesPendentes > 0;
+}
+
+/** A fila da Triagem e as promoções por fazer, contadas sobre as ações extraídas. */
+export function contagemDaTriagem(
+  acoes: readonly { triagem: DestinoTriagem; iniciativa_id: string | null }[],
+): { naFila: number; promocoesPendentes: number } {
+  return {
+    naFila: acoes.filter(a => !a.triagem).length,
+    // Promoção pendente também segura a aba: sem isso ela sumiria assim que a
+    // fila esvaziasse, e o botão de promover ficaria inalcançável.
+    promocoesPendentes: acoes.filter(a => a.triagem === 'iniciativa' && !a.iniciativa_id).length,
+  };
+}

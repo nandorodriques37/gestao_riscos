@@ -11,6 +11,7 @@ import {
   riscosPorObjetivo, riscosSemObjetivo, cadeiaQuebrada, fluxoDaCadeia, semDonoEmRiscoCritico,
   impactoDoObjetivo, ameacasDoObjetivo, ameacasSomadas, riscosMapeados, estadoDaAmeaca,
   LIMITE_WIP, DIAS_PARA_ZUMBI,
+  concentracaoDeIniciativas, filaDeDecisao, andamentoDoTratamento, donoDoRisco, faltamDadosDosRiscos, riscosSemTratamento,
   type TrabalhoParaSaude,
 } from './portfolioMetrics';
 
@@ -1383,5 +1384,135 @@ describe('ameacasSomadas', () => {
     expect(ameacasSomadas([])).toEqual({
       neutralizados: 0, emTratamento: 0, semTratamento: 0, aceitos: 0, total: 0,
     });
+  });
+});
+
+describe('filaDeDecisao', () => {
+  it('cada risco mapeado cai em um grupo só, e a linha em branco não conta', () => {
+    const pronto = risco({ risco: 'Pronto' });
+    const sem = risco({ risco: 'Sem' });
+    const em = risco({ risco: 'Em' });
+    const mit = risco({ risco: 'Mit', situacao: 'mitigado' });
+    const ace = risco({ risco: 'Ace', resposta: 'Aceitar' });
+    const obs = risco({ risco: 'Obs', situacao: 'obsoleto' });
+    const vazia = risco({ risco: '  ' });
+    const acoes = [
+      acao({ risco_id: pronto.id, status: 'concluida' }),
+      acao({ risco_id: em.id, status: 'aberta' }),
+      // o mitigado também tem ação concluída: não pode aparecer em "pronto"
+      acao({ risco_id: mit.id, status: 'concluida' }),
+    ];
+    const f = filaDeDecisao([pronto, sem, em, mit, ace, obs, vazia], acoes, []);
+    expect(f.grupos.pronto_fechar.map(t => t.risco.risco)).toEqual(['Pronto']);
+    expect(f.grupos.sem_tratamento.map(t => t.risco.risco)).toEqual(['Sem']);
+    expect(f.grupos.em_tratamento.map(t => t.risco.risco)).toEqual(['Em']);
+    expect(f.grupos.mitigado.map(t => t.risco.risco)).toEqual(['Mit']);
+    expect(f.grupos.aceito.map(t => t.risco.risco)).toEqual(['Ace']);
+    expect(f.encerrados).toBe(1);
+  });
+
+  it('bate com prontosParaFechar e riscosSemTratamento — uma régua só', () => {
+    const rs = [risco({ risco: 'A' }), risco({ risco: 'B' }), risco({ risco: 'C', situacao: 'descartado' }), risco({ risco: 'D' })];
+    const acoes = [acao({ risco_id: rs[0].id, status: 'concluida' }), acao({ risco_id: rs[1].id, status: 'cancelada' })];
+    const f = filaDeDecisao(rs, acoes, []);
+    expect(f.grupos.pronto_fechar).toHaveLength(prontosParaFechar(riscosMapeados(rs), acoes, []).length);
+    expect(f.grupos.sem_tratamento).toHaveLength(riscosSemTratamento(riscosMapeados(rs), acoes, []).length);
+  });
+
+  it('ordena pelo mais crítico, com o sem nota por último', () => {
+    const a = risco({ risco: 'Baixo', probab: 1, impact: 2 });
+    const b = risco({ risco: 'Crítico', probab: 5, impact: 4 });
+    const c = risco({ risco: 'Sem nota' });
+    const f = filaDeDecisao([a, c, b], [], []);
+    expect(f.grupos.sem_tratamento.map(t => t.risco.risco)).toEqual(['Crítico', 'Baixo', 'Sem nota']);
+  });
+
+  it('tratamento concluído por iniciativa concluída vai para pronto para fechar', () => {
+    const ini = iniciativa({ status: 'concluida' });
+    const r = risco();
+    const f = filaDeDecisao([r], [acao({ risco_id: r.id, iniciativa_id: ini.id, status: 'aberta' })], [ini]);
+    expect(f.grupos.pronto_fechar).toHaveLength(1);
+  });
+});
+
+describe('andamentoDoTratamento', () => {
+  it('conta as vivas e as entregues; cancelada some', () => {
+    const r = risco();
+    const as = [
+      acao({ risco_id: r.id, status: 'concluida' }),
+      acao({ risco_id: r.id, status: 'aberta' }),
+      acao({ risco_id: r.id, status: 'cancelada' }),
+    ];
+    expect(andamentoDoTratamento(as, [])).toEqual({ total: 2, concluidas: 1 });
+    expect(andamentoDoTratamento([], [])).toEqual({ total: 0, concluidas: 0 });
+  });
+});
+
+describe('donoDoRisco e faltamDadosDosRiscos', () => {
+  const nomes = new Map([['p1', 'Ana']]);
+
+  it('prefere o dono da ação viva ao responsável do cadastro', () => {
+    const r = risco({ responsavel: 'Beto' });
+    expect(donoDoRisco(r, [acao({ risco_id: r.id, dono_id: 'p1' })], nomes)).toBe('Ana');
+    expect(donoDoRisco(r, [acao({ risco_id: r.id, dono_id: 'p1', status: 'cancelada' })], nomes)).toBe('Beto');
+    expect(donoDoRisco(risco({ responsavel: ' ' }), [], nomes)).toBeNull();
+  });
+
+  it('conta o que falta só entre os mapeados', () => {
+    const completo = risco({ probab: 3, impact: 3, resposta: 'Mitigar', responsavel: 'Beto', exposicao_rs: 100 });
+    const vazio = risco({ resposta: '' });
+    const emBranco = risco({ risco: '' });
+    const f = faltamDadosDosRiscos([completo, vazio, emBranco], [], nomes);
+    expect(f).toEqual({ total: 2, semNota: 1, semResposta: 1, semDono: 1, semExposicao: 1 });
+  });
+});
+
+describe('concentracaoDeIniciativas', () => {
+  it('conta só aprovadas e em execução, por dono, com o líder e os próximos', () => {
+    const joao = pessoa({ nome: 'João Fernando' });
+    const kauan = pessoa({ nome: 'Kauan' });
+    const hugo = pessoa({ nome: 'Hugo' });
+    const inis = [
+      ...Array.from({ length: 3 }, () => iniciativa({ dono_id: joao.id, status: 'em_execucao' })),
+      iniciativa({ dono_id: joao.id, status: 'aprovada' }),
+      iniciativa({ dono_id: kauan.id, status: 'aprovada' }),
+      iniciativa({ dono_id: kauan.id, status: 'em_execucao' }),
+      iniciativa({ dono_id: hugo.id, status: 'em_execucao' }),
+      iniciativa({ dono_id: null, status: 'aprovada' }),
+      // fora da conta: parada, concluída e backlog
+      iniciativa({ dono_id: hugo.id, status: 'pausada' }),
+      iniciativa({ dono_id: hugo.id, status: 'concluida' }),
+      iniciativa({ dono_id: hugo.id, status: 'backlog' }),
+    ];
+    const c = concentracaoDeIniciativas(inis, [hugo, kauan, joao]);
+    expect(c.total).toBe(8);
+    expect(c.semDono).toBe(1);
+    expect(c.lider?.pessoa?.nome).toBe('João Fernando');
+    expect(c.lider?.n).toBe(4);
+    expect(c.pctLider).toBe(50);
+    expect(c.porDono.map(f => [f.pessoa?.nome, f.n])).toEqual([['João Fernando', 4], ['Kauan', 2], ['Hugo', 1]]);
+    expect(c.proximos.map(f => f.pessoa?.nome)).toEqual(['Kauan', 'Hugo']);
+  });
+
+  it('dono que não está na lista conta como sem dono; ninguém com dono não tem líder', () => {
+    const c = concentracaoDeIniciativas([
+      iniciativa({ dono_id: 'fantasma', status: 'em_execucao' }), iniciativa({ dono_id: null, status: 'aprovada' }),
+    ], []);
+    expect(c.total).toBe(2);
+    expect(c.semDono).toBe(2);
+    expect(c.lider).toBeNull();
+    expect(c.pctLider).toBe(0);
+  });
+
+  it('sem iniciativa ativa, tudo zerado', () => {
+    expect(concentracaoDeIniciativas([], []).total).toBe(0);
+  });
+
+  it('empate no topo desempata pelo nome, para o título não dançar', () => {
+    const b = pessoa({ nome: 'Bia' }); const a = pessoa({ nome: 'Ana' });
+    const c = concentracaoDeIniciativas([
+      iniciativa({ dono_id: b.id, status: 'aprovada' }), iniciativa({ dono_id: a.id, status: 'aprovada' }),
+    ], [b, a]);
+    expect(c.lider?.pessoa?.nome).toBe('Ana');
   });
 });

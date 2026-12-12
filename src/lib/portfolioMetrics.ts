@@ -363,6 +363,64 @@ export function cargaPorPessoa(
 }
 
 /* ------------------------------------------------------------------ */
+/* Concentração do portfólio                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Status que contam como iniciativa "ativa" na pergunta de concentração: o que
+ * foi aprovado ou está sendo tocado. `pausada` fica de fora de propósito — é a
+ * pergunta "de quem depende o que está andando", e uma iniciativa parada não
+ * anda. (`iniciativaAtiva`, que alimenta carga e capacidade, é outra pergunta
+ * e inclui a pausada.)
+ */
+export const STATUS_CONCENTRACAO: readonly StatusIniciativa[] = ['aprovada', 'em_execucao'];
+
+export interface FatiaDeDono {
+  /** `null` = as iniciativas sem dono. */
+  pessoa: Pessoa | null;
+  n: number;
+}
+
+export interface ConcentracaoIniciativas {
+  /** Iniciativas aprovadas ou em execução. */
+  total: number;
+  /** Quem tem alguma, da maior fatia para a menor (empate pelo nome). Sem a fatia "sem dono". */
+  porDono: FatiaDeDono[];
+  semDono: number;
+  /** Maior fatia com dono, ou null quando ninguém é dono de nada. */
+  lider: FatiaDeDono | null;
+  /** Fatia do líder no total, 0–100 inteiro. */
+  pctLider: number;
+  /** Os dois seguintes, para a frase "são os próximos naturais". */
+  proximos: FatiaDeDono[];
+}
+
+/** De quem é cada iniciativa ativa — a base da barra de concentração da aba Pessoas. */
+export function concentracaoDeIniciativas(
+  iniciativas: Iniciativa[], pessoas: Pessoa[],
+): ConcentracaoIniciativas {
+  const ativas = iniciativas.filter(i => STATUS_CONCENTRACAO.includes(i.status));
+  const porId = new Map(pessoas.map(p => [p.id, p]));
+  const contagem = new Map<string, number>();
+  let semDono = 0;
+  for (const i of ativas) {
+    // Dono que a lista de pessoas não conhece é dono que ninguém enxerga: conta como sem dono.
+    if (i.dono_id && porId.has(i.dono_id)) contagem.set(i.dono_id, (contagem.get(i.dono_id) ?? 0) + 1);
+    else semDono++;
+  }
+  const porDono: FatiaDeDono[] = [...contagem.entries()]
+    .map(([id, n]) => ({ pessoa: porId.get(id)!, n }))
+    .sort((a, b) => b.n - a.n || a.pessoa!.nome.localeCompare(b.pessoa!.nome, 'pt-BR'));
+  const total = ativas.length;
+  const lider = porDono[0] ?? null;
+  return {
+    total, porDono, semDono, lider,
+    pctLider: lider && total > 0 ? Math.round((lider.n / total) * 100) : 0,
+    proximos: porDono.slice(1, 3),
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Zumbis e cobertura de objetivo                                      */
 /* ------------------------------------------------------------------ */
 
@@ -630,6 +688,125 @@ export function prontosParaFechar(
   return tratamentoDosRiscos(riscos, acoes, iniciativas)
     .filter(t => t.estado === 'tratamento_concluido'
       && !SITUACOES_FINAIS.has(t.risco.situacao ?? ''));
+}
+
+/* ------------------------------------------------------------------ */
+/* Fila de decisão dos riscos                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Os grupos da fila, na ordem em que pedem decisão. Cada risco mapeado cai em
+ * UM só: `mitigado` primeiro (a decisão já foi tomada), depois `aceito`
+ * (resposta é conviver — não há tratamento a cobrar), e só então o estado do
+ * tratamento. Sem isso o mesmo risco apareceria em dois grupos e a soma da
+ * fila não bateria com o título.
+ */
+export type GrupoFila = 'pronto_fechar' | 'sem_tratamento' | 'em_tratamento' | 'mitigado' | 'aceito';
+
+export const GRUPOS_FILA: readonly GrupoFila[] = [
+  'pronto_fechar', 'sem_tratamento', 'em_tratamento', 'mitigado', 'aceito',
+];
+
+export interface FilaDeRiscos {
+  grupos: Record<GrupoFila, RiscoComTratamento[]>;
+  /** Obsoletos e descartados: saíram do radar e não pedem decisão nenhuma. */
+  encerrados: number;
+}
+
+/** Pontuação P × I do risco, ou null quando falta probabilidade ou impacto. */
+function scoreDoRegistro(r: Pick<RiskRecord, 'probab' | 'impact'>): number | null {
+  return computeScore(r);
+}
+
+/**
+ * Agrupa os riscos MAPEADOS pelo estado único da fila. Reusa as réguas que o
+ * Painel já lê — `tratamentoDosRiscos`, via `estadoTratamento` — e por isso
+ * `pronto_fechar` e `sem_tratamento` têm o mesmo tamanho de `prontosParaFechar`
+ * e `riscosSemTratamento`. Dentro do grupo, o mais crítico primeiro; sem nota
+ * por último (empate por nome, para a ordem não dançar a cada leitura).
+ */
+export function filaDeDecisao(
+  riscos: RiscoComId[], acoes: AcaoRisco[], iniciativas: Iniciativa[],
+): FilaDeRiscos {
+  const grupos: Record<GrupoFila, RiscoComTratamento[]> = {
+    pronto_fechar: [], sem_tratamento: [], em_tratamento: [], mitigado: [], aceito: [],
+  };
+  let encerrados = 0;
+  for (const t of tratamentoDosRiscos(riscosMapeados(riscos), acoes, iniciativas)) {
+    const situacao = t.risco.situacao ?? '';
+    if (situacao === 'mitigado') grupos.mitigado.push(t);
+    else if (SITUACOES_FINAIS.has(situacao)) encerrados++;
+    else if (t.estado === 'aceito') grupos.aceito.push(t);
+    else if (t.estado === 'tratamento_concluido') grupos.pronto_fechar.push(t);
+    else if (t.estado === 'sem_tratamento') grupos.sem_tratamento.push(t);
+    else grupos.em_tratamento.push(t);
+  }
+  const ordem = (a: RiscoComTratamento, b: RiscoComTratamento) => {
+    const sa = scoreDoRegistro(a.risco);
+    const sb = scoreDoRegistro(b.risco);
+    if (sa == null && sb != null) return 1;
+    if (sb == null && sa != null) return -1;
+    if (sa != null && sb != null && sa !== sb) return sb - sa;
+    return a.risco.risco.localeCompare(b.risco.risco, 'pt-BR');
+  };
+  for (const g of GRUPOS_FILA) grupos[g].sort(ordem);
+  return { grupos, encerrados };
+}
+
+/** Quantas ações vivas o tratamento tem e quantas já estão entregues — a mesma conta de `estadoTratamento`. */
+export function andamentoDoTratamento(
+  acoesDoRisco: AcaoRisco[], iniciativas: Iniciativa[],
+): { total: number; concluidas: number } {
+  const vivas = acoesDoRisco.filter(a => a.status !== 'cancelada');
+  const porId = new Map(iniciativas.map(i => [i.id, i]));
+  const concluidas = vivas.filter(a => (
+    a.iniciativa_id ? porId.get(a.iniciativa_id)?.status === 'concluida' : a.status === 'concluida'
+  )).length;
+  return { total: vivas.length, concluidas };
+}
+
+/**
+ * Dono do risco: quem toca a ação viva (o dono da primeira ação com dono) ou,
+ * na falta, o responsável escrito no cadastro. `null` = ninguém declarado.
+ * `nomePorId` traduz `dono_id` em nome.
+ */
+export function donoDoRisco(
+  risco: Pick<RiskRecord, 'responsavel'>,
+  acoesDoRisco: AcaoRisco[],
+  nomePorId: ReadonlyMap<string, string>,
+): string | null {
+  for (const a of acoesDoRisco) {
+    if (a.status === 'cancelada' || !a.dono_id) continue;
+    const nome = nomePorId.get(a.dono_id);
+    if (nome) return nome;
+  }
+  const texto = (risco.responsavel ?? '').trim();
+  return texto || null;
+}
+
+export interface FaltamDadosRiscos {
+  /** Base da conta: riscos mapeados. */
+  total: number;
+  semNota: number;
+  semResposta: number;
+  semDono: number;
+  semExposicao: number;
+}
+
+/** O que falta preencher nos riscos mapeados — contagens sobre a mesma base do título. */
+export function faltamDadosDosRiscos(
+  riscos: RiscoComId[], acoes: AcaoRisco[], nomePorId: ReadonlyMap<string, string>,
+): FaltamDadosRiscos {
+  const mapeados = riscosMapeados(riscos);
+  const porRisco = acoesPorRisco(acoes);
+  let semNota = 0, semResposta = 0, semDono = 0, semExposicao = 0;
+  for (const r of mapeados) {
+    if (scoreDoRegistro(r) == null) semNota++;
+    if (!(r.resposta ?? '').trim()) semResposta++;
+    if (!donoDoRisco(r, porRisco.get(r.id) ?? [], nomePorId)) semDono++;
+    if (r.exposicao_rs == null) semExposicao++;
+  }
+  return { total: mapeados.length, semNota, semResposta, semDono, semExposicao };
 }
 
 /**

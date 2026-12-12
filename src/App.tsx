@@ -8,6 +8,7 @@ import { pendenciasDoTrilho } from './lib/navPendencias';
 const PainelTab = lazy(() => import('./components/PainelTab/PainelTab').then(m => ({ default: m.PainelTab })));
 const ObjetivosTab = lazy(() => import('./components/ObjetivosTab/ObjetivosTab').then(m => ({ default: m.ObjetivosTab })));
 const IniciativasTab = lazy(() => import('./components/IniciativasTab/IniciativasTab').then(m => ({ default: m.IniciativasTab })));
+const FilaRiscos = lazy(() => import('./components/RegistroTab/FilaRiscos').then(m => ({ default: m.FilaRiscos })));
 const RegistroTab = lazy(() => import('./components/RegistroTab/RegistroTab').then(m => ({ default: m.RegistroTab })));
 const RastroTab = lazy(() => import('./components/RastroTab/RastroTab').then(m => ({ default: m.RastroTab })));
 const GraficosTab = lazy(() => import('./components/GraficosTab/GraficosTab').then(m => ({ default: m.GraficosTab })));
@@ -25,12 +26,15 @@ import { useConfirmacao } from './components/common/Confirmacao';
 import { gruposCom } from './components/NavRail/secoes';
 import { nomeRisco, plural } from './lib/portfolioLabels';
 import { prontosParaFechar, cadeiaQuebrada } from './lib/portfolioMetrics';
+import type { AbaRisco } from './components/RegistroTab/FilaRiscos';
+import { contagemDaTriagem, triagemNoMenu } from './lib/triagem';
 import { useAppNavigation } from './hooks/useAppNavigation';
 import { readRoute, type AppRoute } from './lib/navigation';
 import { AREAS, ROTINAS, CATEGORIAS, RECURSOS, RESPONSAVEIS } from './data/RiskData';
 import { useRecords } from './hooks/useRecords';
 import { useTasks } from './hooks/useTasks';
 import { useNotas } from './hooks/useNotas';
+import type { AlvoVinculo } from './lib/vinculoNota';
 import { ordenarNotas, trechoDaNota } from './lib/notas';
 import { usePortfolio } from './hooks/usePortfolio';
 import { downloadRecordsCSV } from './lib/csv';
@@ -57,12 +61,14 @@ function App() {
   // persistida como as outras preferências de aba: quem trabalha no rastro ou
   // na análise não quer voltar para a tabela a cada recarga.
   const [modoRisco, setModoRisco] = useState<ModoRisco>(
-    () => readEnumPref(MODO_RISCO_KEY, MODOS_RISCO, 'tabela'),
+    () => readEnumPref(MODO_RISCO_KEY, MODOS_RISCO, 'fila'),
   );
   // Vive no App para o Painel e os Objetivos conseguirem abrir uma iniciativa.
   // Promoção de uma mitigação a iniciativa. Fica aqui, e não dentro do
   // EditModal, porque dois diálogos empilhados brigariam pelo foco.
   const [promovendoId, setPromovendoId] = useState<string | null>(null);
+  // Aba em que o modal do risco abre quando quem pede é a fila (nota P × I → Resumo, + Ação → Tratamento).
+  const [abaDoRisco, setAbaDoRisco] = useState<AbaRisco | undefined>(undefined);
   const [pendingUndo, setPendingUndo] = useState<Partial<RiskRecord> | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -122,19 +128,14 @@ function App() {
     cadeiaQuebrada({ ...pf.portfolio, riscos: records, acoes: pf.portfolio.acoes_risco, trabalho: tarefas.tasks }),
     pf.portfolio.objetivos.filter(o => o.status === 'ativo').length,
   ), [records, pf.portfolio, tarefas.tasks]);
-  const triagemPendente = pf.portfolio.acoes_risco.filter(a => !a.triagem).length;
-  // Promoção pendente também segura a aba: sem isso ela sumiria assim que a
-  // fila esvaziasse, e o botão de promover ficaria inalcançável.
-  const promocaoPendente = pf.portfolio.acoes_risco
-    .filter(a => a.triagem === 'iniciativa' && !a.iniciativa_id).length;
+  const { naFila: triagemPendente, promocoesPendentes: promocaoPendente } = contagemDaTriagem(pf.portfolio.acoes_risco);
   const migracaoIniciada = pf.portfolio.acoes_risco.length > 0;
   // Uma regra só, lida pelo rail, pela barra inferior (e a folha "Mais") e pela
   // paleta: a Triagem é aba de mudança, fica enquanto há trabalho e some
   // sozinha quando a migração acaba.
-  const mostrarTriagem = tab === 'triagem'
-    || !migracaoIniciada
-    || triagemPendente > 0
-    || promocaoPendente > 0;
+  const mostrarTriagem = triagemNoMenu({
+    abaAtual: tab === 'triagem', migracaoIniciada, naFila: triagemPendente, promocoesPendentes: promocaoPendente,
+  });
 
   // Espelha o estado do rail no <html> já na primeira pintura: o grid do shell
   // precisa saber a largura antes de o rail montar, senão o conteúdo salta.
@@ -194,7 +195,8 @@ function App() {
     if (!(await perguntar(destino))) return false;
     return navigate(destino, opcoes?.substituir);
   }, [navigate, perguntar, emEspera]);
-  const abrirRisco = useCallback((id: string) => navigate({ ...route, risco: id }), [navigate, route]);
+  const abrirRisco = useCallback((id: string) => { setAbaDoRisco(undefined); return navigate({ ...route, risco: id }); }, [navigate, route]);
+  const abrirRiscoNaAba = useCallback((id: string, aba?: AbaRisco) => { setAbaDoRisco(aba); return navigate({ ...route, risco: id }); }, [navigate, route]);
 
   // Ctrl/⌘+K abre a paleta — menos quando já há um diálogo aberto, que tem o
   // foco preso e ficaria brigando com ela pelo teclado.
@@ -235,6 +237,20 @@ function App() {
       ...paginasPaleta,
     ];
   }, [pf.portfolio.objetivos, pf.portfolio.iniciativas, pf.portfolio.pessoas, records, tarefas.tasks, paginasPaleta]);
+
+  // O que as Anotações enxergam do resto do app: tarefas (estado do chip),
+  // pessoas ativas (dono), como criar tarefa, e os registros a que a página se liga.
+  const addTask = tarefas.addTask;
+  const contextoTarefasNota = useMemo(() => ({
+    tarefas: tarefas.tasks,
+    carregando: tarefas.loading,
+    pessoas: pf.portfolio.pessoas.filter(p => p.ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+    criarTarefa: addTask,
+  }), [tarefas.tasks, tarefas.loading, pf.portfolio.pessoas, addTask]);
+  const alvosDeNota = useMemo<AlvoVinculo[]>(() => [
+    ...itensPaleta.filter(i => i.tipo === 'objetivo' || i.tipo === 'iniciativa' || i.tipo === 'risco')
+      .map(i => ({ tipo: i.tipo as AlvoVinculo['tipo'], id: i.id, rotulo: i.rotulo })),
+  ], [itensPaleta]);
 
   /** Um destino por tipo: tipo sem destino não compila, e nenhum cai no de outro. */
   const abrirDaPaleta = useMemo<AberturaPorTipo>(() => ({
@@ -350,6 +366,7 @@ function App() {
   }
 
   function handleCloseModal() {
+    setAbaDoRisco(undefined);
     setEditingId(null);
   }
 
@@ -499,6 +516,21 @@ function App() {
             />
           )}
 
+          {tab === 'registro' && modoRisco === 'fila' && (
+            <FilaRiscos
+              records={records}
+              acoes={pf.portfolio.acoes_risco}
+              iniciativas={pf.portfolio.iniciativas}
+              pessoas={pf.portfolio.pessoas}
+              saveStatus={saveStatus}
+              onAtualizarRisco={saveRecord}
+              onAbrirRisco={abrirRiscoNaAba}
+              onVerRegistro={() => setModoRisco('tabela')}
+              onAddRow={handleAddRow}
+              cabecalho={cabecalhoRisco}
+            />
+          )}
+
           {tab === 'registro' && modoRisco === 'tabela' && (
             <RegistroTab idsDoRecorte={idsDoRecorte}
               records={records}
@@ -561,6 +593,8 @@ function App() {
               onSelecionar={selecionarNota}
               abaixo={route.notaAbaixo}
               onSelecionarAbaixo={selecionarNotaAbaixo}
+              tarefas={contextoTarefasNota}
+              alvos={alvosDeNota}
             />
           )}
         </Suspense>
@@ -569,8 +603,9 @@ function App() {
 
       {editingRecord && !promovendoId && (
         <EditModal
-          key={editingRecord.id}
+          key={`${editingRecord.id}:${abaDoRisco ?? ''}`}
           record={editingRecord}
+          abaInicial={abaDoRisco}
           saveStatus={saveStatus[editingRecord.id]}
           onCommit={async pedido => { const salvo = await pf.salvarRisco(pedido); if (salvo) acceptRecord(salvo.record); return salvo; }}
           error={pf.error} objetivos={pf.portfolio.objetivos}

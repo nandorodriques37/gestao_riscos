@@ -12,7 +12,7 @@ import { cabecalhosDeEscrita } from './autor';
 const BASE = '/api/portfolio/notas';
 
 /** O que a tela grava numa página. `id`, `version` e `updated_at` são do servidor. */
-export type NotaPatch = Partial<Pick<Nota, 'titulo' | 'conteudo' | 'fixada' | 'autor' | 'editado_por'>>;
+export type NotaPatch = Partial<Pick<Nota, 'titulo' | 'conteudo' | 'fixada' | 'autor' | 'editado_por' | 'vinculo_tipo' | 'vinculo_id'>>;
 
 /** Outra pessoa gravou a página entre a leitura e a escrita (concorrência otimista). */
 export class NotaConflictError extends Error {

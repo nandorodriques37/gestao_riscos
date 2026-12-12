@@ -8,6 +8,9 @@ import { guardNavigation, type AppRoute } from '../../lib/navigation';
 import { plural } from '../../lib/portfolioLabels';
 import type { ZoomNota } from '../../lib/zoomNota';
 import { CabecalhoNota, type EstadoGravacao } from './CabecalhoNota';
+import { VinculoNota } from './VinculoNota';
+import type { ContextoTarefasNota } from './TarefasNotaContext';
+import type { AlvoVinculo } from '../../lib/vinculoNota';
 import { EditorNota } from './EditorNota';
 
 /** O que está na tela da página aberta — pode estar à frente da lista (conflito). */
@@ -107,6 +110,10 @@ export interface PaginaNotaProps {
   painel: 'nota' | 'notaAbaixo';
   /** Só na metade de baixo: tira a página da tela. */
   onFechar?: () => void;
+  /** Tarefas, pessoas e como criar uma: habilita "→ tarefa" e dá estado ao chip. */
+  tarefas?: ContextoTarefasNota | null;
+  /** Objetivos, iniciativas e riscos a que a página pode se ligar. Sem a prop, a faixa de ligação não aparece. */
+  alvos?: readonly AlvoVinculo[];
 }
 
 /**
@@ -119,7 +126,7 @@ function ficaNaTela(destino: AppRoute | undefined, painel: PaginaNotaProps['pain
 
 export function PaginaNota({
   notas, autor, aberta, daLista, agora, zoom, onZoom, focarTitulo, onTituloFocado,
-  excluindo, depoisDeExcluir, onSelecionar, onErro, onFaixa, painel, onFechar,
+  excluindo, depoisDeExcluir, onSelecionar, onErro, onFaixa, painel, onFechar, tarefas = null, alvos,
 }: PaginaNotaProps) {
   const [confirmar, dialogo] = useConfirmacao();
 
@@ -505,9 +512,19 @@ export function PaginaNota({
             onFechar={onFechar}
             onTentarAgora={() => void (estado === 'recusada' ? gravarTextoDaTela() : api.current.flushPending())}
           />
+          {alvos && motivoNaTela !== 'excluida' && (
+            <VinculoNota
+              key={aberta.id}
+              tipo={aberta.vinculo_tipo}
+              id={aberta.vinculo_id}
+              alvos={alvos}
+              onMudar={(tipo, id) => api.current.update(aberta.id, { vinculo_tipo: tipo, vinculo_id: id, editado_por: autor })}
+            />
+          )}
           <div className="notas-corpo">
             <EditorNota
               key={aberta.id}
+              tarefas={tarefas}
               nota={notaNaTela}
               recarregar={recarregar}
               onChange={c => salvar(aberta.id, { conteudo: c })}

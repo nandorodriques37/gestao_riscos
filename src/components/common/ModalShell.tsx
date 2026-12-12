@@ -37,7 +37,11 @@ export function ModalShell({ titulo, subtitulo, onClose, children, rodape, largo
 
   useEffect(() => {
     const anterior = document.activeElement as HTMLElement | null;
-    cardRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    // Um campo filho que já pediu o foco (formulário aberto PARA ele) o mantém: o efeito do
+    // filho roda antes deste, e o primeiro focável do cartão é só o ×.
+    if (!cardRef.current?.contains(document.activeElement)) {
+      cardRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    }
     return () => anterior?.focus?.();
   }, []);
 

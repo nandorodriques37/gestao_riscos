@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Pessoa, Tab } from '../../types';
+import type { Pessoa, StoredTask, Tab } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import {
-  usoPorPessoa, wipPorDono, cargaPorPessoa, hojeISO, periodoDe,
+  usoPorPessoa, wipPorDono, cargaPorPessoa, hojeISO, periodoDe, concentracaoDeIniciativas,
+  iniciativaAtiva,
 } from '../../lib/portfolioMetrics';
+import { pessoasSemTrabalho, trabalhoDaPessoa } from '../../lib/pessoasCarga';
 import { chaveDoNome } from '../../lib/planoDeAcao';
 import { formatarNumero, plural } from '../../lib/portfolioLabels';
 import { julgar } from '../../lib/portfolioUi';
 import { Kpi, KpiRow } from '../common/Kpi';
+import { Insight } from '../common/Insight';
+import { FaltamDados } from '../common/FaltamDados';
+import { ConcentracaoBarra } from './ConcentracaoBarra';
+import { VagasAgora } from './VagasAgora';
 import { EmptyState } from '../common/EmptyState';
 import { onActivateKey } from '../../lib/a11y';
 import { useConfirmacao } from '../common/Confirmacao';
@@ -27,6 +33,9 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
   const { pessoas, objetivos, iniciativas } = portfolio;
 
   const [editando, setEditando] = useState<Pessoa | null>(null);
+  // O "declarar" da coluna Capacidade abre a ficha já no campo do teto.
+  const [focarCapacidade, setFocarCapacidade] = useState(false);
+  const [verSemTrabalho, setVerSemTrabalho] = useState(false);
   const [criando, setCriando] = useState(false);
   const [mostrarInativos, setMostrarInativos] = useState(false);
   const [mesclando, setMesclando] = useState(false);
@@ -37,7 +46,7 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
   // Todo o trabalho, não só as mitigações: tarefa livre e mitigação são a
   // mesma tabela, e as duas apontam para `pessoas`. Uma busca só, sem polling —
   // esta tela não muda enquanto está aberta.
-  const [trabalho, setTrabalho] = useState<{ dono_id: string | null }[]>([]);
+  const [trabalho, setTrabalho] = useState<StoredTask[]>([]);
   useEffect(() => {
     let vivo = true;
     void fetchTasks()
@@ -116,7 +125,29 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
   const pctAcima = maisCarregada
     ? Math.round(((maisCarregada.diasNoPeriodo / (maisCarregada.capacidade ?? 1)) - 1) * 100)
     : 0;
+  const conc = useMemo(() => concentracaoDeIniciativas(iniciativas, pessoas), [iniciativas, pessoas]);
+  const linhasCarga = useMemo(() => visiveis.map(p => {
+    const u = uso.find(x => x.pessoa.id === p.id);
+    return {
+      pessoa: p,
+      iniciativasAtivas: iniciativas.filter(i => i.dono_id === p.id && iniciativaAtiva(i)).length,
+      objetivos: u?.objetivos ?? 0,
+      tarefasAbertas: trabalhoDaPessoa(trabalho, p.id).abertas,
+    };
+  }), [visiveis, uso, iniciativas, trabalho]);
+  const ociosas = useMemo(() => pessoasSemTrabalho(linhasCarga), [linhasCarga]);
+  const idsOciosas = useMemo(() => new Set(ociosas.map(p => p.id)), [ociosas]);
+  const linhasDaTabela = useMemo(
+    () => (verSemTrabalho ? visiveis : visiveis.filter(p => !idsOciosas.has(p.id))),
+    [visiveis, idsOciosas, verSemTrabalho],
+  );
+  /** Iniciativas ativas (a régua da carga) com esforço em dias — sem ele a carga do mês não as enxerga. */
+  const ativasDeIniciativa = useMemo(() => iniciativas.filter(iniciativaAtiva), [iniciativas]);
+  const comEsforco = ativasDeIniciativa.filter(i => i.esforco_dias != null).length;
+  const comArea = ativas.filter(p => p.area.trim()).length;
+  const cargaDoLider = conc.lider?.pessoa ? cargaPorId.get(conc.lider.pessoa.id) : undefined;
   const semCapacidade = pessoas.filter(p => p.ativo && p.dias_projeto_mes == null).length;
+  const comCapacidade = ativas.length - semCapacidade;
   const primeiraSemTeto = pessoas.find(p => p.ativo && p.dias_projeto_mes == null) ?? null;
   const [confirmar, dialogoConfirmacao] = useConfirmacao();
 
@@ -188,16 +219,21 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
       <div className="page-bar">
         <div>
           <div className="page-title">
-            {ativas.length === 0 ? 'Pessoas' : maisCarregada ? (
-              <>
-                <em>{maisCarregada.pessoa.nome}</em> está {pctAcima}% acima da capacidade
-                {acima.length > 1 && `, e mais ${plural(acima.length - 1, 'pessoa', 'pessoas')}`}
-              </>
-            ) : 'Ninguém acima da capacidade'}
+            {ativas.length === 0 ? 'Pessoas' : conc.lider?.pessoa ? (
+              conc.total === 1
+                ? <><em>{conc.lider.pessoa.nome}</em> é dono da única iniciativa ativa</>
+                : <><em>{conc.lider.pessoa.nome}</em> é dono de <em>{conc.lider.n}</em> das {conc.total} iniciativas ativas</>
+            ) : conc.total > 0
+              ? `Nenhuma das ${conc.total} iniciativas ativas tem dono`
+              : 'Nenhuma iniciativa ativa'}
           </div>
           <div className="page-subtitle">
-            {plural(ativas.length, 'pessoa ativa', 'pessoas ativas')} · carga em dias de projeto por mês ·
-            {' '}quem pode ser dono de objetivo, iniciativa ou ação
+            {maisCarregada
+              ? <>{maisCarregada.pessoa.nome} está {pctAcima}% acima da capacidade{acima.length > 1 && `, e mais ${plural(acima.length - 1, 'pessoa', 'pessoas')}`}. </>
+              : cargaDoLider && cargaDoLider.capacidade == null
+                ? <>A carga de {cargaDoLider.pessoa.nome} soma {formatarNumero(cargaDoLider.diasNoPeriodo, 1)} dias de projeto neste mês, mas ninguém declarou a capacidade dela: o sistema não sabe dizer se é demais. </>
+                : null}
+            {plural(ativas.length, 'pessoa ativa', 'pessoas ativas')} · carga em dias de projeto por mês
           </div>
         </div>
         <div className="actions-row">
@@ -240,6 +276,20 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
             {...(acima.length > 0 ? julgar('risco', 'Sobrecarga') : {})}
           />
         </KpiRow>
+      )}
+
+      {conc.total > 0 && ativas.length > 0 && (
+        <>
+          <ConcentracaoBarra conc={conc} />
+          {conc.lider?.pessoa && conc.total > 1 && conc.pctLider >= 50 && (
+            <Insight>
+              Se <b>{conc.lider.pessoa.nome}</b> sair, <b>{conc.pctLider}%</b> do portfólio ativo para junto.
+              {conc.proximos.length > 0 && (
+                <> {conc.proximos.map(f => f.pessoa!.nome).join(' e ')} {conc.proximos.length === 1 ? 'é o próximo natural' : 'são os próximos naturais'}.</>
+              )}
+            </Insight>
+          )}
+        </>
       )}
 
       {resumoMesclagem && (
@@ -310,86 +360,115 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
           />
         </div>
       ) : (
-        <div className="tabela-simples-wrap">
-          <table className="tabela-simples">
-            <thead>
-              <tr>
-                <th>Pessoa</th>
-                <th>Área</th>
-                <th className="num">Objetivos</th>
-                <th className="num">Iniciativas</th>
-                <th className="num">Trabalho</th>
-                <th className="num">Em execução</th>
-                <th>Carga do mês</th>
-                <th className="col-acao" />
-              </tr>
-            </thead>
-            <tbody>
-              {visiveis.map(p => {
-                const u = uso.find(x => x.pessoa.id === p.id);
-                const w = wipPorId.get(p.id);
-                const c = cargaPorId.get(p.id);
-                const teto = p.dias_projeto_mes;
-                const escala = Math.max(c?.diasNoPeriodo ?? 0, teto ?? 0) || 1;
-                return (
-                  <tr
-                    key={p.id}
-                    data-inativo={!p.ativo || undefined}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Editar ${p.nome}`}
-                    onClick={() => setEditando(p)}
-                    onKeyDown={onActivateKey(() => setEditando(p))}
-                  >
-                    <td>
-                      <div className="pessoa-nome">{p.nome}</div>
-                      <div className="lista-nota">
-                        {[p.papel, p.ativo ? null : 'inativa'].filter(Boolean).join(' · ') || '—'}
-                      </div>
-                    </td>
-                    <td className="muted" data-rotulo="Área">{p.area || '—'}</td>
-                    <td className="num" data-rotulo="Objetivos">{u?.objetivos ?? 0}</td>
-                    <td className="num" data-rotulo="Iniciativas">{u?.iniciativas ?? 0}</td>
-                    <td className="num" data-rotulo="Trabalho">{u?.trabalho ?? 0}</td>
-                    <td className="num" data-rotulo="Em execução">
-                      {w?.acimaDoLimite ? (
-                        <span className="tier-chip" data-tier="alto">
-                          <span className="tier-dot" aria-hidden="true" />
-                          {w.wip}
-                        </span>
-                      ) : (w?.wip ?? 0)}
-                    </td>
-                    <td data-rotulo="Carga do mês">
-                      {c ? (
-                        <div className="carga-linha">
-                          <span className="carga-track">
-                            <span
-                              className="carga-fill"
-                              data-acima={c.acimaDaCapacidade}
-                              style={{ width: `${Math.min(100, (c.diasNoPeriodo / escala) * 100)}%` }}
-                            />
-                            {teto != null && (
-                              <span className="carga-limite" style={{ left: `${(teto / escala) * 100}%` }} />
-                            )}
-                          </span>
-                          <span className="lista-nota tabular">
-                            {formatarNumero(c.diasNoPeriodo, 1)}{teto != null ? `/${teto}` : ''} d
-                          </span>
-                        </div>
-                      ) : (
-                        teto != null
-                          ? <span className="lista-nota">teto {teto} d</span>
-                          : <button className="nao-preenchido" onClick={e => { e.stopPropagation(); setEditando(p); }}>Não preenchido</button>
-                      )}
-                    </td>
-                    <td>
-                      <button className="link-ini" onClick={() => setEditando(p)}>Editar</button>
-                    </td>
+        <div className="pessoas-layout">
+          <div className="pessoas-principal">
+            <div className="tabela-simples-wrap">
+              <table className="tabela-simples">
+                <thead>
+                  <tr>
+                    <th>Pessoa</th>
+                    <th className="num">Iniciativas</th>
+                    <th className="num">Tarefas abertas</th>
+                    <th>Agora</th>
+                    <th>Carga do mês</th>
+                    <th>Capacidade</th>
+                    <th className="col-acao" />
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {linhasDaTabela.map(p => {
+                    const u = uso.find(x => x.pessoa.id === p.id);
+                    const w = wipPorId.get(p.id);
+                    const c = cargaPorId.get(p.id);
+                    const tr = trabalhoDaPessoa(trabalho, p.id);
+                    const nIni = iniciativas.filter(i => i.dono_id === p.id && iniciativaAtiva(i)).length;
+                    const teto = p.dias_projeto_mes;
+                    const escala = Math.max(c?.diasNoPeriodo ?? 0, teto ?? 0) || 1;
+                    return (
+                      <tr
+                        key={p.id}
+                        data-inativo={!p.ativo || undefined}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Editar ${p.nome}`}
+                        onClick={() => setEditando(p)}
+                        onKeyDown={onActivateKey(() => setEditando(p))}
+                      >
+                        <td>
+                          <div className="pessoa-nome">{p.nome}</div>
+                          <div className="lista-nota">
+                            {[p.papel || p.area, (u?.objetivos ?? 0) > 0 ? plural(u!.objetivos, 'objetivo', 'objetivos') : null, p.ativo ? null : 'inativa']
+                              .filter(Boolean).join(' · ') || '—'}
+                          </div>
+                        </td>
+                        <td className="num" data-rotulo="Iniciativas">
+                          {w?.acimaDoLimite ? (
+                            <span className="tier-chip" data-tier="alto" title={`${w.wip} em execução ao mesmo tempo`}>
+                              <span className="tier-dot" aria-hidden="true" />
+                              {nIni}
+                            </span>
+                          ) : nIni}
+                        </td>
+                        <td className="num" data-rotulo="Tarefas abertas">{tr.abertas}</td>
+                        <td data-rotulo="Agora"><VagasAgora agora={tr.agora} nome={p.nome} /></td>
+                        <td data-rotulo="Carga do mês">
+                          {c ? (
+                            <div className="carga-linha">
+                              <span className="carga-track">
+                                <span
+                                  className="carga-fill"
+                                  data-acima={c.acimaDaCapacidade}
+                                  style={{ width: `${Math.min(100, (c.diasNoPeriodo / escala) * 100)}%` }}
+                                />
+                                {teto != null && (
+                                  <span className="carga-limite" style={{ left: `${(teto / escala) * 100}%` }} />
+                                )}
+                              </span>
+                              <span className="lista-nota tabular">{formatarNumero(c.diasNoPeriodo, 1)} d</span>
+                            </div>
+                          ) : <span className="lista-nota">—</span>}
+                        </td>
+                        <td data-rotulo="Capacidade">
+                          {teto != null
+                            ? <span className="tabular">{formatarNumero(teto, 1)} d</span>
+                            : (
+                              <button
+                                className="nao-preenchido"
+                                onClick={e => { e.stopPropagation(); setFocarCapacidade(true); setEditando(p); }}
+                              >
+                                declarar
+                              </button>
+                            )}
+                        </td>
+                        <td>
+                          <button className="link-ini" onClick={() => setEditando(p)}>Editar</button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {ociosas.length > 0 && (
+              <div className="pessoas-sem-trabalho">
+                {plural(ociosas.length, 'pessoa sem iniciativa nem tarefa aberta', 'pessoas sem iniciativa nem tarefa aberta')}
+                {!verSemTrabalho && `: ${ociosas.map(p => p.nome).join(', ')}`}
+                {' · '}
+                <button className="link-ini" aria-expanded={verSemTrabalho} onClick={() => setVerSemTrabalho(v => !v)}>
+                  {verSemTrabalho ? 'recolher' : 'ver'}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <FaltamDados
+            itens={[
+              { rotulo: 'Capacidade mensal', feitos: comCapacidade, total: ativas.length, onAbrir: primeiraSemTeto ? () => { setFocarCapacidade(true); setEditando(primeiraSemTeto); } : undefined },
+              { rotulo: 'Área', feitos: comArea, total: ativas.length, onAbrir: () => { const p = ativas.find(x => !x.area.trim()); if (p) { setFocarCapacidade(false); setEditando(p); } } },
+              { rotulo: 'Esforço da iniciativa', feitos: comEsforco, total: ativasDeIniciativa.length, onAbrir: () => onIrPara('iniciativas') },
+            ]}
+          />
         </div>
       )}
 
@@ -415,7 +494,8 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
           pessoa={editando}
           onSalvar={dados => patchEntidade('pessoas', editando.id, dados, editando.version)}
           onExcluir={() => { void excluir(editando); }}
-          onClose={() => setEditando(null)}
+          onClose={() => { setEditando(null); setFocarCapacidade(false); }}
+          focarCapacidade={focarCapacidade}
         />
       )}
     </div>
