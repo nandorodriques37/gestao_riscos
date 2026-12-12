@@ -873,11 +873,9 @@
   overflow-x: auto;
 }
 
-/* Cabeçalho de tabela é estrutura: azul da marca, texto branco. */
+/* Cabeçalho de tabela: o da base (rótulo em caixa alta, filete embaixo). */
 .priority-group thead th {
-  background: var(--brand-core);
-  color: var(--ink-on-brand-core);
-  border-bottom: 0;
+  border-bottom: 1px solid var(--line-border);
 }
 
 /* Larguras de coluna: geometria da tabela, não decisão visual. */

@@ -346,7 +346,7 @@ function CelulaIndicador({
     <>
       <span className="objetivo-ind-nome" title={o.indicador}>{o.indicador}</span>
       {progresso.serie.length === 0 ? (
-        <button type="button" className="link-ini objetivo-medir" onClick={onMedir}>Registrar 1ª medição</button>
+        <button type="button" className="link-ini objetivo-medir" onClick={onMedir} aria-label="Registrar 1ª medição">+ 1ª leitura</button>
       ) : (
         <span className="objetivo-valores">
           <span className="objetivo-cifra">{numeroIndicador(progresso.atual)}{sufixo}</span>

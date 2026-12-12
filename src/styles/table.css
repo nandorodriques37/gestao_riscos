@@ -1,16 +1,16 @@
 /* ============================================================================
    Tabela — base de toda <table> e a tabela de Registro e Tarefas.
 
-   Cabeçalho é estrutura, e estrutura é azul: `--brand-core` com texto
-   `--ink-on-brand-core`, nos dois temas. A base abaixo vale para a tabela sem
-   classe própria (resumo por recurso, "Origem × vetor"); as tabelas com classe
-   só ajustam o que lhes é próprio.
+   Atlas: a estrutura fica quieta. Cabeçalho é rótulo em caixa alta (12px/700,
+   --ink-3) sobre o próprio cartão, com um filete embaixo — não há faixa
+   colorida. A base abaixo vale para a tabela sem classe própria; as tabelas
+   com classe só ajustam o que lhes é próprio. Texto de tabela: 14px.
    ========================================================================= */
 
 table {
   border-collapse: separate;
   border-spacing: 0;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-md);
 }
 
 thead th {
@@ -19,11 +19,12 @@ thead th {
   z-index: 3;
   padding: var(--sp-2) var(--sp-3);
   text-align: left;
-  color: var(--ink-on-brand-core);
-  background: var(--brand-core);
-  font-size: var(--fs-2xs);
+  color: var(--ink-3);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--line-border);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
-  letter-spacing: 0.07em;
+  letter-spacing: var(--tracking-rotulo);
   text-transform: uppercase;
 }
 
@@ -54,7 +55,7 @@ tbody tr:last-child td {
   border-spacing: 0;
   width: max-content;
   min-width: 100%;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   color: var(--ink-2);
 }
 
@@ -69,15 +70,15 @@ tbody tr:last-child td {
   z-index: 4;
 }
 
-/* Faixa de grupo: o mesmo azul, um degrau mais fundo, para separar o grupo
-   do título da coluna sem uma segunda cor. */
+/* Faixa de grupo: o fundo secundário (chip), para separar o grupo do título da
+   coluna sem uma segunda cor. */
 .risk-table .group-row th {
   height: 26px;
   font-size: var(--fs-3xs);
-  font-weight: var(--fw-medium);
-  color: color-mix(in srgb, var(--ink-on-brand-core) 72%, transparent);
-  background: color-mix(in srgb, var(--brand-core) 86%, black);
-  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--ink-on-brand-core) 18%, transparent);
+  font-weight: var(--fw-bold);
+  color: var(--ink-3);
+  background: var(--bg-sunken);
+  box-shadow: inset 1px 0 0 var(--line-hairline);
 }
 
 .risk-table .group-row th:empty {
@@ -97,18 +98,19 @@ tbody tr:last-child td {
 }
 
 .risk-table thead th.sortable:hover {
-  background: color-mix(in srgb, var(--brand-core) 82%, white);
+  color: var(--ink-1);
+  background: var(--bg-hover);
 }
 
-/* A coluna "Riscos" é marcada por acento no rótulo e por uma faixa vertical,
-   não por um fundo rosa em toda célula — que competia com os chips. Sobre o
-   azul o acento é o coral claro: o coral cheio perde contraste. */
+/* A coluna "Riscos" é marcada por acento no rótulo e por uma faixa vertical
+   fina, na cor da camada de risco (roxo) — não é alarme, é a coluna do
+   domínio. */
 .risk-table thead th.th-red {
-  color: var(--coral-claro);
+  color: var(--camada-risco);
 }
 
 .risk-table thead th.th-red::before {
-  background: var(--coral-claro);
+  background: var(--camada-risco);
 }
 
 .risk-table thead th.th-red::before,
@@ -253,7 +255,7 @@ tbody tr:last-child td {
 .risk-table thead th.sticky-col-left,
 .risk-table thead th.sticky-col-right {
   z-index: 5;
-  background: var(--brand-core);
+  background: var(--bg-surface);
 }
 
 /* Sombra direcional só quando há conteúdo escondido atrás da coluna fixa. */

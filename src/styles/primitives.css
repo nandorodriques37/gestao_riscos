@@ -13,9 +13,8 @@
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   padding: var(--sp-5);
-  /* Cartão em repouso: hairline mais a sombra curta do sistema (--elev-1).
-     Sombra mais forte é para o que flutua acima da página. */
-  box-shadow: var(--elev-1);
+  /* Cartão em repouso: só a borda de 1px. Sem sombra, sem degradê, sem vidro —
+     elevação é para o que flutua acima da página. */
 }
 
 .card-col {
@@ -32,14 +31,15 @@
 }
 
 .section-title {
-  font-size: var(--fs-card);
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
   font-weight: var(--fw-bold);
   letter-spacing: var(--tracking-tight);
   color: var(--ink-1);
 }
 
 .section-subtitle {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--ink-3);
   margin-top: var(--sp-1);
   margin-bottom: var(--sp-5);
@@ -59,10 +59,9 @@
   min-height: var(--control-h);
   padding: 0 var(--sp-4);
   border-radius: var(--r-control);
-  border: 1.5px solid transparent;
+  border: 1px solid transparent;
   font-size: var(--fs-md);
-  font-weight: var(--fw-bold);
-  letter-spacing: var(--tracking-tight);
+  font-weight: var(--fw-semibold);
   white-space: nowrap;
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
@@ -75,18 +74,18 @@
   cursor: default;
 }
 
-/* Botão secundário: contorno e texto no azul de texto, fundo do cartão. É o
-   par do primário em toda ação que não é a principal da tela. */
+/* Botão secundário: fundo de chip, hairline e tinta. É o par do primário
+   (petróleo) em toda ação que não é a principal da tela. */
 .btn-ghost,
 .btn-outline-navy {
-  background: var(--bg-surface);
-  color: var(--brand-text);
-  border-color: var(--brand-text);
+  background: var(--bg-sunken);
+  color: var(--ink-1);
+  border-color: var(--line-border);
 }
 
 .btn-ghost:hover:not(:disabled),
 .btn-outline-navy:hover:not(:disabled) {
-  background: var(--brand-soft);
+  background: var(--bg-hover);
 }
 
 /* Ação primária. Sólida, sem sombra — a sombra aqui só somava ruído, já que o
@@ -139,7 +138,6 @@
   border: 1px solid var(--line-border);
   border-radius: var(--r-card);
   background: var(--bg-surface);
-  box-shadow: var(--elev-1);
 }
 
 .search-input {
@@ -175,33 +173,39 @@
 /* Mesmo motivo do `.actions-row`: o grupo de status soma 394px a 390 de tela e
    alargava o documento. A linha que o contém (`.filter-row`) já quebra; o grupo
    também precisa, senão ele quebra como bloco e vaza inteiro. */
+/* Controle segmentado (Lista | Matriz, os filtros de status, as visões
+   salvas): trilho cinza com o segmento ativo em branco e filete — nunca um
+   botão colorido. */
 .filter-pills {
-  display: flex;
-  gap: var(--sp-1);
+  display: inline-flex;
+  gap: 2px;
   flex-wrap: wrap;
+  padding: 3px;
+  border-radius: var(--r-lg);
+  background: var(--trilho);
 }
 
 .filter-pill {
-  height: var(--control-h);
+  height: calc(var(--control-h) - 6px);
+  min-height: calc(var(--control-h) - 6px);
   padding: 0 var(--sp-3);
-  border-radius: var(--r-full);
-  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-md);
+  border: 0;
   font-size: var(--fs-md);
-  font-weight: var(--fw-bold);
-  background: var(--bg-surface);
+  font-weight: var(--fw-semibold);
+  background: transparent;
   color: var(--ink-2);
-  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.filter-pill:hover {
-  background: var(--bg-hover);
-  border-color: var(--brand-text);
+.filter-pill:hover:not(.active) {
+  color: var(--ink-1);
 }
 
 .filter-pill.active {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: var(--brand-ink);
+  background: var(--bg-surface);
+  color: var(--ink-1);
+  box-shadow: inset 0 0 0 1px var(--line-border);
 }
 
 .select-filter {
@@ -222,7 +226,7 @@
 }
 
 .select-filter:hover {
-  border-color: var(--brand-text);
+  border-color: var(--ink-3);
 }
 
 /* Ação dentro da linha de contagem ("Recolher todos"): texto azul, sem caixa,
@@ -270,7 +274,7 @@
 
 .filtro-pessoas-gatilho:hover,
 .filtro-pessoas-gatilho[data-ativo] {
-  border-color: var(--brand-text);
+  border-color: var(--ink-3);
 }
 
 .filtro-pessoas-gatilho[data-ativo] {
@@ -446,10 +450,9 @@ textarea:focus,
 .view-toggle {
   display: flex;
   gap: 2px;
-  background: var(--bg-sunken);
-  border: 1px solid var(--line-border);
-  border-radius: var(--r-control);
-  padding: 2px;
+  background: var(--trilho);
+  border-radius: var(--r-lg);
+  padding: 3px;
   /* Piso, não altura: abaixo de 760px todo botão ganha 44px de alvo, e com
      altura travada o segmento vazava para fora do contorno do grupo. */
   min-height: var(--control-h);
@@ -460,10 +463,10 @@ textarea:focus,
   border: none;
   background: transparent;
   color: var(--ink-3);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-  padding: 0 var(--sp-2);
-  border-radius: var(--r-xs);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-md);
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
@@ -621,46 +624,48 @@ textarea:focus,
 }
 
 /* ---------- Chip de criticidade / priorização ----------
-   Identidade nunca por cor sozinha: o ponto acompanha sempre o valor. */
+   QUATRO BARRAS de altura crescente, numa cor só (roxo, a camada de risco): a
+   faixa se lê pela altura, pelo número e — onde há espaço — pela palavra
+   (`<Criticidade>`), nunca por uma escada de cores. As FAIXAS não mudam; o
+   `data-tier` continua sendo o que decide, e aqui só decide quantas das
+   quatro barras acendem. Nada de fundo colorido: o chip é tinta sobre o
+   cartão. */
 
 .tier-chip {
-  --c: var(--tier-null);
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: var(--sp-2);
   height: 22px;
-  padding: 0 var(--sp-2);
-  border-radius: var(--r-full);
-  font-size: var(--fs-xs);
+  padding: 0;
+  font-size: var(--fs-sm);
   font-weight: var(--fw-bold);
   white-space: nowrap;
-  /* O número vai em tinta, não na cor da faixa: #B8901F sobre o tingido rende
-     ~3:1 e reprova AA em texto pequeno. A faixa é o ponto e o fundo. */
   color: var(--ink-1);
-  background: color-mix(in oklab, var(--c) 14%, var(--bg-surface));
-  border: 1px solid color-mix(in oklab, var(--c) 28%, transparent);
 }
 
-.tier-chip[data-tier='baixo'] { --c: var(--tier-baixo); }
-.tier-chip[data-tier='medio'] { --c: var(--tier-medio); }
-.tier-chip[data-tier='alto'] { --c: var(--tier-alto); }
-.tier-chip[data-tier='critico'] { --c: var(--tier-critico); }
-.tier-chip[data-tier='null'] { --c: var(--tier-null); }
+/* Quantas barras acendem por faixa: 1, 2, 3, 4. Vale para o chip e para o
+   glifo solto (cabeçalho de coluna do Kanban), que lê o próprio atributo. */
+[data-tier='baixo'] { --b1: var(--on); }
+[data-tier='medio'] { --b1: var(--on); --b2: var(--on); }
+[data-tier='alto'] { --b1: var(--on); --b2: var(--on); --b3: var(--on); }
+[data-tier='critico'] { --b1: var(--on); --b2: var(--on); --b3: var(--on); --b4: var(--on); }
+
+:root {
+  --on: var(--camada-risco);
+  --off: var(--trilho);
+}
 
 .tier-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--c);
+  display: inline-block;
+  width: 24px;
+  height: 14px;
   flex: none;
+  background:
+    linear-gradient(var(--b1, var(--off)) 0 0) 0 100% / 5px 40% no-repeat,
+    linear-gradient(var(--b2, var(--off)) 0 0) 33% 100% / 5px 60% no-repeat,
+    linear-gradient(var(--b3, var(--off)) 0 0) 66% 100% / 5px 80% no-repeat,
+    linear-gradient(var(--b4, var(--off)) 0 0) 100% 100% / 5px 100% no-repeat;
 }
-
-/* Fora de um chip (cabeçalho de coluna do Kanban) o ponto precisa da própria tinta. */
-.tier-dot[data-tier='baixo'] { --c: var(--tier-baixo); }
-.tier-dot[data-tier='medio'] { --c: var(--tier-medio); }
-.tier-dot[data-tier='alto'] { --c: var(--tier-alto); }
-.tier-dot[data-tier='critico'] { --c: var(--tier-critico); }
-.tier-dot[data-tier='null'] { --c: var(--tier-null); }
 
 /* Variante grande: leitura de Score e Priorização dentro do modal. */
 .tier-chip-lg {
@@ -674,8 +679,8 @@ textarea:focus,
   font-size: var(--fs-md);
   font-weight: var(--fw-bold);
   color: var(--ink-1);
-  background: color-mix(in oklab, var(--c) 12%, var(--bg-surface));
-  border: 1px solid color-mix(in oklab, var(--c) 26%, transparent);
+  background: var(--bg-sunken);
+  border: 1px solid var(--line-border);
 }
 
 .tier-chip-lg[data-tier='baixo'] { --c: var(--tier-baixo); }
@@ -685,8 +690,8 @@ textarea:focus,
 .tier-chip-lg[data-tier='null'] { --c: var(--tier-null); }
 
 .tier-chip-lg .tier-dot {
-  width: 10px;
-  height: 10px;
+  width: 28px;
+  height: 16px;
 }
 
 /* ---------- Estado vazio ---------- */
@@ -703,7 +708,6 @@ textarea:focus,
   border: 1px solid var(--line-border);
   border-radius: var(--r-card);
   background: var(--bg-surface);
-  box-shadow: var(--elev-1);
 }
 
 /* Dentro de um cartão o vazio é o conteúdo dele: sem segundo cartão por cima. */
@@ -720,7 +724,7 @@ textarea:focus,
   z-index: 3;
 }
 
-/* O glifo do estado vazio é a rede de decisão, com o nó de risco em coral. */
+/* O glifo do estado vazio é a rede de decisão, com um nó em cada cor de camada. */
 .empty-state-icon {
   display: grid;
   width: 132px;
@@ -736,20 +740,19 @@ textarea:focus,
 }
 
 .decision-network path {
-  stroke: var(--brand-text);
+  stroke: var(--ink-4);
   stroke-width: 2;
 }
 
 .decision-network circle {
-  fill: var(--bg-surface);
-  stroke: var(--brand-text);
+  stroke: var(--bg-surface);
   stroke-width: 2;
 }
 
-.decision-network circle:nth-of-type(3) {
-  fill: var(--brand-red);
-  stroke: var(--brand-red);
-}
+.decision-network circle:nth-of-type(1) { fill: var(--camada-objetivo); }
+.decision-network circle:nth-of-type(2) { fill: var(--camada-iniciativa); }
+.decision-network circle:nth-of-type(3) { fill: var(--camada-risco); }
+.decision-network circle:nth-of-type(4) { fill: var(--camada-trabalho); }
 
 .empty-state-contexto {
   font-size: var(--fs-xs);
@@ -760,8 +763,9 @@ textarea:focus,
 }
 
 .empty-state-message {
+  font-family: var(--font-display);
   font-size: var(--fs-card);
-  font-weight: var(--fw-heavy);
+  font-weight: var(--fw-bold);
   letter-spacing: var(--tracking-tight);
   color: var(--ink-1);
 }
@@ -777,31 +781,219 @@ textarea:focus,
   margin-top: var(--sp-2);
 }
 
-/* ---------- Faixa de insight ----------
-   A conclusão da tela. Azul da marca em bloco, texto branco, o número que
-   sustenta a frase em coral claro (o coral escuro não lê sobre azul). A sombra
-   azul é só dela. */
+/* ---------- "Comece por aqui" (Insight) ----------
+   A conclusão da tela, uma por tela no máximo: fundo de alerta, seta, o número
+   que sustenta a frase em <b>. É a única chamada que usa o fundo laranja-claro
+   — é a decisão que a tela quer tomar, não um enfeite. */
 
 .insight {
-  padding: var(--sp-3) var(--sp-5);
-  border-radius: var(--r-card);
-  background: var(--brand-core);
-  color: var(--ink-on-brand-core);
-  box-shadow: var(--elev-insight);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--alerta-fundo);
+  color: var(--ink-1);
   font-size: var(--fs-lg);
-  font-weight: var(--fw-medium);
-  line-height: 1.5;
-  text-align: center;
+  line-height: 1.45;
+}
+
+.insight-seta {
+  flex: none;
+  font-size: var(--fs-card);
+  line-height: 1.2;
+  color: var(--alerta);
+}
+
+.insight-rotulo {
+  font-weight: var(--fw-bold);
 }
 
 .insight b {
-  font-weight: var(--fw-heavy);
-  color: var(--coral-claro);
+  font-weight: var(--fw-bold);
 }
 
 @media (max-width: 760px) {
   .insight {
-    text-align: left;
     font-size: var(--fs-md);
   }
+}
+
+/* ---------- Criticidade escrita (`<Criticidade>`) ---------- */
+
+.criticidade-palavra {
+  font-weight: var(--fw-medium);
+  color: var(--ink-2);
+}
+
+/* ---------- Estado da tarefa: forma + palavra ----------
+   Círculo vazio, meio preenchido, check, triângulo. A cor reforça (iniciativa
+   azul para "em andamento", laranja para atraso, verde só para concluída), mas
+   quem distingue é a forma e a palavra escrita. */
+
+.estado-tarefa {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-weight: var(--fw-medium);
+}
+
+.estado-tarefa[data-estado='em_andamento'],
+.estado-tarefa[data-estado='concluida'] { color: var(--ink-1); }
+
+.estado-tarefa[data-estado='atrasada'] {
+  color: var(--alerta-texto);
+  font-weight: var(--fw-semibold);
+}
+
+.estado-tarefa-glifo { flex: none; }
+.estado-tarefa-glifo[data-estado='a_fazer'] .et-contorno { stroke: var(--ink-3); }
+.estado-tarefa-glifo[data-estado='em_andamento'] .et-contorno { stroke: var(--camada-iniciativa); }
+.estado-tarefa-glifo[data-estado='em_andamento'] .et-cheio { fill: var(--camada-iniciativa); }
+.estado-tarefa-glifo[data-estado='concluida'] .et-cheio { fill: var(--camada-objetivo); }
+.estado-tarefa-glifo[data-estado='concluida'] { color: var(--ink-on-solid); }
+.estado-tarefa-glifo[data-estado='atrasada'] .et-cheio { fill: var(--alerta); }
+
+/* ---------- Faixa de grupo ----------
+   Fundo de chip, borda, barra lateral de 4px na cor do estado (`--faixa-cor`),
+   ícone redondo, nome em Bricolage 18px e a contagem em pílula. */
+
+.faixa-grupo {
+  --faixa-cor: var(--brand-core);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-sunken);
+  border: 1px solid var(--line-hairline);
+  border-left: 4px solid var(--faixa-cor);
+  border-radius: var(--r-lg);
+  min-width: 0;
+}
+
+.faixa-grupo-esq {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.faixa-grupo-icone {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  border: 1px solid var(--line-hairline);
+  color: var(--faixa-cor);
+}
+
+.faixa-grupo-icone svg {
+  width: 16px;
+  height: 16px;
+}
+
+.faixa-grupo-ponto {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--faixa-cor);
+}
+
+.faixa-grupo[data-cor='alerta'] .faixa-grupo-titulo { color: var(--alerta-texto); }
+
+.faixa-grupo-titulo {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-card);
+  font-weight: var(--fw-bold);
+  color: var(--ink-1);
+  overflow-wrap: anywhere;
+}
+
+.faixa-grupo-contagem {
+  flex: none;
+  padding: 2px var(--sp-3);
+  border-radius: var(--r-full);
+  border: 1px solid var(--line-hairline);
+  background: var(--bg-surface);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.faixa-grupo-dir {
+  flex: none;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+
+/* ---------- Faltam dados ----------
+   Painel âmbar-claro: o campo em branco que impede a medição, cada linha
+   levando a quem preenche. Não é alarme (não é laranja). */
+
+.faltam-dados {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--faltam-fundo);
+  border: 1px solid var(--faltam-borda);
+  border-radius: var(--r-card);
+}
+
+.faltam-dados-titulo {
+  font-size: var(--fs-card);
+}
+
+.faltam-dados-apoio {
+  margin: 0;
+  padding: var(--sp-1) 0 var(--sp-3);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.faltam-dados-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.faltam-dados-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: max(40px, var(--tap-min));
+  padding: var(--sp-2) 0;
+  border: 0;
+  border-top: 1px solid var(--faltam-borda);
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-md);
+  color: var(--ink-1);
+  text-align: left;
+}
+
+button.faltam-dados-linha { cursor: pointer; }
+button.faltam-dados-linha:hover .faltam-dados-seta { color: var(--ink-1); }
+
+.faltam-dados-n {
+  flex: none;
+  font-weight: var(--fw-bold);
+}
+
+.faltam-dados-seta {
+  font-weight: var(--fw-regular);
+  color: var(--ink-3);
 }

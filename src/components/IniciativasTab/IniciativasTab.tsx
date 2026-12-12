@@ -16,6 +16,8 @@ import './iniciativas.css';
 import { OBJETIVO_BALDE, julgar } from '../../lib/portfolioUi';
 import { EmptyState } from '../common/EmptyState';
 import { Kpi, KpiRow } from '../common/Kpi';
+import { FaltamDados } from '../common/FaltamDados';
+import { faltamDadosDasIniciativas } from '../../lib/faltamDados';
 import { useConfirmacao } from '../common/Confirmacao';
 import { IniciativaDetalhe } from './IniciativaDetalhe';
 import { IniciativaModal } from './IniciativaModal';
@@ -290,6 +292,7 @@ export function IniciativasTab({
 
       <div className="page-bar" hidden={!!selecionada}>
         <div>
+          <span className="page-kicker">Direção · Iniciativas</span>
           <div className="page-title">
             {iniciativas.length === 0 ? 'Iniciativas' : atencao.size === 0 ? 'Nenhuma iniciativa pede atenção' : (
               <>
@@ -325,6 +328,15 @@ export function IniciativasTab({
           <Kpi label="Precisam de atenção" valor={atencao.size} sub="Ativas sem marco ou com marco vencido" acento="alto" {...(atencao.size > 0 ? julgar('atencao', 'Atenção') : {})} onClick={() => setSituacao('atencao')} ativo={situacao === 'atencao'} />
           <Kpi label="Concluídas" valor={saude.concluidas} acento="baixo" {...(saude.concluidas > 0 ? julgar('ok', 'Entregue') : {})} onClick={() => setSituacao('concluida')} ativo={situacao === 'concluida'} />
         </KpiRow>
+      )}
+
+      {!selecionada && iniciativas.length > 0 && (
+        <FaltamDados
+          titulo="Para a matriz separar melhor"
+          itens={faltamDadosDasIniciativas({ iniciativas, marcos }).map(f => ({
+            rotulo: f.rotulo, feitos: f.feitos, total: f.total,
+          }))}
+        />
       )}
 
       {selecionada && (

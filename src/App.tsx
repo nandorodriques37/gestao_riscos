@@ -4,6 +4,7 @@ import { MODOS_RISCO } from './types';
 import { TopBar } from './components/TopBar/TopBar';
 import { NavRail } from './components/NavRail/NavRail';
 import { NavBottom } from './components/NavBottom/NavBottom';
+import { pendenciasDoTrilho } from './lib/navPendencias';
 const PainelTab = lazy(() => import('./components/PainelTab/PainelTab').then(m => ({ default: m.PainelTab })));
 const ObjetivosTab = lazy(() => import('./components/ObjetivosTab/ObjetivosTab').then(m => ({ default: m.ObjetivosTab })));
 const IniciativasTab = lazy(() => import('./components/IniciativasTab/IniciativasTab').then(m => ({ default: m.IniciativasTab })));
@@ -116,6 +117,11 @@ function App() {
     const lacunas = cadeiaQuebrada({ ...pf.portfolio, riscos: records, acoes: pf.portfolio.acoes_risco, trabalho: tarefas.tasks });
     return new Set(lacunas.find(l => l.chave === route.recorte)?.ids ?? []);
   }, [route.recorte, records, pf.portfolio, tarefas.tasks]);
+  // Selos do trilho: a MESMA conta das lacunas do Painel (laranja só em alarme).
+  const pendencias = useMemo(() => pendenciasDoTrilho(
+    cadeiaQuebrada({ ...pf.portfolio, riscos: records, acoes: pf.portfolio.acoes_risco, trabalho: tarefas.tasks }),
+    pf.portfolio.objetivos.filter(o => o.status === 'ativo').length,
+  ), [records, pf.portfolio, tarefas.tasks]);
   const triagemPendente = pf.portfolio.acoes_risco.filter(a => !a.triagem).length;
   // Promoção pendente também segura a aba: sem isso ela sumiria assim que a
   // fila esvaziasse, e o botão de promover ficaria inalcançável.
@@ -422,6 +428,7 @@ function App() {
         onToggle={() => setRailExpandido(v => !v)}
         mostrarTriagem={mostrarTriagem}
         triagemPendente={triagemPendente}
+        pendencias={pendencias}
       />
 
       {/* As duas formas de navegação — o rail (expandido ou recolhido) e a
@@ -432,6 +439,7 @@ function App() {
         onChangeTab={irPara}
         mostrarTriagem={mostrarTriagem}
         triagemPendente={triagemPendente}
+        pendencias={pendencias}
         autor={autor}
         onPedirNome={pedirNome}
         theme={theme}
