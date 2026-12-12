@@ -119,3 +119,6 @@
 @media (max-width: 960px) {
   .pessoas-layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Faixa "o plano antigo espera destino", no topo de Tarefas (FaixaTriagem). */
+.faixa-triagem { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line-hairline); border-radius: var(--r-card); background: var(--bg-surface); box-shadow: var(--elev-1); font-size: var(--fs-sm); color: var(--ink-1); }

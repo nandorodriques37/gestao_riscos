@@ -26,6 +26,7 @@ import { gruposCom } from './components/NavRail/secoes';
 import { nomeRisco, plural } from './lib/portfolioLabels';
 import { prontosParaFechar, cadeiaQuebrada } from './lib/portfolioMetrics';
 import type { AbaRisco } from './components/RegistroTab/FilaRiscos';
+import { contagemDaTriagem, triagemNoMenu } from './lib/triagem';
 import { useAppNavigation } from './hooks/useAppNavigation';
 import { readRoute, type AppRoute } from './lib/navigation';
 import { AREAS, ROTINAS, CATEGORIAS, RECURSOS, RESPONSAVEIS } from './data/RiskData';
@@ -120,19 +121,14 @@ function App() {
     const lacunas = cadeiaQuebrada({ ...pf.portfolio, riscos: records, acoes: pf.portfolio.acoes_risco, trabalho: tarefas.tasks });
     return new Set(lacunas.find(l => l.chave === route.recorte)?.ids ?? []);
   }, [route.recorte, records, pf.portfolio, tarefas.tasks]);
-  const triagemPendente = pf.portfolio.acoes_risco.filter(a => !a.triagem).length;
-  // Promoção pendente também segura a aba: sem isso ela sumiria assim que a
-  // fila esvaziasse, e o botão de promover ficaria inalcançável.
-  const promocaoPendente = pf.portfolio.acoes_risco
-    .filter(a => a.triagem === 'iniciativa' && !a.iniciativa_id).length;
+  const { naFila: triagemPendente, promocoesPendentes: promocaoPendente } = contagemDaTriagem(pf.portfolio.acoes_risco);
   const migracaoIniciada = pf.portfolio.acoes_risco.length > 0;
   // Uma regra só, lida pelo rail, pela barra inferior (e a folha "Mais") e pela
   // paleta: a Triagem é aba de mudança, fica enquanto há trabalho e some
   // sozinha quando a migração acaba.
-  const mostrarTriagem = tab === 'triagem'
-    || !migracaoIniciada
-    || triagemPendente > 0
-    || promocaoPendente > 0;
+  const mostrarTriagem = triagemNoMenu({
+    abaAtual: tab === 'triagem', migracaoIniciada, naFila: triagemPendente, promocoesPendentes: promocaoPendente,
+  });
 
   // Espelha o estado do rail no <html> já na primeira pintura: o grid do shell
   // precisa saber a largura antes de o rail montar, senão o conteúdo salta.
