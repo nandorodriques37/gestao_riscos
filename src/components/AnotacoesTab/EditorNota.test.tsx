@@ -50,7 +50,7 @@ function doc(...paragrafos: string[]): string {
 
 function nota(conteudo: string): Nota {
   return {
-    id: NOTA_ID, titulo: 'Triagem', conteudo, fixada: false, autor: 'Ana', editado_por: 'Ana',
+    id: NOTA_ID, titulo: 'Triagem', conteudo, fixada: false, autor: 'Ana', editado_por: 'Ana', vinculo_tipo: '', vinculo_id: null,
     version: 1, updated_at: '2026-10-14T12:00:00Z', created_at: '2026-10-01T12:00:00Z',
   } as Nota;
 }

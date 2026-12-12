@@ -9,6 +9,7 @@ import { canNavigate, readRoute } from '../../lib/navigation';
 import type { NotaPatch } from '../../lib/notasApi';
 import type { Nota } from '../../types';
 import { docDeTexto } from '../../lib/notas';
+import type { AlvoVinculo } from '../../lib/vinculoNota';
 
 // O editor de verdade (TipTap) é de outra etapa e tem teste próprio. Aqui ele
 // é uma caixa de texto que cumpre o contrato: lê o conteúdo ao montar e quando
@@ -46,17 +47,17 @@ function paginas(): Nota[] {
     {
       id: 'n2', version: 2, updated_at: minutosAntes(120), titulo: 'Reunião regional', fixada: false,
       // Escrita por outra pessoa, editada por último por mim (em caixa alta): é "minha".
-      autor: 'Camila Nunes', editado_por: 'DERYLSON',
+      autor: 'Camila Nunes', editado_por: 'DERYLSON', vinculo_tipo: '', vinculo_id: null,
       conteudo: docDeTexto('Faltas na região sul\nMaterial de apoio'),
     },
     {
       id: 'n1', version: 4, updated_at: minutosAntes(5), titulo: 'Triagem', fixada: true,
-      autor: 'Derylson', editado_por: 'Derylson',
+      autor: 'Derylson', editado_por: 'Derylson', vinculo_tipo: '', vinculo_id: null,
       conteudo: docDeTexto('Meus\nRevisar com a Ana o relatório de vendas;\nLigar para os fornecedores atrasados;'),
     },
     {
       id: 'n3', version: 1, updated_at: new Date(2026, 9, 8, 16, 0).toISOString(), titulo: 'Estoque parado no depósito', fixada: false,
-      autor: 'Rafael Costa', editado_por: 'Rafael Costa',
+      autor: 'Rafael Costa', editado_por: 'Rafael Costa', vinculo_tipo: '', vinculo_id: null,
       conteudo: docDeTexto('Transportadora: remanejar as cargas'),
     },
   ];
@@ -76,6 +77,8 @@ interface Opcoes {
   podeSair?: () => boolean;
   /** O que a releitura traz do servidor (sem isto, a lista não muda). */
   releitura?: () => Promise<Nota[]>;
+  /** Registros a que a página pode se ligar. */
+  alvos?: AlvoVinculo[];
 }
 
 /**
@@ -87,7 +90,7 @@ function montar(opcoes: Opcoes = {}) {
   const espias = {
     add: vi.fn(async (data: NotaPatch): Promise<Nota> => ({
       id: 'nova', version: 1, updated_at: AGORA.toISOString(),
-      titulo: '', conteudo: '', fixada: false, autor: '', editado_por: '', ...data,
+      titulo: '', conteudo: '', fixada: false, autor: '', editado_por: '', vinculo_tipo: '', vinculo_id: null, ...data,
     })),
     update: vi.fn(),
     saveNow: vi.fn(opcoes.saveNow ?? (async () => true)),
@@ -174,6 +177,7 @@ function montar(opcoes: Opcoes = {}) {
         onSelecionar={onSelecionar}
         abaixo={abaixo}
         onSelecionarAbaixo={onSelecionarAbaixo}
+        alvos={opcoes.alvos}
       />
     );
   }
@@ -468,7 +472,7 @@ it('link para uma página que esta tela ainda não leu: relê antes, diz que est
   const chegou = new Promise<void>(r => { liberar = r; });
   const nova: Nota = {
     id: 'n9', version: 1, updated_at: minutosAntes(1), titulo: 'Pauta do comitê de riscos', fixada: false,
-    autor: 'Bia Lima', editado_por: 'Bia Lima', conteudo: docDeTexto('Itens da pauta'),
+    autor: 'Bia Lima', editado_por: 'Bia Lima', vinculo_tipo: '', vinculo_id: null, conteudo: docDeTexto('Itens da pauta'),
   };
   const { espias } = montar({ selecionada: 'n9', releitura: async () => { await chegou; return [...paginas(), nova]; } });
 
@@ -566,7 +570,7 @@ const ID_B = 'bbbbbbbb-2222-4222-8222-222222222222';
 
 function paginaNoServidor(id: string, titulo: string, texto: string, version = 1): Nota {
   return {
-    id, titulo, conteudo: docDeTexto(texto), fixada: false, autor: 'Ana', editado_por: 'Ana',
+    id, titulo, conteudo: docDeTexto(texto), fixada: false, autor: 'Ana', editado_por: 'Ana', vinculo_tipo: '', vinculo_id: null,
     version, updated_at: minutosAntes(30),
   };
 }
@@ -1030,4 +1034,63 @@ it('com texto retido em cima, abrir e fechar a de baixo não pergunta nada; sair
   const dialogo = await screen.findByRole('dialog', { name: 'Sair sem salvar o seu texto?' });
   fireEvent.click(within(dialogo).getByRole('button', { name: 'Ficar' }));
   await waitFor(() => expect(resposta).toBe(false));
+});
+
+
+// ---------- Ligação da página e páginas repetidas ----------
+
+const ID_RISCO = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const ALVOS: AlvoVinculo[] = [
+  { tipo: 'risco', id: ID_RISCO, rotulo: 'Ruptura de frio' },
+  { tipo: 'iniciativa', id: 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee', rotulo: 'Reposição automática' },
+];
+
+it('"+ ligar a …" grava tipo e registro, mostra o chip com link e desfaz', () => {
+  const { espias } = montar({ selecionada: 'n1', alvos: ALVOS });
+  const pagina = regiao('Página Triagem');
+  fireEvent.click(within(pagina).getByRole('button', { name: '+ ligar a objetivo, iniciativa ou risco' }));
+  fireEvent.change(within(pagina).getByLabelText('Tipo de registro'), { target: { value: 'risco' } });
+  fireEvent.change(within(pagina).getByLabelText('Registro'), { target: { value: ID_RISCO } });
+  fireEvent.click(within(pagina).getByRole('button', { name: 'Ligar' }));
+  expect(espias.update).toHaveBeenLastCalledWith('n1', { vinculo_tipo: 'risco', vinculo_id: ID_RISCO, editado_por: 'Derylson' });
+
+  const chip = within(pagina).getByRole('link', { name: /Ruptura de frio/ });
+  expect(chip.getAttribute('href')).toBe(`#tab=registro&risco=${ID_RISCO}`);
+  // O chip também aparece na lista de páginas.
+  expect(within(screen.getByRole('region', { name: 'Páginas' })).getByRole('link', { name: /Ruptura de frio/ })).toBeTruthy();
+
+  fireEvent.click(within(pagina).getByRole('button', { name: 'Desfazer' }));
+  expect(espias.update).toHaveBeenLastCalledWith('n1', { vinculo_tipo: '', vinculo_id: null, editado_por: 'Derylson' });
+  expect(within(pagina).getByRole('button', { name: '+ ligar a objetivo, iniciativa ou risco' })).toBeTruthy();
+});
+
+it('registro excluído: a página diz "ligação perdida" e oferece desfazer', () => {
+  montar({ selecionada: 'n1', alvos: [], notas: paginas().map(n => (n.id === 'n1' ? { ...n, vinculo_tipo: 'risco' as const, vinculo_id: ID_RISCO } : n)) });
+  expect(within(regiao('Página Triagem')).getByText(/ligação perdida/)).toBeTruthy();
+});
+
+it('sem alvos na prop, a ligação não é oferecida', () => {
+  montar({ selecionada: 'n1' });
+  expect(screen.queryByRole('button', { name: '+ ligar a objetivo, iniciativa ou risco' })).toBeNull();
+});
+
+function paginasGemeas(): Nota[] {
+  const a = paginas()[0];
+  return [
+    { ...a, id: 'g1', titulo: 'Projeto Pysha', conteudo: docDeTexto('um') },
+    { ...a, id: 'g2', titulo: 'Projeto - Pysha', conteudo: docDeTexto('dois') },
+    { ...a, id: 'g3', titulo: 'Outro assunto', conteudo: docDeTexto('três') },
+  ];
+}
+
+it('títulos que só diferem na pontuação ganham "parece repetir X · juntar"; "juntar" abre as duas, sem apagar nada', async () => {
+  const { espias, log } = montar({ notas: paginasGemeas() });
+  const lista = screen.getByRole('region', { name: 'Páginas' });
+  expect(within(lista).getAllByText(/parece repetir/)).toHaveLength(2);
+  expect(within(lista).queryAllByRole('button', { name: 'juntar' })).toHaveLength(2);
+
+  fireEvent.click(within(lista).getAllByRole('button', { name: 'juntar' })[0]);
+  await waitFor(() => expect(log).toEqual(['abrir g1', 'abaixo g2']));
+  expect(espias.remove).not.toHaveBeenCalled();
+  expect(espias.update).not.toHaveBeenCalled();
 });

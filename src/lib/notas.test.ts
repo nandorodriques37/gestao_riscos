@@ -29,7 +29,7 @@ function nota(campos: Partial<Nota> = {}): Nota {
   seq++;
   return {
     id: `n${seq}`, version: 1, updated_at: '2026-10-14T12:00:00.000Z',
-    titulo: '', conteudo: '', fixada: false, autor: '', editado_por: '',
+    titulo: '', conteudo: '', fixada: false, autor: '', editado_por: '', vinculo_tipo: '', vinculo_id: null,
     ...campos,
   };
 }

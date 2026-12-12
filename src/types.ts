@@ -75,12 +75,12 @@ export type Tab =
   | 'tarefas' | 'pessoas' | 'anotacoes' | 'triagem';
 
 /**
- * As três leituras do registro de risco. Não é destino de menu: é a mesma
+ * As leituras do registro de risco: a fila de decisão, a tabela, o rastro e a análise. Não é destino de menu: é a mesma
  * seção vista pelo cadastro (tabela), pelo tratamento (rastro) ou pela
  * distribuição (análise).
  */
-export type ModoRisco = 'tabela' | 'rastro' | 'analise';
-export const MODOS_RISCO: readonly ModoRisco[] = ['tabela', 'rastro', 'analise'];
+export type ModoRisco = 'fila' | 'tabela' | 'rastro' | 'analise';
+export const MODOS_RISCO: readonly ModoRisco[] = ['fila', 'tabela', 'rastro', 'analise'];
 
 export type StatusFilterValue = 'Todos' | 'Não iniciado' | 'Em andamento' | 'Concluído';
 
@@ -104,19 +104,21 @@ export type ColWidths = Record<string, number>;
 /** Densidade das linhas da tabela de registro (persistida entre sessões). */
 export type Density = 'comfortable' | 'compact';
 
-/** Tarefa do dia a dia, priorizada pela Matriz GUT (Gravidade × Urgência × Tendência). */
+/** Tarefa do dia a dia, priorizada pela fila Agora · Próximo · Depois. */
 export interface Task {
   tipo: string;
   tarefa: string;
   detalhes: string;
-  g: number | null;
-  u: number | null;
-  t: number | null;
   status: string;
   responsavel: string;
   obs: string;
   /** 'YYYY-MM-DD'. Nulo = sem data combinada; rotina nunca tem. */
   prazo: string | null;
+  /**
+   * Fila de execução: o que fazer primeiro. No máximo 3 'agora' por pessoa
+   * (`LIMITE_AGORA`); o servidor recusa a quarta. Substitui a nota GUT.
+   */
+  fila: 'agora' | 'proximo' | 'depois';
   /**
    * Quem responde, como pessoa de verdade (FK `pessoas`).
    *
@@ -178,7 +180,7 @@ export type TaskStatus = 'A fazer' | 'Em andamento' | 'Concluída' | 'Cancelada'
 // tarefa também se cancela. Fica por último — é saída, não etapa.
 export const TASK_STATUSES: readonly TaskStatus[] = ['A fazer', 'Em andamento', 'Concluída', 'Cancelada'];
 
-export type TaskSortKey = 'gut' | 'prazo' | null;
+export type TaskSortKey = 'fila' | 'prazo' | null;
 
 /* ==========================================================================
    Portfólio — objetivo → iniciativa → marco, mais riscos e suas ações.
@@ -379,6 +381,9 @@ export interface Nota extends EntidadePortfolio {
   autor: string;
   /** Quem gravou por último. */
   editado_por: string;
+  /** Ligação opcional da página a um objetivo, iniciativa ou risco (`vinculo_id`). `''` = sem ligação. */
+  vinculo_tipo: '' | 'objetivo' | 'iniciativa' | 'risco';
+  vinculo_id: string | null;
 }
 
 /** Metadado de uma imagem de página. Os bytes saem pela rota da imagem. */

@@ -1,16 +1,16 @@
 /* ============================================================================
    Tabela — base de toda <table> e a tabela de Registro e Tarefas.
 
-   Cabeçalho é estrutura, e estrutura é azul: `--brand-core` com texto
-   `--ink-on-brand-core`, nos dois temas. A base abaixo vale para a tabela sem
-   classe própria (resumo por recurso, "Origem × vetor"); as tabelas com classe
-   só ajustam o que lhes é próprio.
+   Atlas: a estrutura fica quieta. Cabeçalho é rótulo em caixa alta (12px/700,
+   --ink-3) sobre o próprio cartão, com um filete embaixo — não há faixa
+   colorida. A base abaixo vale para a tabela sem classe própria; as tabelas
+   com classe só ajustam o que lhes é próprio. Texto de tabela: 14px.
    ========================================================================= */
 
 table {
   border-collapse: separate;
   border-spacing: 0;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-md);
 }
 
 thead th {
@@ -19,11 +19,12 @@ thead th {
   z-index: 3;
   padding: var(--sp-2) var(--sp-3);
   text-align: left;
-  color: var(--ink-on-brand-core);
-  background: var(--brand-core);
-  font-size: var(--fs-2xs);
+  color: var(--ink-3);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--line-border);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
-  letter-spacing: 0.07em;
+  letter-spacing: var(--tracking-rotulo);
   text-transform: uppercase;
 }
 
@@ -54,7 +55,7 @@ tbody tr:last-child td {
   border-spacing: 0;
   width: max-content;
   min-width: 100%;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   color: var(--ink-2);
 }
 
@@ -69,15 +70,15 @@ tbody tr:last-child td {
   z-index: 4;
 }
 
-/* Faixa de grupo: o mesmo azul, um degrau mais fundo, para separar o grupo
-   do título da coluna sem uma segunda cor. */
+/* Faixa de grupo: o fundo secundário (chip), para separar o grupo do título da
+   coluna sem uma segunda cor. */
 .risk-table .group-row th {
   height: 26px;
   font-size: var(--fs-3xs);
-  font-weight: var(--fw-medium);
-  color: color-mix(in srgb, var(--ink-on-brand-core) 72%, transparent);
-  background: color-mix(in srgb, var(--brand-core) 86%, black);
-  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--ink-on-brand-core) 18%, transparent);
+  font-weight: var(--fw-bold);
+  color: var(--ink-3);
+  background: var(--bg-sunken);
+  box-shadow: inset 1px 0 0 var(--line-hairline);
 }
 
 .risk-table .group-row th:empty {
@@ -97,18 +98,19 @@ tbody tr:last-child td {
 }
 
 .risk-table thead th.sortable:hover {
-  background: color-mix(in srgb, var(--brand-core) 82%, white);
+  color: var(--ink-1);
+  background: var(--bg-hover);
 }
 
-/* A coluna "Riscos" é marcada por acento no rótulo e por uma faixa vertical,
-   não por um fundo rosa em toda célula — que competia com os chips. Sobre o
-   azul o acento é o coral claro: o coral cheio perde contraste. */
+/* A coluna "Riscos" é marcada por acento no rótulo e por uma faixa vertical
+   fina, na cor da camada de risco (roxo) — não é alarme, é a coluna do
+   domínio. */
 .risk-table thead th.th-red {
-  color: var(--coral-claro);
+  color: var(--camada-risco);
 }
 
 .risk-table thead th.th-red::before {
-  background: var(--coral-claro);
+  background: var(--camada-risco);
 }
 
 .risk-table thead th.th-red::before,
@@ -253,7 +255,7 @@ tbody tr:last-child td {
 .risk-table thead th.sticky-col-left,
 .risk-table thead th.sticky-col-right {
   z-index: 5;
-  background: var(--brand-core);
+  background: var(--bg-surface);
 }
 
 /* Sombra direcional só quando há conteúdo escondido atrás da coluna fixa. */
@@ -407,10 +409,9 @@ tbody tr:last-child td {
   color: var(--ink-3);
 }
 
-/* Cartão de tarefa: mesma casca, mais o acento de faixa de GUT à esquerda —
-   o mesmo que a linha da tabela leva em `.gut-accent`, e pelo mesmo motivo
-   (prioridade escaneável sem ler o chip). A cor vem do data-tier do próprio
-   cartão, então claro e escuro trocam sozinhos. */
+/* Cartão de tarefa: mesma casca, mais o acento à esquerda quando mitiga risco
+   crítico — o mesmo que a linha da tabela leva em `.linha-acento`. A cor vem do
+   data-tier do próprio cartão, então claro e escuro trocam sozinhos. */
 /* Celular agrupado: cada pessoa é um bloco com o mesmo cabeçalho da tabela.
    O cartão do grupo é o próprio bloco; os cartões das tarefas ficam dentro. */
 .tarefa-card-grupo {
@@ -442,7 +443,7 @@ tbody tr:last-child td {
   bottom: 0;
   width: 3px;
   border-radius: var(--r-card) 0 0 var(--r-card);
-  background: var(--c, var(--tier-null));
+  background: var(--c, transparent);
 }
 
 .tarefa-card-list .risk-card[data-tier='baixo'] { --c: var(--tier-baixo); }
@@ -702,20 +703,21 @@ tbody tr:last-child td {
   font-weight: var(--fw-medium);
 }
 
-/* Acento de GUT na primeira célula da linha. A cor vem do data-tier da <tr>,
-   então claro e escuro trocam sozinhos. */
-.gut-accent {
+/* Acento na primeira célula da linha — só quando a tarefa mitiga risco crítico.
+   A cor vem do data-tier da <tr>, então claro e escuro trocam sozinhos; sem
+   data-tier a barra fica transparente. */
+.linha-acento {
   position: relative;
 }
 
-.gut-accent::before {
+.linha-acento::before {
   content: '';
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
   width: 3px;
-  background: var(--c, var(--tier-null));
+  background: var(--c, transparent);
 }
 
 tr[data-tier='baixo'] { --c: var(--tier-baixo); }
@@ -763,95 +765,6 @@ tr[data-tier='null'] { --c: var(--tier-null); }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* ---------- Guia GUT (popover) ---------- */
-
-.gut-guide {
-  position: relative;
-}
-
-.gut-guide-panel {
-  position: absolute;
-  right: 0;
-  top: calc(100% + var(--sp-2));
-  z-index: 20;
-  width: 420px;
-  max-width: calc(100vw - var(--sp-6));
-  background: var(--bg-surface);
-  border: 1px solid var(--line-border);
-  border-radius: var(--r-float);
-  box-shadow: var(--elev-2);
-  padding: var(--sp-4);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .gut-guide-panel {
-    animation: popover-in var(--dur-fast) var(--ease) both;
-  }
-
-  @keyframes popover-in {
-    from {
-      opacity: 0;
-      transform: translateY(-4px);
-    }
-  }
-}
-
-.gut-guide-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  margin-bottom: var(--sp-2);
-}
-
-.gut-guide-title {
-  font-size: var(--fs-md);
-  font-weight: var(--fw-semibold);
-  color: var(--ink-1);
-}
-
-.gut-guide-intro {
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
-  line-height: 1.5;
-  margin-bottom: var(--sp-3);
-}
-
-.gut-guide-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: var(--fs-xs);
-  color: var(--ink-2);
-}
-
-.gut-guide-table th {
-  text-align: left;
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  padding: 0 var(--sp-2) var(--sp-1);
-  border-bottom: 1px solid var(--line-border);
-}
-
-.gut-guide-table td {
-  padding: var(--sp-1) var(--sp-2);
-  border-bottom: 1px solid var(--line-hairline);
-}
-
-.gut-guide-title-faixas {
-  margin-top: var(--sp-4);
-}
-
-.gut-guide-faixas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  margin-top: var(--sp-3);
 }
 
 /* Marca de imagem anexada na célula da tarefa. Fica na linha de baixo do título

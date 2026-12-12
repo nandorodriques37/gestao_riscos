@@ -592,7 +592,7 @@
 }
 
 .nota-upload-bloco[data-fase='erro'] .nota-upload-titulo {
-  color: var(--coral-texto);
+  color: var(--alerta-texto);
 }
 
 /* Formato não aceito (ou grande demais): âmbar, não coral. É regra, não

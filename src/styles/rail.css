@@ -28,9 +28,9 @@
    affordance falsa.
    ========================================================================= */
 
-/* O rail é o bloco azul da marca e ocupa a altura toda — a marca mora no topo
-   dele, e o header só existe à direita. Fundo `--rail-bg`: #0000BE no claro, o
-   palco no escuro. */
+/* O rail é o trilho petróleo e ocupa a altura toda — a marca mora no topo dele,
+   e o header só existe à direita. Fundo `--rail-bg`: petróleo no claro, o palco
+   no escuro. Estrutura quieta: o único destaque é o item ativo. */
 .nav-rail {
   /* Lado do item recolhido: 40px no mouse, o alvo de toque no dedo (o piso
      só vale com ponteiro grosso até 1100px — justamente a faixa em que o rail
@@ -52,37 +52,28 @@
 
 .rail-brand {
   flex: none;
-  height: var(--header-h);
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  padding: 0 var(--sp-4);
-  border-bottom: 1px solid var(--rail-linha);
-}
-
-.rail-brand .brand-mark {
-  background: var(--rail-ativo);
+  padding: var(--sp-5) var(--sp-4) var(--sp-2) var(--sp-4);
 }
 
 .rail-brand-copy {
   min-width: 0;
-  line-height: 1;
+  line-height: 1.15;
 }
 
 .rail-brand-name {
-  font-size: var(--fs-md);
-  font-weight: var(--fw-heavy);
-  letter-spacing: var(--tracking-tighter);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: var(--fw-bold);
+  color: var(--rail-ink);
   white-space: nowrap;
 }
 
 .rail-brand-sig {
-  margin-top: var(--sp-1);
-  font-size: var(--fs-3xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: 0.095em;
-  text-transform: uppercase;
-  color: var(--rail-ink-2);
+  font-size: var(--fs-xs);
+  color: var(--rail-ink-3);
   white-space: nowrap;
 }
 
@@ -131,17 +122,17 @@
 }
 
 .rail-group-label {
-  font-size: var(--fs-3xs);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
   letter-spacing: var(--tracking-rotulo);
   text-transform: uppercase;
-  color: var(--ink-4);
+  color: var(--ink-3);
   padding: 0 var(--sp-3) var(--sp-1);
   white-space: nowrap;
 }
 
 .nav-rail .rail-group-label {
-  color: var(--rail-ink-2);
+  color: var(--rail-ink-3);
 }
 
 /* Recolhido o rótulo do grupo vira um filete: separa sem ocupar largura que
@@ -171,10 +162,10 @@
   height: max(40px, var(--tap-min));
   padding: 0 var(--sp-3);
   border: none;
-  border-radius: var(--r-lg);
+  border-radius: var(--r-md);
   background: none;
-  font-size: var(--fs-md);
-  font-weight: var(--fw-semibold);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-medium);
   color: var(--ink-3);
   white-space: nowrap;
   text-align: left;
@@ -195,27 +186,8 @@
   justify-content: center;
 }
 
-/* Marcador do item ativo: barra de 4px encostada na borda esquerda do rail.
-   O negativo desfaz o padding do `.rail-nav`; recolhido, o item quadrado está
-   centrado na largura mini e a conta é outra. */
-.rail-item::before {
-  content: '';
-  position: absolute;
-  top: var(--sp-2);
-  bottom: var(--sp-2);
-  left: calc(-1 * var(--sp-3));
-  width: 4px;
-  border-radius: 0 4px 4px 0;
-  background: transparent;
-}
-
-.nav-rail[data-expandido='false'] .rail-item::before {
-  left: calc((var(--rail-item-mini) - var(--rail-w-mini)) / 2);
-}
-
-/* Anel de foco no rail: o `--focus` do sistema é azul, e sobre o bloco azul do
-   rail ele sumia (#2B2BE0 sobre #0000BE). Mesma espessura e vão de todo o app,
-   na tinta do próprio rail. O vão cabe: recolhido, sobram 16px de cada lado do
+/* Anel de foco no rail: o `--focus` do sistema é azul, e sobre o petróleo ele
+   some. Mesma espessura e vão de todo o app, na tinta do próprio rail. O vão cabe: recolhido, sobram 16px de cada lado do
    item; expandido, os 12px do padding do `.rail-nav`. */
 .nav-rail :focus-visible {
   outline-color: var(--rail-ink);
@@ -261,17 +233,13 @@
   }
 }
 
-/* Ativo = texto claro em chip de fundo sutil + a barra de 4px na borda. No rail
-   azul o chip é branco a 16%; na folha "Mais" (que reusa `.rail-item`) é o azul
-   suave do sistema. */
+/* Ativo = chip de fundo sutil e peso 600. No rail petróleo o chip é o
+   `--rail-ativo`; na folha "Mais" (que reusa `.rail-item`) é o fundo de
+   seleção claro. Sem barra lateral: a estrutura fica quieta. */
 .rail-item[data-ativo='true'] {
-  color: var(--brand-text);
-  font-weight: var(--fw-heavy);
-  background: var(--brand-soft);
-}
-
-.rail-item[data-ativo='true']::before {
-  background: var(--brand);
+  color: var(--ink-1);
+  font-weight: var(--fw-semibold);
+  background: var(--bg-selected);
 }
 
 .nav-rail .rail-item {
@@ -283,24 +251,34 @@
   background: var(--rail-ativo);
 }
 
-.nav-rail .rail-item[data-ativo='true']::before {
-  background: var(--rail-ink);
-}
-
-/* Contador da fila de triagem: número junto do ícone, nunca um ponto solto —
-   identidade não se dá só por cor. */
+/* Selo de pendência: o NÚMERO sempre vai escrito, nunca um ponto solto. Neutro
+   é só texto; em alarme (`data-alarme`, elo solto, parada, atraso, fila de
+   triagem) vira pílula laranja. */
 .rail-item-count {
   flex: none;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
   border-radius: var(--r-full);
-  background: var(--danger);
-  color: var(--danger-ink);
-  font-size: var(--fs-2xs);
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
   display: grid;
   place-items: center;
+}
+
+.rail-item-count[data-alarme] {
+  background: var(--alerta-fundo);
+  color: var(--alerta-texto);
+}
+
+.nav-rail .rail-item-count {
+  color: var(--rail-ink-3);
+}
+
+.nav-rail .rail-item-count[data-alarme] {
+  background: var(--rail-alarme-bg);
+  color: var(--rail-alarme-ink);
 }
 
 /* Recolhido o contador vira um selo no canto de cima do ícone: some da linha,
@@ -316,12 +294,13 @@
   padding: 0 4px;
   font-size: var(--fs-3xs);
   box-shadow: 0 0 0 2px var(--rail-bg);
+  background: var(--rail-alarme-bg);
+  color: var(--rail-alarme-ink);
 }
 
 .rail-foot {
   flex: none;
   padding: var(--sp-3);
-  border-top: 1px solid var(--rail-linha);
 }
 
 .nav-rail[data-expandido='false'] .rail-foot {
@@ -340,9 +319,9 @@
    Barra inferior — a navegação do celular.
 
    Fica na zona do polegar, não no topo: é o único lugar de uma tela de 844px de
-   altura que a mão alcança sem trocar a pegada. Pertence ao mesmo chrome do
-   header, e por isso repete a superfície dele — papel opaco sobre hairline, sem
-   vidro — em vez de inventar uma superfície própria.
+   altura que a mão alcança sem trocar a pegada. Atlas: só palavras (sem
+   ícone), o destino ativo em tinta cheia com um traço escuro no topo da
+   fatia. Papel opaco sobre hairline, sem vidro.
    ========================================================================= */
 
 .nav-bottom {
@@ -376,17 +355,14 @@
   transition: color var(--dur-fast) var(--ease);
 }
 
+/* Rótulo sempre escrito. O ícone só existe para o leitor de tela e para a
+   folha "Mais" — na barra, a palavra basta e é o que o canvas pede. */
 .nav-bottom-item svg {
-  width: 20px;
-  height: 20px;
-  flex: none;
+  display: none;
 }
 
-/* Rótulo sempre escrito, nunca só o ícone: a barra tem cinco fatias e quatro
-   delas são substantivos que o desenho sozinho não distingue (Objetivos e
-   Riscos são ambos "um símbolo redondo pequeno" a 20px). */
 .nav-bottom-label {
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   line-height: 1;
   max-width: 100%;
@@ -395,44 +371,41 @@
   white-space: nowrap;
 }
 
-/* Ativo por tinta + peso, e mais um traço curto no topo da fatia. A tinta
-   sozinha não basta: é o mesmo azul da marca em cinco fatias de largura igual,
-   e de relance a diferença de saturação some. */
 .nav-bottom-item[data-ativo='true'] {
-  color: var(--brand-text);
+  color: var(--ink-1);
 }
 
 .nav-bottom-item[data-ativo='true'] .nav-bottom-label {
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-bold);
 }
 
 .nav-bottom-item[data-ativo='true']::before {
   content: '';
   position: absolute;
-  top: 0;
+  top: var(--sp-1);
   left: 50%;
   transform: translateX(-50%);
   width: 24px;
-  height: 2px;
-  border-radius: 0 0 2px 2px;
-  background: var(--brand);
+  height: 4px;
+  border-radius: var(--r-full);
+  background: var(--brand-core);
 }
 
-/* Fila de triagem: selo sobre o ícone do "Mais", que é onde a seção mora. */
+/* Fila de triagem: selo sobre o "Mais", que é onde a seção mora. */
 .nav-bottom-count {
   position: absolute;
-  top: 6px;
+  top: 8px;
   left: 50%;
-  margin-left: 4px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
+  margin-left: 12px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   display: grid;
   place-items: center;
   border-radius: var(--r-full);
-  background: var(--danger);
+  background: var(--alerta);
   color: var(--danger-ink);
-  font-size: var(--fs-3xs);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
 }
 
@@ -557,5 +530,53 @@
 
   .app-header .brand {
     display: flex;
+  }
+
+  /* No celular o header é a barra petróleo do rail: glifo à esquerda, o nome
+     da seção no centro, o estado de sincronização à direita. */
+  .app-header {
+    background: var(--rail-bg);
+    color: var(--rail-ink);
+  }
+
+  .app-header-inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--sp-3);
+  }
+
+  .header-secao {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-display);
+    font-size: var(--fs-lg);
+    font-weight: var(--fw-bold);
+    color: var(--rail-ink);
+  }
+
+  .header-route {
+    display: flex;
+    justify-self: end;
+    color: var(--rail-ink-3);
+  }
+
+  .header-data,
+  .sync-status span {
+    display: none;
+  }
+
+  .header-aside {
+    display: none;
+  }
+
+  .sync-status .sync-dot {
+    background: var(--rail-ink-3);
+  }
+
+  .sync-status[data-state='idle'] .sync-dot {
+    background: var(--camada-objetivo);
   }
 }

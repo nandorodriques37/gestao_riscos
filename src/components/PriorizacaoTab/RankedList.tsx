@@ -6,14 +6,14 @@ interface RankedListProps {
   items: RankedListItem[];
   title: string;
   filterActive: boolean;
-  selectedRank: number | null;
+  selectedRanks: number[] | null;
   onItemClick: (rankIndex: number) => void;
   onClearFilter: () => void;
   hoverRank: number | null;
   onHover: (rankIndex: number | null) => void;
 }
 
-export function RankedList({ items, title, filterActive, selectedRank, onItemClick, onClearFilter, hoverRank, onHover }: RankedListProps) {
+export function RankedList({ items, title, filterActive, selectedRanks, onItemClick, onClearFilter, hoverRank, onHover }: RankedListProps) {
   return (
     <div className="ranked-list-panel">
       <div className="ranked-list-header">
@@ -27,8 +27,8 @@ export function RankedList({ items, title, filterActive, selectedRank, onItemCli
         {items.map(item => (
           <button
             key={item.rankIndex}
-            className={`ranked-item${selectedRank === item.rankIndex ? ' selected' : ''}${hoverRank === item.rankIndex ? ' hover' : ''}`}
-            aria-pressed={selectedRank === item.rankIndex}
+            className={`ranked-item${selectedRanks?.includes(item.rankIndex) ? ' selected' : ''}${hoverRank === item.rankIndex ? ' hover' : ''}`}
+            aria-pressed={!!selectedRanks?.includes(item.rankIndex)}
             onClick={() => onItemClick(item.rankIndex)}
             onMouseEnter={() => onHover(item.rankIndex)}
             onMouseLeave={() => onHover(null)}

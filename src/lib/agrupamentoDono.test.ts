@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { Pessoa, StoredTask } from '../types';
+import type { Pessoa, StoredRiskRecord, StoredTask } from '../types';
 import { buildTaskRows } from './taskRows';
 import { saudeTrabalho } from './portfolioMetrics';
 import {
@@ -9,8 +9,8 @@ import {
 function tarefa(p: Partial<StoredTask> = {}): StoredTask {
   return {
     id: 't1', tipo: '', tarefa: 'Fazer algo', detalhes: '',
-    g: null, u: null, t: null, status: 'A fazer', responsavel: '', obs: '',
-    prazo: null, dono_id: null, risco_id: null, iniciativa_id: null,
+    status: 'A fazer', responsavel: '', obs: '',
+    prazo: null, fila: 'depois', dono_id: null, risco_id: null, iniciativa_id: null,
     triagem: '', indicador_sucesso: '', version: 1, anexos: [],
     ...p,
   };
@@ -28,33 +28,71 @@ const PESSOAS = [
   pessoa('p4', 'Derylson'),
 ];
 
+// Um risco crítico (4 × 4 = 16) para as mitigações dos testes.
+const RISCO_CRITICO = { id: 'rc', risco: 'Ruptura', probab: 4, impact: 4 } as unknown as StoredRiskRecord;
+
 function linhas(tasks: StoredTask[]) {
-  return buildTaskRows(tasks, { riscos: [], iniciativas: [], pessoas: PESSOAS, hoje: HOJE });
+  return buildTaskRows(tasks, { riscos: [RISCO_CRITICO], iniciativas: [], pessoas: PESSOAS, hoje: HOJE });
 }
 
+describe('agruparPorDono — vagas do Agora', () => {
+  it('conta as vagas da pessoa no quadro inteiro, não só na tela', () => {
+    const todas = linhas([
+      tarefa({ id: 'a', dono_id: 'p1', fila: 'agora' }),
+      tarefa({ id: 'b', dono_id: 'p1', fila: 'agora', status: 'Em andamento' }),
+      tarefa({ id: 'c', dono_id: 'p1', fila: 'depois' }),
+    ]);
+    // A tela mostra só a tarefa do Depois (o filtro escondeu as do Agora).
+    const [g] = agruparPorDono(todas.filter(r => r.task.id === 'c'), PESSOAS, todas);
+    expect(g.agora).toEqual({ ocupadas: 2, limite: 3, vagas: 1, cheio: false });
+  });
+
+  it('com três abertas no Agora está cheio; concluída libera a vaga', () => {
+    const cheio = linhas([
+      tarefa({ id: 'a', dono_id: 'p1', fila: 'agora' }),
+      tarefa({ id: 'b', dono_id: 'p1', fila: 'agora' }),
+      tarefa({ id: 'c', dono_id: 'p1', fila: 'agora' }),
+    ]);
+    expect(agruparPorDono(cheio, PESSOAS)[0].agora).toMatchObject({ ocupadas: 3, vagas: 0, cheio: true });
+
+    const comConcluida = linhas([
+      tarefa({ id: 'a', dono_id: 'p1', fila: 'agora' }),
+      tarefa({ id: 'b', dono_id: 'p1', fila: 'agora' }),
+      tarefa({ id: 'c', dono_id: 'p1', fila: 'agora', status: 'Concluída' }),
+    ]);
+    expect(agruparPorDono(comConcluida, PESSOAS)[0].agora).toMatchObject({ ocupadas: 2, cheio: false });
+  });
+
+  it('"Sem dono" não tem vaga: sem dono não entra no Agora', () => {
+    const [g] = agruparPorDono(linhas([tarefa({ dono_id: null })]), PESSOAS);
+    expect(g.semDono).toBe(true);
+    expect(g.agora).toBeNull();
+  });
+});
+
 describe('agruparPorDono', () => {
-  it('conta abertas, atrasadas, GUT crítico e a divisão por status', () => {
+  it('conta abertas, atrasadas, risco crítico e a divisão por status', () => {
     const [g] = agruparPorDono(linhas([
-      tarefa({ id: 'a', dono_id: 'p1', status: 'A fazer', prazo: '2026-01-01', g: 5, u: 5, t: 4 }),
-      tarefa({ id: 'b', dono_id: 'p1', status: 'Em andamento', g: 3, u: 3, t: 3 }),
-      tarefa({ id: 'c', dono_id: 'p1', status: 'Concluída', prazo: '2026-01-01', g: 5, u: 5, t: 5 }),
+      tarefa({ id: 'a', dono_id: 'p1', status: 'A fazer', prazo: '2026-01-01', risco_id: 'rc' }),
+      tarefa({ id: 'b', dono_id: 'p1', status: 'Em andamento' }),
+      tarefa({ id: 'c', dono_id: 'p1', status: 'Concluída', prazo: '2026-01-01', risco_id: 'rc' }),
       tarefa({ id: 'd', dono_id: 'p1', status: 'Cancelada' }),
     ]), PESSOAS);
 
     expect(g).toMatchObject({
       id: 'p1', nome: 'João Fernando', semDono: false,
-      abertas: 2, atrasadas: 1, criticas: 1, aFazer: 1, emAndamento: 1, concluidas: 1,
+      abertas: 2, atrasadas: 1, riscoCritico: 1, aFazer: 1, emAndamento: 1, concluidas: 1,
     });
     // Concluída e cancelada continuam no grupo: o recorte de status é da tela.
     expect(g.linhas.map(r => r.task.id)).toEqual(['a', 'b', 'c', 'd']);
   });
 
-  it('ordena por atrasadas, depois GUT crítico, depois nome; "Sem dono" por último', () => {
+  it('ordena por atrasadas, depois risco crítico, depois nome; "Sem dono" por último', () => {
     const grupos = agruparPorDono(linhas([
       tarefa({ id: 's', dono_id: null, prazo: '2026-01-01' }),
       tarefa({ id: 's2', dono_id: null, prazo: '2026-01-01' }),
       tarefa({ id: 'd', dono_id: 'p4' }),
-      tarefa({ id: 'j', dono_id: 'p1', g: 5, u: 5, t: 5 }),
+      tarefa({ id: 'j', dono_id: 'p1', risco_id: 'rc' }),
       tarefa({ id: 'h', dono_id: 'p2', prazo: '2026-01-01' }),
     ]), PESSOAS);
 

@@ -18,9 +18,6 @@
 .ini-list-controls { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font-size: var(--fs-xs); color: var(--ink-3); }
 .ini-list-controls .filter-pills { margin-right: auto; }
 .ini-portfolio-group { padding: 0; overflow: hidden; }
-.ini-group-toggle { width: 100%; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 0; border-radius: 0; background: var(--bg-sunken); color: var(--ink-1); text-align: left; cursor: pointer; }
-.ini-group-toggle h2 { font-size: var(--fs-md); font-weight: var(--fw-bold); margin: 0; flex: 1; overflow-wrap: anywhere; }
-.ini-group-toggle > span:last-child { font-size: var(--fs-xs); color: var(--ink-3); white-space: nowrap; }
 .ini-portfolio-columns, .ini-portfolio-row { display: grid; grid-template-columns: minmax(240px, 3.3fr) minmax(100px, 1fr) minmax(110px, 1fr) minmax(140px, 1.5fr) minmax(80px, .7fr) 32px; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); }
 .ini-portfolio-columns { padding-top: var(--sp-2); padding-bottom: var(--sp-2); font-size: var(--fs-2xs); font-weight: var(--fw-bold); letter-spacing: var(--tracking-rotulo); text-transform: uppercase; color: var(--ink-3); border-top: 1px solid var(--line-hairline); }
 .ini-portfolio-row { min-height: 48px; border-top: 1px solid var(--line-hairline); transition: background var(--dur-fast) var(--ease); }
@@ -30,12 +27,46 @@
 .ini-open:hover { color: var(--brand-text); }
 .ini-row-title > span, .ini-row-title small, .ini-row-cell small { color: var(--ink-3); font-size: var(--fs-2xs); line-height: 1.4; }
 .ini-row-cell { font-size: var(--fs-xs); line-height: 1.4; }
-/* Stepper de marcos: um ponto por marco, na ordem do plano. Entregue cheio,
-   vencido em coral, previsto só contorno. O title carrega a conta. */
+/* Quadradinho de marco: a FORMA diz o estado (a cor só reforça).
+   cheio = entregue · meio = em curso · vazado = não iniciado ·
+   triângulo laranja = atrasado · tracejado = cancelado. */
 .marco-stepper { display: inline-flex; gap: var(--sp-1); align-items: center; }
-.stepper-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ink-4); background: transparent; }
-.stepper-dot[data-estado='entregue'] { border-color: var(--badge-ok); background: var(--badge-ok); }
-.stepper-dot[data-estado='atrasado'] { border-color: var(--badge-risco); background: var(--badge-risco); }
+.marco-stepper-n { margin-left: var(--sp-1); font-size: var(--fs-2xs); color: var(--ink-3); }
+.marco-quad { --q: 12px; position: relative; flex: none; display: inline-grid; place-items: center; width: var(--q); height: var(--q); box-sizing: border-box; border: 1.5px solid var(--ink-3); border-radius: var(--r-xs); background: transparent; }
+.marco-quad-n { font-size: var(--fs-2xs); font-weight: var(--fw-bold); line-height: 1; color: var(--ink-2); }
+.marco-quad[data-forma='entregue'] { border-color: var(--badge-ok); background: var(--badge-ok); }
+.marco-quad[data-forma='entregue'] .marco-quad-n { color: var(--ink-on-solid); }
+.marco-quad[data-forma='em_curso'] { border-color: var(--brand-text); }
+.marco-quad[data-forma='em_curso']::after { content: ''; position: absolute; inset: 1.5px; border-radius: 1px; background: var(--brand-text); clip-path: inset(0 0 0 50%); }
+.marco-quad[data-forma='cancelado'] { border-style: dashed; border-color: var(--ink-4); }
+/* Atrasado deixa de ser quadrado: triângulo cheio, na cor de alerta. */
+.marco-quad[data-forma='atrasado'] { width: calc(var(--q) + 3px); height: calc(var(--q) + 1px); border: 0; border-radius: 0; background: var(--alerta); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.marco-stepper .marco-quad[data-forma='atrasado'] { margin-top: -1px; }
+.ini-definir-data { font-size: var(--fs-xs); }
+
+/* Faixa do grupo (objetivo): a nota de impacto e o botão de recolher à direita. */
+.ini-group-nota { font-size: var(--fs-xs); color: var(--ink-3); white-space: nowrap; }
+.ini-group-toggle { min-width: var(--control-h); height: var(--control-h); padding: 0; border: 0; border-radius: var(--r-control); background: transparent; color: var(--ink-2); font-size: var(--fs-lg); cursor: pointer; }
+.ini-group-toggle:hover { background: var(--bg-hover); }
+.ini-portfolio-group > .faixa-grupo { border-radius: 0; border-width: 0 0 1px; }
+
+/* Trilha e tabela de marcos em quadradinhos (a base redonda mora em portfolio.css;
+   a especificidade maior aqui dispensa depender da ordem das folhas). */
+.trilha .trilha-marco { width: 24px; height: 24px; border-radius: var(--r-xs); }
+.trilha .trilha-marco[data-forma='entregue'] { background: var(--badge-ok); border: 2px solid var(--badge-ok); color: var(--ink-on-solid); }
+.trilha .trilha-marco[data-forma='em_curso'] { background: var(--brand-soft); border: 2px solid var(--brand-text); color: var(--brand-text); }
+.trilha .trilha-marco[data-forma='previsto'] { background: var(--surface-1); border: 2px solid var(--ink-3); color: var(--ink-2); }
+.trilha .trilha-marco[data-forma='atrasado'] { background: var(--alerta-fundo); border: 2px solid var(--alerta); color: var(--alerta-texto); }
+.trilha .trilha-marco[data-forma='atrasado']::after { content: '▲'; position: absolute; top: -9px; right: -7px; font-size: var(--fs-2xs); line-height: 1; color: var(--alerta); }
+.trilha .trilha-marco[data-forma='cancelado'] { border-radius: var(--r-xs); }
+.trilha .trilha-fantasma { border-radius: var(--r-xs); }
+.trilha-legenda-fantasma { border-radius: var(--r-xs); }
+.marcos-tabela .marco-num { border-radius: var(--r-xs); }
+.marcos-tabela .marco-num[data-forma='entregue'] { background: var(--badge-ok); border: 2px solid var(--badge-ok); color: var(--ink-on-solid); }
+.marcos-tabela .marco-num[data-forma='em_curso'] { background: var(--brand-soft); border: 2px solid var(--brand-text); color: var(--brand-text); }
+.marcos-tabela .marco-num[data-forma='previsto'] { background: none; border: 2px solid var(--ink-3); color: var(--ink-2); }
+.marcos-tabela .marco-num[data-forma='atrasado'] { background: var(--alerta-fundo); border: 2px solid var(--alerta); color: var(--alerta-texto); }
+.marcos-tabela .marco-num[data-forma='cancelado'] { background: none; border: 2px dashed var(--ink-4); color: var(--ink-4); }
 .prio { display: inline-flex; align-items: baseline; gap: 2px; }
 .prio-num { font-size: var(--fs-md); font-weight: var(--fw-heavy); color: var(--ink-1); }
 .prio-escala { font-size: var(--fs-2xs); color: var(--ink-4); }
@@ -67,7 +98,6 @@
   .ini-portfolio-row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--sp-4); }
   .ini-row-title { grid-column: 1 / -1; padding-right: 28px; }
   .ini-row-arrow { grid-column: 2; }
-  .ini-group-toggle { padding: var(--sp-4); }
   .ini-next { grid-template-columns: 1fr; }
   .ini-back-bar { gap: var(--sp-2); }
 }

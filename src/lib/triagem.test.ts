@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sugerirDestino, normalizar, CORTE_ESFORCO } from './triagem';
+import { sugerirDestino, normalizar, CORTE_ESFORCO, contagemDaTriagem, triagemNoMenu } from './triagem';
 
 describe('normalizar', () => {
   it('tira acento e caixa — o registro tem acentuação irregular', () => {
@@ -148,5 +148,26 @@ describe('sugerirDestino', () => {
       { descricao: 'X', esforco: null, recurso: '' },
     ];
     casos.forEach(c => expect(sugerirDestino(c).motivo.length).toBeGreaterThan(10));
+  });
+});
+
+describe('contagemDaTriagem e triagemNoMenu', () => {
+  const a = (triagem: '' | 'acao' | 'iniciativa' | 'rotina', iniciativa_id: string | null = null) => ({ triagem, iniciativa_id });
+
+  it('conta a fila (sem destino) e as promoções pendentes (iniciativa sem iniciativa criada)', () => {
+    expect(contagemDaTriagem([a(''), a(''), a('acao'), a('iniciativa'), a('iniciativa', 'i1'), a('rotina')]))
+      .toEqual({ naFila: 2, promocoesPendentes: 1 });
+    expect(contagemDaTriagem([])).toEqual({ naFila: 0, promocoesPendentes: 0 });
+  });
+
+  it('com a fila zerada e a migração feita, a Triagem sai do menu; item novo, promoção ou a própria aba a trazem de volta', () => {
+    const base = { abaAtual: false, migracaoIniciada: true, naFila: 0, promocoesPendentes: 0 };
+    expect(triagemNoMenu(base)).toBe(false);
+    expect(triagemNoMenu({ ...base, naFila: 1 })).toBe(true);
+    expect(triagemNoMenu({ ...base, promocoesPendentes: 2 })).toBe(true);
+    // link direto nunca quebra
+    expect(triagemNoMenu({ ...base, abaAtual: true })).toBe(true);
+    // migração por iniciar: o botão que a inicia mora na aba
+    expect(triagemNoMenu({ ...base, migracaoIniciada: false })).toBe(true);
   });
 });

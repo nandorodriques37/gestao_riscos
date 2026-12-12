@@ -1,9 +1,17 @@
-import type { GrupoDono } from '../../lib/agrupamentoDono';
+import type { GrupoDono, VagasAgora } from '../../lib/agrupamentoDono';
+import type { GrupoFila } from '../../lib/agrupamentoFila';
 import { initials } from '../../lib/taskRows';
 import { plural } from '../../lib/portfolioLabels';
 
+/** Grupo da Lista: por pessoa ou por fila. O cabeçalho serve aos dois. */
+export type GrupoLista = GrupoDono | GrupoFila;
+
+function ehGrupoFila(g: GrupoLista): g is GrupoFila {
+  return 'tipoGrupo' in g && g.tipoGrupo === 'fila';
+}
+
 interface GrupoCabecalhoProps {
-  grupo: GrupoDono;
+  grupo: GrupoLista;
   aberto: boolean;
   onToggle: () => void;
   /** id do bloco que o botão abre e fecha, para `aria-controls`. */
@@ -15,10 +23,16 @@ interface GrupoCabecalhoProps {
  *
  * O número é o de linhas NA TELA ("8 tarefas"), não o de abertas: o filtro de
  * status pode mostrar concluídas, e o cabeçalho tem de bater com o que está
- * embaixo dele. Atrasadas e GUT crítico são trabalho aberto por definição.
+ * embaixo dele. Atrasadas e risco crítico são trabalho aberto por definição.
+ *
+ * Por pessoa, o cabeçalho também diz quantas das 3 vagas do Agora ela ocupa —
+ * é o número que explica por que mover mais uma tarefa para lá vai ser recusado.
  */
 export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabecalhoProps) {
-  const { nome, semDono, inativa, linhas, atrasadas, criticas, aFazer, emAndamento, concluidas } = grupo;
+  const { nome, semDono, inativa, linhas, atrasadas, riscoCritico, aFazer, emAndamento, concluidas } = grupo;
+  const porFila = ehGrupoFila(grupo);
+  const agora = !porFila ? grupo.agora : null;
+  const semDonoN = porFila ? grupo.semDonoN : 0;
   const status = [
     { chave: 'fazer', n: aFazer, rotulo: 'a fazer' },
     { chave: 'andamento', n: emAndamento, rotulo: 'em andamento' },
@@ -35,24 +49,30 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
       onClick={onToggle}
     >
       <span className="grupo-seta" aria-hidden="true">{aberto ? '▾' : '▸'}</span>
-      <span className="grupo-avatar" data-sem-dono={semDono || undefined} aria-hidden="true">
-        {semDono ? '?' : initials(nome)}
-      </span>
+      {!porFila && (
+        <span className="grupo-avatar" data-sem-dono={semDono || undefined} aria-hidden="true">
+          {semDono ? '?' : initials(nome)}
+        </span>
+      )}
       <span className="grupo-nome" data-sem-dono={semDono || undefined}>{nome}</span>
       {inativa && <span className="badge" data-badge="neutro">inativa</span>}
       <span className="grupo-qtd tabular">{plural(linhas.length, 'tarefa', 'tarefas')}</span>
+      {agora && <VagasDoAgora vagas={agora} />}
 
       <span className="grupo-alertas">
         {atrasadas > 0 && (
           <span className="badge tabular" data-badge="risco">{plural(atrasadas, 'atrasada', 'atrasadas')}</span>
         )}
-        {criticas > 0 && (
+        {riscoCritico > 0 && (
           <span className="tier-chip tabular" data-tier="critico">
             <span className="tier-dot" />
-            {criticas} GUT crítico
+            {riscoCritico} risco crítico
           </span>
         )}
-        {atrasadas === 0 && criticas === 0 && aFazer + emAndamento > 0 && (
+        {semDonoN > 0 && (
+          <span className="badge tabular" data-badge="risco">{semDonoN} sem dono</span>
+        )}
+        {atrasadas === 0 && riscoCritico === 0 && semDonoN === 0 && aFazer + emAndamento > 0 && (
           <span className="badge" data-badge="ok">Nada atrasado</span>
         )}
       </span>
@@ -70,5 +90,28 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
         </span>
       )}
     </button>
+  );
+}
+
+/**
+ * "Agora ▪▪▫ 2 de 3" — uma marca por vaga. Cheio vira texto em destaque: é o
+ * estado em que mover mais uma tarefa para o Agora é recusado.
+ */
+function VagasDoAgora({ vagas }: { vagas: VagasAgora }) {
+  const { ocupadas, limite, cheio } = vagas;
+  return (
+    <span
+      className="grupo-agora tabular"
+      data-cheio={cheio || undefined}
+      aria-label={cheio ? `Agora cheio: ${ocupadas} de ${limite}` : `Agora: ${ocupadas} de ${limite} vagas ocupadas`}
+    >
+      <span aria-hidden="true">
+        Agora{' '}
+        <span className="grupo-agora-marcas">
+          {Array.from({ length: limite }, (_, i) => (i < ocupadas ? '▪' : '▫')).join('')}
+        </span>
+      </span>
+      <span aria-hidden="true">{cheio ? 'cheio' : `${ocupadas} de ${limite}`}</span>
+    </span>
   );
 }

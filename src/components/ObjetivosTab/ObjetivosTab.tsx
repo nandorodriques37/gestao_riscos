@@ -9,6 +9,7 @@ import {
 import { formatarMoeda, formatarMoedaCheia, formatarPct, plural } from '../../lib/portfolioLabels';
 import { julgar } from '../../lib/portfolioUi';
 import { EmptyState } from '../common/EmptyState';
+import { FaltamDados } from '../common/FaltamDados';
 import { Kpi, KpiRow, type KpiProps } from '../common/Kpi';
 import { Composicao, type Fatia } from '../common/Composicao';
 import { useConfirmacao } from '../common/Confirmacao';
@@ -305,11 +306,8 @@ export function ObjetivosTab({
     ? { valor: '—', sub: 'Nenhuma iniciativa concluída' }
     : totais.entreguesSemValor === totais.concluidas
       ? {
-          valor: null,
-          vazio: {
-            texto: `${plural(totais.concluidas, 'iniciativa concluída', 'iniciativas concluídas')}, nenhuma com valor de impacto declarado.`,
-            acao: { label: 'Declarar valor', onClick: () => onIrPara('iniciativas') },
-          },
+          valor: '—',
+          sub: 'Nenhuma concluída com valor declarado',
         }
       : {
           valor: formatarMoeda(totais.entregue),
@@ -324,11 +322,8 @@ export function ObjetivosTab({
     ? { valor: '—', sub: 'Nenhuma iniciativa ativa' }
     : totais.emCursoSemValor === totais.ativas
       ? {
-          valor: null,
-          vazio: {
-            texto: `${plural(totais.ativas, 'iniciativa ativa', 'iniciativas ativas')}, nenhuma com valor de impacto declarado.`,
-            acao: { label: 'Declarar valor', onClick: () => onIrPara('iniciativas') },
-          },
+          valor: '—',
+          sub: 'Nenhuma ativa com valor declarado',
         }
       : {
           valor: formatarMoeda(totais.emJogo),
@@ -422,6 +417,7 @@ export function ObjetivosTab({
 
       <div className="page-bar">
         <div>
+          <span className="page-kicker">Direção · Objetivos</span>
           <div className="page-title">
             {totais.ativos === 0 ? 'Objetivos' : (
               <>
@@ -453,6 +449,25 @@ export function ObjetivosTab({
           <Kpi label="Riscos neutralizados" acento="baixo" {...kpiRiscos} />
           <Kpi label="Indicadores melhorando" {...kpiIndicadores} {...juizIndicadores} />
         </KpiRow>
+      )}
+
+      {objetivos.length > 0 && (
+        <FaltamDados
+          titulo="Para os números fecharem"
+          itens={[
+            {
+              rotulo: 'Iniciativas com valor de impacto',
+              feitos: totais.concluidas + totais.ativas - semValor,
+              total: totais.concluidas + totais.ativas,
+              onAbrir: () => onIrPara('iniciativas'),
+            },
+            {
+              rotulo: 'Objetivos com indicador medido',
+              feitos: totais.ativos - totais.semNumero,
+              total: totais.ativos,
+            },
+          ]}
+        />
       )}
 
       {todasVisiveis.length === 0 ? (

@@ -11,9 +11,11 @@ interface PessoaModalProps {
   onExcluir?: () => void;
   onClose: () => void;
   erro?: string | null;
+  /** Abre o modal PARA o campo de capacidade (o "declarar" da tabela). */
+  focarCapacidade?: boolean;
 }
 
-export function PessoaModal({ pessoa, onSalvar, onExcluir, onClose, erro }: PessoaModalProps) {
+export function PessoaModal({ pessoa, onSalvar, onExcluir, onClose, erro, focarCapacidade }: PessoaModalProps) {
   const [d, setD] = useState(() => ({
     nome: pessoa?.nome ?? '',
     papel: pessoa?.papel ?? '',
@@ -87,6 +89,7 @@ export function PessoaModal({ pessoa, onSalvar, onExcluir, onClose, erro }: Pess
         max={22}
         step={0.5}
         sufixo="dias por mês"
+        focar={focarCapacidade}
         ajuda={
           <>
             Quanto do mês desta pessoa cabe em projeto, fora a rotina. É contra este teto que

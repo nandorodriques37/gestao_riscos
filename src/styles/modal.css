@@ -92,10 +92,11 @@
 }
 
 .modal-title {
+  font-family: var(--font-display);
   font-size: var(--fs-xl);
-  font-weight: var(--fw-heavy);
-  letter-spacing: var(--tracking-tight);
-  color: var(--brand-text);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-display);
+  color: var(--ink-1);
 }
 
 .modal-subtitle {
@@ -104,10 +105,10 @@
   margin-top: var(--sp-1);
 }
 
-.modal-subtitle-saving { color: var(--tier-alto); }
+.modal-subtitle-saving { color: var(--ink-3); }
 .modal-subtitle-saved { color: var(--success); }
 .modal-subtitle-error { color: var(--danger); }
-.modal-subtitle-conflict { color: var(--tier-alto); }
+.modal-subtitle-conflict { color: var(--camada-trabalho-texto); }
 
 .modal-close {
   width: max(28px, var(--tap-min));
@@ -535,7 +536,6 @@ select.modal-input {
 
 .anexo-thumb:hover {
   border-color: var(--line-strong);
-  box-shadow: var(--elev-1);
 }
 
 .anexo-thumb img {

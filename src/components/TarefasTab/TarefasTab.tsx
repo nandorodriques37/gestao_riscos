@@ -7,10 +7,11 @@ import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { buildTaskRows, type EnrichedTaskRow } from '../../lib/taskRows';
 import { chaveDoNome } from '../../lib/nomes';
 import { SEM_DONO, agruparPorDono, grupoDaLinha, opcoesDeDono, pessoaDoAutor } from '../../lib/agrupamentoDono';
-import { computeAvaliacao, normTaskStatus } from '../../lib/taskCalculations';
-import {
-  SEM_NOTA, adjustGutToBand, bandOf, describeChanges, type PriorityBand,
-} from '../../lib/taskPriority';
+import { agruparListaPorFila, compararPorFila } from '../../lib/agrupamentoFila';
+import { ehFila, type Fila } from '../../lib/filaTarefas';
+import { normTaskStatus } from '../../lib/taskCalculations';
+import { TAREFA_EM_BRANCO } from '../../lib/tarefaNova';
+import { tituloDeTarefas } from '../../lib/tarefasTitulo';
 import { downloadTasksCSV } from '../../lib/taskCsv';
 import {
   KANBAN_GROUP_BYS, LIST_GROUP_BYS, TASK_VIEWS, readColWidths, readDensity, readEnumPref, readStatusFilter,
@@ -20,25 +21,27 @@ import {
 import { Kpi, KpiRow } from '../common/Kpi';
 import { useConfirmacao } from '../common/Confirmacao';
 import { plural } from '../../lib/portfolioLabels';
-import { saudeTrabalho } from '../../lib/portfolioMetrics';
+import { saudeTrabalho, semDonoEmRiscoCritico } from '../../lib/portfolioMetrics';
+import { computeScore } from '../../lib/calculations';
 import { julgar } from '../../lib/portfolioUi';
 import { TarefasFilterBar } from './TarefasFilterBar';
+import { FaixaTriagem } from '../TriagemTab/FaixaTriagem';
 import { TarefasTable } from './TarefasTable';
 import { TarefasKanban } from './TarefasKanban';
 import { TarefaEditModal } from './TarefaEditModal';
-import { GutGuide } from './GutGuide';
 
 const POLL_INTERVAL = 15000;
 const COL_WIDTHS_KEY = 'riskMatrix.tasks.colWidths.v1';
 const STATUS_FILTER_KEY = 'riskMatrix.tasks.statusFilter.v1';
 const VIEW_KEY = 'riskMatrix.tasks.view.v1';
 const GROUP_BY_KEY = 'riskMatrix.tasks.groupBy.v1';
-const LIST_GROUP_BY_KEY = 'riskMatrix.tasks.listGroupBy.v1';
+// v2: o padrão da Lista passou a ser agrupar por fila. Chave nova para quem
+// tinha "Sem grupo" gravado não herdar um padrão que nunca escolheu.
+const LIST_GROUP_BY_KEY = 'riskMatrix.tasks.listGroupBy.v2';
 // Chave própria, não a do Registro: as duas tabelas são lidas em rituais
 // diferentes e quem quer a de riscos apertada nem sempre quer esta.
 const DENSITY_KEY = 'riskMatrix.tasks.density.v1';
 const COL_WIDTHS_SAVE_DELAY = 300;
-const UNDO_TIMEOUT = 10000;
 const VINCULO_KEY = 'riskMatrix.tasks.vinculo.v1';
 
 /**
@@ -51,15 +54,7 @@ const VINCULO_KEY = 'riskMatrix.tasks.vinculo.v1';
 export type FiltroVinculo = 'todas' | 'risco' | 'livres';
 const FILTROS_VINCULO: readonly FiltroVinculo[] = ['todas', 'risco', 'livres'];
 
-/** Notas anteriores de uma tarefa re-priorizada por arraste, para o "Desfazer". */
-interface PendingPriorityUndo {
-  id: string;
-  before: Pick<Task, 'g' | 'u' | 't'>;
-  message: string;
-}
-
 function sortValue(row: EnrichedTaskRow, key: TaskSortKey): number | null {
-  if (key === 'gut') return row.gut;
   // Data vira número para caber na mesma comparação. Sem prazo continua no fim,
   // como toda ausência aqui — e é o que se quer: o que não tem data combinada
   // não disputa a atenção com o que vence amanhã.
@@ -106,20 +101,22 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   const [vinculoFilter, setVinculoFilter] = useState<FiltroVinculo>(
     () => readEnumPref(VINCULO_KEY, FILTROS_VINCULO, 'todas'),
   );
-  const [sortKey, setSortKey] = useState<TaskSortKey>('gut');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  // Padrão: a ordem de trabalho (faixa, depois sinais, depois prazo).
+  const [sortKey, setSortKey] = useState<TaskSortKey>('fila');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [colWidths, setColWidths] = useState(() => readColWidths(COL_WIDTHS_KEY));
   const [density, setDensity] = useState<Density>(() => readDensity(DENSITY_KEY));
   const [view, setView] = useState<TaskView>(() => readEnumPref(VIEW_KEY, TASK_VIEWS, 'lista'));
   const [groupBy, setGroupBy] = useState<KanbanGroupBy>(
-    () => readEnumPref(GROUP_BY_KEY, KANBAN_GROUP_BYS, 'prioridade'),
+    () => readEnumPref(GROUP_BY_KEY, KANBAN_GROUP_BYS, 'fila'),
   );
   const [listGroupBy, setListGroupBy] = useState<ListGroupBy>(
-    () => readEnumPref(LIST_GROUP_BY_KEY, LIST_GROUP_BYS, 'nenhum'),
+    () => readEnumPref(LIST_GROUP_BY_KEY, LIST_GROUP_BYS, 'fila'),
   );
   // Recolher é o que se faz para ler outra pessoa; dura a sessão, como os filtros.
   const [gruposFechados, setGruposFechados] = useSessionState<string[]>('tarefas.gruposFechados', []);
-  const [pendingUndo, setPendingUndo] = useState<PendingPriorityUndo | null>(null);
+  // Rascunho de tarefa nova: o modal abre em branco e só cria a linha ao confirmar.
+  const [criando, setCriando] = useState(false);
   // Ref, não estado: só o efeito de polling lê isso, e re-renderizar o quadro no
   // meio de um arraste embaralharia os cards por baixo do cursor.
   const draggingRef = useRef(false);
@@ -139,20 +136,14 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   useEffect(() => { writeDensity(DENSITY_KEY, density); }, [density]);
 
   useEffect(() => {
-    if (!pendingUndo) return;
-    const timer = setTimeout(() => setPendingUndo(null), UNDO_TIMEOUT);
-    return () => clearTimeout(timer);
-  }, [pendingUndo]);
-
-  useEffect(() => {
     // Um refresh no meio do arraste reordenaria `tasks` e invalidaria os índices
     // que os cards carregam — por isso o polling espera o drop.
-    const canSync = () => !document.hidden && editingId == null && !hasPendingWrites() && !draggingRef.current;
+    const canSync = () => !document.hidden && editingId == null && !criando && !hasPendingWrites() && !draggingRef.current;
     const interval = setInterval(() => { if (canSync()) void refresh(); }, POLL_INTERVAL);
     const onFocus = () => { if (canSync()) void refresh(); };
     window.addEventListener('focus', onFocus);
     return () => { clearInterval(interval); window.removeEventListener('focus', onFocus); };
-  }, [editingId, hasPendingWrites, refresh]);
+  }, [editingId, criando, hasPendingWrites, refresh]);
 
   const rows = useMemo(
     () => buildTaskRows(tasks, {
@@ -189,11 +180,20 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   const aFazer = useMemo(() => rows.filter(r => r.normSt === 'A fazer').length, [rows]);
   const emAndamento = useMemo(() => rows.filter(r => r.normSt === 'Em andamento').length, [rows]);
   const concluidas = useMemo(() => rows.filter(r => r.normSt === 'Concluída').length, [rows]);
-  const criticas = useMemo(() => rows.filter(r => r.gut != null && r.gut >= 100).length, [rows]);
-  // Sem dono, deRisco e livres saem da mesma conta do Painel: o título não pode
-  // contar uma coisa que o Painel chama de outra.
+  const abertasDeRisco = useMemo(
+    () => rows.filter(r => r.vinculo != null && r.normSt !== 'Concluída' && r.normSt !== 'Cancelada').length,
+    [rows],
+  );
+  // Sem dono, sem prazo, deRisco e livres saem da mesma conta do Painel: o
+  // título não pode contar uma coisa que o Painel chama de outra.
   const saude = useMemo(() => saudeTrabalho(tasks), [tasks]);
-  const avaliacao = useMemo(() => computeAvaliacao(tasks), [tasks]);
+  const semDonoCritico = useMemo(() => {
+    const scorePorId = new Map(records.map(r => [r.id, computeScore(r)]));
+    return semDonoEmRiscoCritico(tasks, id => scorePorId.get(id) ?? null);
+  }, [tasks, records]);
+  const titulo = tituloDeTarefas({
+    total, atrasadas, semDono: saude.semDono, semDonoEmRiscoCritico: semDonoCritico,
+  });
 
   const visibleRows = useMemo(() => {
     const q = search.toLowerCase().trim();
@@ -215,7 +215,10 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
       ].join(' ').toLowerCase();
       return hay.includes(q);
     });
-    if (sortKey) {
+    if (sortKey === 'fila') {
+      const dir = sortDir === 'asc' ? 1 : -1;
+      result = result.slice().sort((a, b) => compararPorFila(a, b) * dir);
+    } else if (sortKey) {
       const dir = sortDir === 'asc' ? 1 : -1;
       result = result.slice().sort((a, b) => {
         const va = sortValue(a, sortKey);
@@ -231,10 +234,15 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
 
   // Agrupar é só apresentação: os grupos saem das linhas que já passaram pela
   // busca, pelos filtros e pela ordenação — e o CSV continua sendo visibleRows.
-  const grupos = useMemo(
-    () => (listGroupBy === 'responsavel' ? agruparPorDono(visibleRows, pf.portfolio.pessoas) : null),
-    [listGroupBy, visibleRows, pf.portfolio.pessoas],
-  );
+  const grupos = useMemo(() => {
+    // As vagas do Agora são contadas no quadro TODO (`rows`), não na tela: com
+    // o filtro de status em "A fazer" o Agora de quem está em andamento
+    // pareceria vazio.
+    if (listGroupBy === 'responsavel') return agruparPorDono(visibleRows, pf.portfolio.pessoas, rows);
+    // Quem ordenou por prazo pediu aquela ordem dentro de cada faixa.
+    if (listGroupBy === 'fila') return agruparListaPorFila(visibleRows, { ordenar: sortKey === 'fila' || sortKey == null });
+    return null;
+  }, [listGroupBy, visibleRows, rows, pf.portfolio.pessoas, sortKey]);
 
   function handleToggleGrupo(id: string) {
     setGruposFechados(prev => (prev.includes(id) ? prev.filter(g => g !== id) : [...prev, id]));
@@ -246,8 +254,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
       return;
     }
     setSortKey(key);
-    // Nota alta primeiro; prazo é o contrário — o que vence antes vem antes.
-    setSortDir(key === 'prazo' ? 'asc' : 'desc');
+    // Fila: Agora primeiro. Prazo: o que vence antes vem antes.
+    setSortDir('asc');
   }
 
   function handleColWidthChange(id: string, width: number) {
@@ -274,10 +282,30 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   }
 
   /**
-   * Drop de um card no quadro. Agrupado por status, grava o campo direto. Agrupado
-   * por prioridade não há campo a gravar — a faixa vem de G × U × T —, então o
-   * ajuste mínimo calculado em `adjustGutToBand` é aplicado e fica desfazível: a
-   * tarefa muda de coluna na hora, mas o usuário vê o que mudou e pode voltar.
+   * Troca a fila de uma tarefa. Grava na hora, sem otimismo: a tela só mostra a
+   * faixa nova depois que o servidor aceita. É de propósito — o servidor é quem
+   * sabe se o Agora da pessoa está cheio, e uma recusa (422) deixa a tarefa onde
+   * estava, com a mensagem dele no aviso de erro da aba (`error`).
+   */
+  async function handleFila(idx: number, fila: Fila): Promise<boolean> {
+    const t = tasks[idx];
+    if (!t || t.fila === fila) return true;
+    clearError();
+    return saveTask(t.id, { fila });
+  }
+
+  /** "Declarar dono" na própria linha — mesma gravação imediata, mesma recusa. */
+  async function handleDono(idx: number, pessoaId: string): Promise<boolean> {
+    const t = tasks[idx];
+    if (!t) return false;
+    clearError();
+    return saveTask(t.id, { dono_id: pessoaId });
+  }
+
+  /**
+   * Drop de um card no quadro. Por fila, troca `fila` (e uma recusa do servidor
+   * deixa o card na coluna de origem); por status, grava o campo direto; por
+   * responsável, passa por confirmação.
    */
   function handleMove(idx: number, columnId: string) {
     const t = tasks[idx];
@@ -288,31 +316,13 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
       return;
     }
 
-    if (groupBy === 'status') {
-      updateTaskById(t.id, { status: columnId });
-      void flushPending();
+    if (groupBy === 'fila') {
+      if (ehFila(columnId)) void handleFila(idx, columnId);
       return;
     }
 
-    const before = { g: t.g, u: t.u, t: t.t };
-
-    if (columnId === SEM_NOTA) {
-      if (bandOf(t) == null) return;
-      updateTaskById(t.id, { g: null, u: null, t: null });
-      void flushPending();
-      setPendingUndo({ id: t.id, before, message: 'Prioridade removida: notas G, U e T apagadas.' });
-      return;
-    }
-
-    const ajuste = adjustGutToBand(t, columnId as PriorityBand);
-    if (!ajuste) return;
-    updateTaskById(t.id, ajuste.patch);
+    updateTaskById(t.id, { status: columnId });
     void flushPending();
-    setPendingUndo({
-      id: t.id,
-      before,
-      message: `Prioridade: ${t.tarefa || 'tarefa'} → ${columnId} (${describeChanges(ajuste.changes)}).`,
-    });
   }
 
   /**
@@ -350,13 +360,6 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     void flushPending();
   }
 
-  function handleUndoPriority() {
-    if (!pendingUndo) return;
-    updateTaskById(pendingUndo.id, pendingUndo.before);
-    void flushPending();
-    setPendingUndo(null);
-  }
-
   /**
    * Excluir mitigação não é o mesmo que excluir tarefa: some do plano de ação
    * do risco e muda o estado de tratamento dele, que é o número que vai ao
@@ -391,13 +394,20 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     await deleteTaskById(t.id);
   }
 
-  async function handleAddRow() {
-    try {
-      const created = await addTask();
-      setEditingId(created.id);
-    } catch {
-      // erro já sinalizado pelo hook (banner)
-    }
+  // Abre o modal com RASCUNHO. A linha só nasce no banco em `handleCriar`,
+  // quando a pessoa confirma: criar antes deixava uma tarefa vazia para trás
+  // cada vez que o modal era fechado sem preencher.
+  function handleAddRow() {
+    setEditingId(null);
+    setCriando(true);
+  }
+
+  async function handleCriar(patch: Partial<Task>, donoNome?: string): Promise<boolean> {
+    const dono_id = donoNome ? await resolverDono(donoNome) : null;
+    // Erro do servidor (422 incluído) sobe como exceção: o modal mostra a
+    // mensagem e mantém o rascunho.
+    await addTask({ ...TAREFA_EM_BRANCO, ...patch, dono_id });
+    return true;
   }
 
   function handleCloseModal() {
@@ -473,34 +483,28 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
           <div className="page-bar">
             <div>
               <div className="page-title">
-                {total === 0 ? 'Tarefas e ações' : (
-                  <>
-                    {atrasadas > 0
-                      ? <em>{plural(atrasadas, 'tarefa atrasada', 'tarefas atrasadas')}</em>
-                      : 'Nenhuma tarefa atrasada'}
-                    {saude.semDono > 0 && `, ${saude.semDono} sem dono`}
-                  </>
-                )}
+                {titulo.destaque ? <em>{titulo.texto}</em> : titulo.texto}
               </div>
               <div className="page-subtitle">
-                {plural(aFazer + emAndamento, 'tarefa aberta', 'tarefas abertas')} · {saude.deRisco} de risco e {saude.livres} livres · prioridade pela nota GUT
+                {plural(aFazer + emAndamento, 'tarefa aberta', 'tarefas abertas')} · {abertasDeRisco} de risco e {aFazer + emAndamento - abertasDeRisco} livres · prioridade pela fila: Agora, Próximo, Depois
               </div>
             </div>
             <div className="actions-row">
-              <GutGuide />
               <button className="btn btn-ghost" onClick={() => downloadTasksCSV(visibleRows)}>↓ Exportar CSV</button>
               <button className="btn btn-navy" onClick={handleAddRow}>+ Adicionar tarefa</button>
             </div>
           </div>
 
-          {/* Quatro números, não sete: "abertas" carrega a fazer, em andamento
-              e concluídas na linha de baixo, e ninguém rola duas fileiras de
-              KPI antes de ver uma tarefa. */}
+          <FaixaTriagem pf={pf} />
+
+          {/* Quatro números, não sete: "abertas" carrega a divisão entre risco e
+              livres na linha de baixo, e ninguém rola duas fileiras de KPI antes
+              de ver uma tarefa. */}
           <KpiRow colunas={4}>
             <Kpi
               label="Abertas"
               valor={aFazer + emAndamento}
-              sub={`${aFazer} a fazer · ${emAndamento} em andamento · ${concluidas} concluídas de ${total}`}
+              sub={`${abertasDeRisco} de risco · ${aFazer + emAndamento - abertasDeRisco} livres — ${concluidas} concluídas de ${total}`}
               acento="brand"
             />
             <Kpi
@@ -509,16 +513,16 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               {...(atrasadas > 0 ? julgar('risco', 'Atrasadas') : {})}
             />
             <Kpi
-              label="GUT crítico" valor={criticas} sub="faixa mais alta da nota" acento="critico"
-              {...(criticas > 0 ? julgar('risco', 'Crítico') : {})}
+              label="Sem dono" valor={saude.semDono}
+              sub={`${semDonoCritico} mitigam risco crítico`}
+              acento={saude.semDono > 0 ? 'critico' : 'baixo'}
+              {...(saude.semDono > 0 ? julgar('risco', 'Sem dono') : {})}
             />
             <Kpi
-              label="Avaliadas (GUT)"
-              valor={`${avaliacao}%`}
-              sub={<>das tarefas livres com G/U/T</>}
-              progresso={avaliacao / 100}
-              acento="brand"
-              largo
+              label="Sem prazo" valor={saude.semPrazo}
+              sub="abertas sem data combinada"
+              acento={saude.semPrazo > 0 ? 'medio' : 'baixo'}
+              {...(saude.semPrazo > 0 ? julgar('atencao', 'Sem data') : {})}
             />
           </KpiRow>
 
@@ -567,6 +571,9 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               pessoas={pf.portfolio.pessoas}
               opcoesDono={pessoaOptions}
               onStatus={handleStatus}
+              onFila={handleFila}
+              onDono={handleDono}
+              todas={rows}
             />
           ) : (
             <TarefasTable
@@ -583,8 +590,12 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               emptyHint={emptyHint}
               density={density}
               grupos={grupos}
+              porResponsavel={listGroupBy === 'responsavel'}
               fechados={gruposFechados}
               onToggleGrupo={handleToggleGrupo}
+              onFila={handleFila}
+              onDono={handleDono}
+              pessoas={pf.portfolio.pessoas}
             />
           )}
         </>
@@ -610,12 +621,17 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
         />
       )}
 
-      {pendingUndo && (
-        <div className="undo-snackbar" role="status" aria-live="polite">
-          <span>{pendingUndo.message}</span>
-          <button className="undo-snackbar-action" onClick={handleUndoPriority}>Desfazer</button>
-          <button className="undo-snackbar-dismiss" onClick={() => setPendingUndo(null)} aria-label="Fechar aviso">×</button>
-        </div>
+      {criando && (
+        <TarefaEditModal
+          key="nova"
+          criar
+          task={TAREFA_EM_BRANCO}
+          onCommit={(patch, donoNome) => handleCriar(patch, donoNome)}
+          error={pf.error}
+          onClose={() => setCriando(false)}
+          tipoOptions={tipoOptions}
+          responsavelOptions={responsavelOptions}
+        />
       )}
     </div>
   );

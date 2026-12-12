@@ -1,0 +1,38 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { FaltamDados } from './FaltamDados';
+
+afterEach(() => { cleanup(); });
+
+it('lista só o que falta e escreve feitos/total', () => {
+  render(<FaltamDados itens={[
+    { rotulo: 'Dono do risco', feitos: 9, total: 44 },
+    { rotulo: 'Resposta escolhida', feitos: 44, total: 44 },
+  ]} />);
+  expect(screen.getByText('Dono do risco')).toBeTruthy();
+  expect(screen.getByText('9/44')).toBeTruthy();
+  expect(screen.queryByText('Resposta escolhida')).toBeNull();
+});
+
+it('com tudo preenchido o painel inteiro some', () => {
+  const { container } = render(<FaltamDados itens={[{ rotulo: 'A', feitos: 3, total: 3 }]} />);
+  expect(container.firstChild).toBeNull();
+});
+
+it('a linha com onAbrir é botão e dispara; sem ele é só leitura', () => {
+  const abrir = vi.fn();
+  render(<FaltamDados itens={[
+    { rotulo: 'Nota P × I', feitos: 1, total: 4, onAbrir: abrir },
+    { rotulo: 'Exposição', feitos: 0, total: 4 },
+  ]} />);
+  fireEvent.click(screen.getByRole('button', { name: /Nota P × I/ }));
+  expect(abrir).toHaveBeenCalledOnce();
+  expect(screen.getAllByRole('button')).toHaveLength(1);
+});
+
+it('aceita título e apoio próprios', () => {
+  render(<FaltamDados titulo="O que falta" apoio="Preencha para medir." itens={[{ rotulo: 'X', feitos: 0, total: 1 }]} />);
+  expect(screen.getByRole('heading', { name: 'O que falta' })).toBeTruthy();
+  expect(screen.getByText('Preencha para medir.')).toBeTruthy();
+});

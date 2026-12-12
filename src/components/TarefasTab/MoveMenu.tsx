@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { TASK_STATUSES, type TaskStatus } from '../../types';
+import { FILAS, type Fila } from '../../lib/filaTarefas';
+import { ATALHO_FILA, ROTULO_FILA } from '../../lib/filaRotulos';
 
 export interface MoveOption {
   /** Identificador da coluna de destino. */
   id: string;
   label: string;
+  /** Tecla que faz o mesmo sem abrir o menu (quando a coluna é a fila). */
+  atalho?: string;
 }
 
 interface MoveMenuProps {
@@ -22,6 +26,12 @@ interface MoveMenuProps {
    * abrir o modal inteiro.
    */
   status?: { atual: string; onEscolher: (s: TaskStatus) => void };
+  /**
+   * "Mover para Agora / Próximo / Depois". Existe quando as colunas NÃO são a
+   * fila (por status ou por responsável): a fila é a prioridade do app, e
+   * tirá-la do menu só porque a coluna é outra obrigaria a abrir o modal.
+   */
+  fila?: { atual: Fila; onEscolher: (f: Fila) => void };
 }
 
 /**
@@ -35,7 +45,7 @@ const ALTURA_EXTRA = 44;
 /** Quanto o gatilho pode andar antes de o painel deixar de apontar para ele. */
 const TOLERANCIA_ANCORA = 12;
 
-export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Mover para', status }: MoveMenuProps) {
+export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Mover para', status, fila }: MoveMenuProps) {
   const [open, setOpen] = useState(false);
   // Coordenadas de viewport: o painel é `fixed` porque o corpo da coluna rola e
   // recortaria um popover posicionado dentro dele.
@@ -97,8 +107,8 @@ export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Move
     }
     const r = triggerRef.current?.getBoundingClientRect();
     if (r) {
-      const itens = options.length + (status ? TASK_STATUSES.length : 0);
-      const altura = itens * ALTURA_ITEM + ALTURA_EXTRA * (status ? 2 : 1);
+      const itens = options.length + (status ? TASK_STATUSES.length : 0) + (fila ? FILAS.length : 0);
+      const altura = itens * ALTURA_ITEM + ALTURA_EXTRA * (1 + (status ? 1 : 0) + (fila ? 1 : 0));
       // Abre para cima quando cabe; senão para baixo. O card costuma estar na
       // metade de baixo da coluna, então "para cima" é o caso comum.
       setCoords(r.top >= altura
@@ -112,6 +122,12 @@ export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Move
     setOpen(false);
     triggerRef.current?.focus();
     onMove(id);
+  }
+
+  function handleFila(f: Fila) {
+    setOpen(false);
+    triggerRef.current?.focus();
+    fila?.onEscolher(f);
   }
 
   function handleStatus(s: TaskStatus) {
@@ -155,8 +171,26 @@ export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Move
               onClick={() => handleMove(opt.id)}
             >
               {opt.label}
+              {opt.atalho && <kbd className="move-menu-atalho" aria-hidden="true">{opt.atalho}</kbd>}
             </button>
           ))}
+          {fila && (
+            <>
+              <div className="move-menu-title">Mover para a fila</div>
+              {FILAS.map(f => (
+                <button
+                  key={f}
+                  role="menuitem"
+                  className="move-menu-item"
+                  disabled={f === fila.atual}
+                  onClick={() => handleFila(f)}
+                >
+                  {ROTULO_FILA[f]}
+                  <kbd className="move-menu-atalho" aria-hidden="true">{ATALHO_FILA[f]}</kbd>
+                </button>
+              ))}
+            </>
+          )}
           {status && (
             <>
               <div className="move-menu-title">Mudar status</div>

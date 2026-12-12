@@ -4,18 +4,24 @@ import type { Iniciativa, Marco, StoredRiskRecord } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { computePrioriz, round2 } from '../../lib/calculations';
 import { portfolioPorOrigem, iniciativaAtiva, saudeIniciativas, zumbis, hojeISO } from '../../lib/portfolioMetrics';
-import { estadoDoMarco } from '../../lib/marcos';
+import { formaDoMarco, ROTULO_FORMA_MARCO } from '../../lib/marcos';
 import { lerAutor } from '../../lib/autor';
 import { chaveDoNome } from '../../lib/nomes';
 import {
   ROTULO_FONTE, ROTULO_STATUS_INICIATIVA, BADGE_STATUS_INICIATIVA,
   formatarMoeda, formatarData, plural,
 } from '../../lib/portfolioLabels';
-import { proximoMarco, dataPlanoMarco } from './iniciativasUi';
+import { proximoMarco, dataPlanoMarco, comecePorAqui } from './iniciativasUi';
+import { MarcoQuadrado } from './MarcoQuadrado';
+import { MarcoModal } from './MarcoModal';
 import './iniciativas.css';
 import { OBJETIVO_BALDE, julgar } from '../../lib/portfolioUi';
 import { EmptyState } from '../common/EmptyState';
 import { Kpi, KpiRow } from '../common/Kpi';
+import { FaltamDados } from '../common/FaltamDados';
+import { FaixaGrupo, type CorFaixa } from '../common/FaixaGrupo';
+import { Insight } from '../common/Insight';
+import { faltamDadosDasIniciativas } from '../../lib/faltamDados';
 import { useConfirmacao } from '../common/Confirmacao';
 import { IniciativaDetalhe } from './IniciativaDetalhe';
 import { IniciativaModal } from './IniciativaModal';
@@ -114,6 +120,8 @@ export function IniciativasTab({
   function limparFiltros() { setBusca(''); setSituacao('todas'); setObjetivoFiltro(''); setDonoFiltro(''); setVisao(''); }
   const [criando, setCriando] = useState(false);
   const [editando, setEditando] = useState<Iniciativa | null>(null);
+  /** Marco que abriu o modal pelo "definir data →" da linha. */
+  const [marcoSemData, setMarcoSemData] = useState<Marco | null>(null);
   const [confirmar, dialogoConfirmacao] = useConfirmacao();
 
 
@@ -248,6 +256,11 @@ export function IniciativasTab({
     });
   }, [filtradas, agrupamento, objetivoPorId, pessoaPorId, ordem, proximos]);
 
+  const sugestao = useMemo(
+    () => comecePorAqui({ iniciativas, marcos, atrasadas: saude.atrasadas, semMarco: saude.semMarco, hoje: hojeStr }),
+    [iniciativas, marcos, saude, hojeStr],
+  );
+
   const atual = selecionada ? iniciativas.find(i => i.id === selecionada) ?? null : null;
 
   // A seleção pertence à URL; voltar para a lista não seleciona outro item.
@@ -290,6 +303,7 @@ export function IniciativasTab({
 
       <div className="page-bar" hidden={!!selecionada}>
         <div>
+          <span className="page-kicker">Direção · Iniciativas</span>
           <div className="page-title">
             {iniciativas.length === 0 ? 'Iniciativas' : atencao.size === 0 ? 'Nenhuma iniciativa pede atenção' : (
               <>
@@ -325,6 +339,15 @@ export function IniciativasTab({
           <Kpi label="Precisam de atenção" valor={atencao.size} sub="Ativas sem marco ou com marco vencido" acento="alto" {...(atencao.size > 0 ? julgar('atencao', 'Atenção') : {})} onClick={() => setSituacao('atencao')} ativo={situacao === 'atencao'} />
           <Kpi label="Concluídas" valor={saude.concluidas} acento="baixo" {...(saude.concluidas > 0 ? julgar('ok', 'Entregue') : {})} onClick={() => setSituacao('concluida')} ativo={situacao === 'concluida'} />
         </KpiRow>
+      )}
+
+      {!selecionada && iniciativas.length > 0 && (
+        <FaltamDados
+          titulo="Para a matriz separar melhor"
+          itens={faltamDadosDasIniciativas({ iniciativas, marcos }).map(f => ({
+            rotulo: f.rotulo, feitos: f.feitos, total: f.total,
+          }))}
+        />
       )}
 
       {selecionada && (
@@ -398,10 +421,25 @@ export function IniciativasTab({
           {grupos.length === 0 ? <div className="card"><EmptyState message="Nenhuma iniciativa com esses filtros" action={{ label: 'Limpar filtros', onClick: limparFiltros }} /></div> : grupos.map(g => {
             const chave = `${agrupamento}:${g.chave}`;
             const fechado = recolhidos.includes(chave);
+            const semObjetivo = agrupamento === 'objetivo' && g.titulo === 'Sem objetivo vinculado';
+            const cor: CorFaixa = semObjetivo ? 'alerta' : agrupamento === 'objetivo' ? 'objetivo' : 'iniciativa';
             return <section className="card ini-portfolio-group" key={chave}>
-              <button className="ini-group-toggle" aria-expanded={!fechado} onClick={() => setRecolhidos(fechado ? recolhidos.filter(k => k !== chave) : [...recolhidos, chave])}>
-                <span aria-hidden="true">{fechado ? '›' : '⌄'}</span><h2>{g.titulo}</h2><span>{plural(g.itens.length, 'iniciativa', 'iniciativas')}</span>
-              </button>
+              <FaixaGrupo
+                como="h2"
+                cor={cor}
+                titulo={g.titulo}
+                contagem={plural(g.itens.length, 'iniciativa', 'iniciativas')}
+                direita={<>
+                  {g.nota !== `${g.itens.length}` && <span className="ini-group-nota tabular" title="Soma do impacto em R$ das iniciativas do grupo">{g.nota}</span>}
+                  <button
+                    type="button"
+                    className="ini-group-toggle"
+                    aria-expanded={!fechado}
+                    aria-label={`${fechado ? 'Expandir' : 'Recolher'} ${g.titulo}`}
+                    onClick={() => setRecolhidos(fechado ? recolhidos.filter(k => k !== chave) : [...recolhidos, chave])}
+                  ><span aria-hidden="true">{fechado ? '›' : '⌄'}</span></button>
+                </>}
+              />
               {!fechado && <>
                 <div className="ini-portfolio-columns" aria-hidden="true"><span>Iniciativa / objetivo</span><span>Responsável</span><span>Situação</span><span>Próximo marco</span><span>Prioridade</span><span /></div>
                 {g.itens.map(i => {
@@ -419,12 +457,21 @@ export function IniciativasTab({
                       {/* O stepper diz quantos marcos já passaram; o nome ao lado diz
                           qual é o próximo. Cor nunca sozinha: o title carrega a conta. */}
                       {lista.length > 0 && (
-                        <span className="marco-stepper" title={`${entregues} de ${lista.length} marcos entregues`} aria-label={`${entregues} de ${lista.length} marcos entregues`}>
-                          {lista.map(m => <span key={m.id} className="stepper-dot" data-estado={estadoDoMarco(m, hojeStr)} />)}
+                        <span className="marco-stepper" role="img" aria-label={`${entregues} de ${lista.length} marcos entregues`} title={lista.map(m => `${m.nome || 'Marco sem nome'}: ${ROTULO_FORMA_MARCO[formaDoMarco(m, hojeStr, marco?.id)]}`).join('\n')}>
+                          {lista.map(m => <MarcoQuadrado key={m.id} forma={formaDoMarco(m, hojeStr, marco?.id)} />)}
+                          <span className="marco-stepper-n tabular">{entregues}/{lista.length}</span>
                         </span>
                       )}
                       <span>{marco?.nome || (lista.length > 0 ? 'Sem marco pendente' : 'Sem marco definido')}</span>
-                      {marco && <small>{formatarData(dataPlanoMarco(marco))}</small>}
+                      {marco && (dataPlanoMarco(marco)
+                        ? <small>{formatarData(dataPlanoMarco(marco))}</small>
+                        : <button type="button" className="link-ini ini-definir-data" onClick={() => setMarcoSemData(marco)}>definir data →</button>)}
+                      {(() => {
+                        const semData = lista.find(m => m.status === 'previsto' && !dataPlanoMarco(m));
+                        return semData && semData.id !== marco?.id
+                          ? <button type="button" className="link-ini ini-definir-data" onClick={() => setMarcoSemData(semData)}>“{semData.nome || 'Marco'}”: definir data →</button>
+                          : null;
+                      })()}
                       {atencao.has(i.id) && <span className="badge" data-badge="atencao">{saude.atrasadas.some(a => a.id === i.id) ? 'Marco vencido' : 'Sem marco'}</span>}
                     </div>
                     <div className="ini-row-cell" data-label="Prioridade" title="Impacto ÷ esforço + gravidade, de 1,2 a 10. Quanto maior, maior a prioridade.">
@@ -443,7 +490,47 @@ export function IniciativasTab({
         </section>
       ))}
 
+      {!selecionada && iniciativas.length > 0 && sugestao && (
+        <Insight>
+          {sugestao.kind === 'atrasada' && <>
+            <b>{plural(sugestao.n, 'iniciativa com marco vencido', 'iniciativas com marco vencido')}</b>.
+            {' '}O mais antigo é de <b>{sugestao.iniciativa.nome || 'iniciativa sem nome'}</b>: o marco “{sugestao.marco.nome || 'sem nome'}” venceu há <b>{plural(sugestao.dias, 'dia', 'dias')}</b>.
+          </>}
+          {sugestao.kind === 'sem_marco' && <>
+            <b>{plural(sugestao.n, 'iniciativa ativa sem marco', 'iniciativas ativas sem marco')}</b>.
+            {' '}Comece por <b>{sugestao.iniciativa.nome || 'iniciativa sem nome'}</b>, a de maior prioridade, e diga como se verifica a entrega.
+          </>}
+          {sugestao.kind === 'sem_data' && <>
+            <b>{plural(sugestao.n, 'marco sem data', 'marcos sem data')}</b>: sem data não há como saber se atrasa.
+            {' '}Comece por “{sugestao.marco.nome || 'marco sem nome'}”, de <b>{sugestao.iniciativa.nome || 'iniciativa sem nome'}</b>.
+          </>}
+          {sugestao.kind === 'proximo' && <>
+            Nada vencido. O próximo marco é “{sugestao.marco.nome || 'sem nome'}”, de <b>{sugestao.iniciativa.nome || 'iniciativa sem nome'}</b>, em <b>{formatarData(sugestao.data)}</b>.
+          </>}
+          {' '}
+          <button
+            type="button"
+            className="link-ini"
+            onClick={() => (sugestao.kind === 'sem_data' ? setMarcoSemData(sugestao.marco) : abrir(sugestao.iniciativa.id))}
+          >
+            {sugestao.kind === 'sem_data' ? 'definir data →' : 'abrir →'}
+          </button>
+        </Insight>
+      )}
+
       {dialogoConfirmacao}
+
+      {marcoSemData && (
+        <MarcoModal
+          key={marcoSemData.id}
+          marco={marcoSemData}
+          iniciativaId={marcoSemData.iniciativa_id ?? ''}
+          iniciativaNome={iniciativas.find(i => i.id === marcoSemData.iniciativa_id)?.nome || 'Iniciativa sem nome'}
+          erro={error}
+          onSalvar={dados => patchEntidade('marcos', marcoSemData.id, dados, marcoSemData.version)}
+          onClose={() => setMarcoSemData(null)}
+        />
+      )}
 
       {(criando || novoObjetivoId) && (
         <IniciativaModal

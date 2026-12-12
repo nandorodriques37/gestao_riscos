@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Primitivas — hoje × proposta</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;600&family=Montserrat:wght@400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#14161A}a:hover{color:#A8360A}
+.n{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+.hoje{font-family:'Montserrat',sans-serif}
+.lr{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;background:#FFFFFF}
+.lr th,.lr td{border-bottom:1px solid #C9CAC4;padding:12px 12px 12px 0;text-align:left;vertical-align:middle;font-size:15px}
+.lr th:first-child,.lr td:first-child{padding-left:12px}
+.lr thead th{border-bottom:2px solid #14161A;font-size:12px;letter-spacing:0.1em;font-weight:600}
+</style>
+</helmet>
+<div style="width:1440px;box-sizing:border-box;background:#F5F6F4;color:#14161A;font-family:'Archivo',sans-serif;padding:72px 96px 96px;display:flex;flex-direction:column">
+
+<header style="display:grid;grid-template-columns:3fr 4.5fr 4.5fr;column-gap:32px;border-bottom:2px solid #14161A;padding-bottom:24px;align-items:end">
+<h1 style="margin:0;font-size:56px;line-height:0.95;font-weight:800;font-stretch:72%">Primitivas</h1>
+<span style="font-size:12px;font-weight:600;letter-spacing:0.1em;color:#5F646C">HOJE</span>
+<span style="font-size:12px;font-weight:600;letter-spacing:0.1em">PROPOSTA</span>
+</header>
+
+<section style="display:grid;grid-template-columns:3fr 4.5fr 4.5fr;column-gap:32px;border-bottom:1px solid #C9CAC4;padding:40px 0">
+<div><h2 style="margin:0 0 8px;font-size:24px;font-weight:700;font-stretch:80%">Indicadores</h2><p style="margin:0;font-size:15px;line-height:1.5;color:#5F646C">Sem caixa. Número, frase e o juízo por extenso. Só o que está fora da meta ganha cor.</p></div>
+<div class="hoje" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+<div style="background:#FFFFFF;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,40,0.12);border-left:6px solid #DC2626;padding:16px;display:flex;flex-direction:column;gap:4px"><b style="font-size:28px;color:#DC2626">21%</b><b style="font-size:14px">Marcos no prazo</b><span style="font-size:12px;color:#555">14 de 67 medidos</span><span style="align-self:flex-start;background:#FDE2E2;color:#C80027;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700">Fora do prazo</span></div>
+<div style="background:#FFFFFF;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,40,0.12);border-left:6px solid #0000BE;padding:16px;display:flex;flex-direction:column;gap:6px"><b style="font-size:14px">Valor em jogo</b><span style="font-size:12px;color:#555">Nenhuma iniciativa ativa tem valor declarado.</span><span style="align-self:flex-start;border:2px solid #0000BE;color:#0000BE;border-radius:14px;padding:6px 12px;font-size:13px;font-weight:700">Declarar valor</span></div>
+</div>
+<div style="display:flex;border-top:2px solid #14161A;border-bottom:1px solid #C9CAC4">
+<div style="flex:1;padding:16px 16px 16px 0;border-right:1px solid #C9CAC4;display:flex;flex-direction:column;gap:4px"><span style="font-size:44px;line-height:1;font-weight:800;font-stretch:76%;color:#A8360A">21%</span><span style="font-size:15px">dos marcos no prazo</span><span style="font-size:13px;color:#A8360A;font-weight:600;white-space:nowrap">abaixo da meta de 80%</span></div>
+<div style="flex:1;padding:16px;border-right:1px solid #C9CAC4;display:flex;flex-direction:column;gap:4px"><span style="font-size:44px;line-height:1;font-weight:800;font-stretch:76%">9</span><span style="font-size:15px">iniciativas paradas</span><span style="font-size:13px;color:#5F646C;white-space:nowrap">sem marco há 30 dias</span></div>
+<div style="flex:1;padding:16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:44px;line-height:1;font-weight:800;font-stretch:76%;color:#8E9189">—</span><span style="font-size:15px">valor em jogo</span><a href="#" style="font-size:13px;font-weight:600;padding:4px 0;white-space:nowrap">falta em 24 de 24 ›</a></div>
+</div>
+</section>
+<section style="display:grid;grid-template-columns:3fr 4.5fr 4.5fr;column-gap:32px;border-bottom:1px solid #C9CAC4;padding:40px 0">
+<div><h2 style="margin:0 0 8px;font-size:24px;font-weight:700;font-stretch:80%">Estado</h2><p style="margin:0;font-size:15px;line-height:1.5;color:#5F646C">Ícone desenhado e palavra. A forma diz o estado sem depender de cor.</p></div>
+<div class="hoje" style="display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start">
+<span style="background:#DCF2E4;color:#15602F;border-radius:99px;padding:3px 12px;font-size:13px;font-weight:700">Concluída</span>
+<span style="background:#FCEBD7;color:#8A4B00;border-radius:99px;padding:3px 12px;font-size:13px;font-weight:700">Em execução</span>
+<span style="background:#FDE2E2;color:#C80027;border-radius:99px;padding:3px 12px;font-size:13px;font-weight:700">Marco vencido</span>
+<span style="background:#FDE2E2;color:#C80027;border-radius:99px;padding:3px 12px;font-size:13px;font-weight:700">● Crítica</span>
+<span style="background:#F4ECD3;color:#7A5B00;border-radius:99px;padding:3px 12px;font-size:13px;font-weight:700">Atenção</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px;font-size:15px">
+<span style="display:flex;gap:10px;align-items:center"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><circle cx="8" cy="8" r="6" fill="none" stroke="#14161A" stroke-width="1.6"/></svg>A fazer</span>
+<span style="display:flex;gap:10px;align-items:center"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><circle cx="8" cy="8" r="6" fill="none" stroke="#14161A" stroke-width="1.6"/><path d="M8 2 A6 6 0 0 0 8 14 Z" fill="#14161A"/></svg>Em andamento</span>
+<span style="display:flex;gap:10px;align-items:center"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><circle cx="8" cy="8" r="6.8" fill="#14161A"/><path d="M5 8.2 L7.2 10.4 L11.2 6" fill="none" stroke="#FFFFFF" stroke-width="1.6"/></svg>Concluída <span class="n" style="font-size:13px;color:#5F646C">03/12</span></span>
+<span style="display:flex;gap:10px;align-items:center;color:#A8360A;font-weight:600"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><path d="M8 1.5 L15 14.5 L1 14.5 Z" fill="#A8360A"/></svg>Atrasada há 12 dias</span>
+<span style="font-size:13px;color:#5F646C">Mesmo vocabulário em Riscos, Iniciativas e Tarefas. Ícone desenhado, nunca glifo de fonte.</span>
+</div>
+</section>
+<section style="display:grid;grid-template-columns:3fr 4.5fr 4.5fr;column-gap:32px;border-bottom:1px solid #C9CAC4;padding:40px 0">
+<div><h2 style="margin:0 0 8px;font-size:24px;font-weight:700;font-stretch:80%">Linha de tabela</h2><p style="margin:0;font-size:15px;line-height:1.5;color:#5F646C">Cabeçalho em tinta sobre papel, fio de 2px. Criticidade é contagem de barras com o P×I ao lado.</p></div>
+<div class="hoje" style="border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,40,0.12);background:#FFFFFF;font-size:13px">
+<div style="background:#0000BE;color:#FFFFFF;display:grid;grid-template-columns:2fr 1fr 1fr;padding:10px 12px;font-weight:700;font-size:11px;letter-spacing:0.06em"><span style="color:#FF8FA0">RISCOS</span><span>ÁREA</span><span>SCORE</span></div>
+<div style="display:grid;grid-template-columns:2fr 1fr 1fr;padding:10px 12px;border-bottom:1px solid #E5E7F0;align-items:center"><span>Falta clareza dos papéis</span><span>CENTRAL DE PE…</span><span style="background:#FDE2E2;color:#C80027;border-radius:99px;padding:2px 8px;justify-self:start;font-weight:700">● 20</span></div>
+<div style="display:grid;grid-template-columns:2fr 1fr 1fr;padding:10px 12px;align-items:center"><span>Atraso na migração CPED</span><span>CENTRAL DE PE…</span><span style="background:#EEF0F5;border-radius:99px;padding:2px 8px;justify-self:start">● —</span></div>
+</div>
+<table class="lr">
+<thead><tr><th scope="col" style="width:50%">RISCO</th><th scope="col" style="width:22%">DONO</th><th scope="col" style="width:28%">P × I</th></tr></thead>
+<tbody>
+<tr><td style="font-weight:600">Falta clareza dos papéis e responsabilidades</td><td>Hugo B.</td><td><span style="display:inline-flex;gap:8px;align-items:center"><svg width="28" height="14" viewBox="-0.5 -0.5 28 15" aria-hidden="true" style="flex:none"><rect x="0" y="0" width="5" height="14" fill="#14161A" stroke="#14161A" stroke-width="1"/><rect x="7" y="0" width="5" height="14" fill="#14161A" stroke="#14161A" stroke-width="1"/><rect x="14" y="0" width="5" height="14" fill="#14161A" stroke="#14161A" stroke-width="1"/><rect x="21" y="0" width="5" height="14" fill="#14161A" stroke="#14161A" stroke-width="1"/></svg><span class="n" style="font-size:14px">4×5 = 20</span></span></td></tr>
+<tr><td style="font-weight:600">Atraso na migração do CPED</td><td style="color:#A8360A;font-weight:600">sem dono</td><td><a href="#" style="font-size:14px;font-weight:600">Avaliar ›</a></td></tr>
+<tr><td style="font-weight:600">Falta de integração para novos colaboradores</td><td>Kauan</td><td><span style="display:inline-flex;gap:8px;align-items:center"><svg width="28" height="14" viewBox="-0.5 -0.5 28 15" aria-hidden="true" style="flex:none"><rect x="0" y="0" width="5" height="14" fill="#14161A" stroke="#14161A" stroke-width="1"/><rect x="7" y="0" width="5" height="14" fill="#14161A" stroke="#14161A" stroke-width="1"/><rect x="14" y="0" width="5" height="14" fill="none" stroke="#14161A" stroke-width="1"/><rect x="21" y="0" width="5" height="14" fill="none" stroke="#14161A" stroke-width="1"/></svg><span class="n" style="font-size:14px">2×3 = 6</span></span></td></tr>
+</tbody>
+</table>
+</section>
+<section style="display:grid;grid-template-columns:3fr 4.5fr 4.5fr;column-gap:32px;border-bottom:1px solid #C9CAC4;padding:40px 0">
+<div><h2 style="margin:0 0 8px;font-size:24px;font-weight:700;font-stretch:80%">Pendências</h2><p style="margin:0;font-size:15px;line-height:1.5;color:#5F646C">O vazio sai do corpo da tela e vai para a margem, em lista, contado e com o atalho.</p></div>
+<div class="hoje" style="background:#FFFFFF;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,40,0.12);padding:20px;display:flex;flex-direction:column;gap:8px"><b style="font-size:17px">De onde vem o impacto</b><span style="font-size:12px;color:#555;line-height:1.5">Nenhuma iniciativa daqui tem valor de impacto declarado. O valor entra pela ficha de cada iniciativa, no campo Impacto financeiro — sem ele não dá para dizer o que as entregas renderam.</span></div>
+<aside style="border-left:2px solid #14161A;padding-left:20px;display:flex;flex-direction:column">
+<span style="font-size:12px;font-weight:600;letter-spacing:0.1em;padding-bottom:8px">FALTA PARA ESTA TELA DIZER A VERDADE</span>
+<a href="#" style="display:flex;justify-content:space-between;border-top:1px solid #C9CAC4;padding:12px 0;text-decoration:none;font-size:15px;min-height:20px"><span>Valor de impacto</span><span class="n">0/24 ›</span></a>
+<a href="#" style="display:flex;justify-content:space-between;border-top:1px solid #C9CAC4;padding:12px 0;text-decoration:none;font-size:15px;min-height:20px"><span>Medição dos indicadores</span><span class="n">0/6 ›</span></a>
+<a href="#" style="display:flex;justify-content:space-between;border-top:1px solid #C9CAC4;border-bottom:1px solid #C9CAC4;padding:12px 0;text-decoration:none;font-size:15px;min-height:20px"><span>Meta definida</span><span class="n">1/6 ›</span></a>
+</aside>
+</section>
+<section style="display:grid;grid-template-columns:3fr 4.5fr 4.5fr;column-gap:32px;border-bottom:1px solid #C9CAC4;padding:40px 0">
+<div><h2 style="margin:0 0 8px;font-size:24px;font-weight:700;font-stretch:80%">Prioridade da tarefa</h2><p style="margin:0;font-size:15px;line-height:1.5;color:#5F646C">GUT sai. A faixa é a seção da lista. Agora tem 3 vagas por pessoa; passou disso, o cabeçalho avisa.</p></div>
+<div class="hoje" style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+<div style="display:flex;gap:8px;align-items:center"><span style="background:#FDE2E2;color:#C80027;border-radius:99px;padding:2px 10px;font-weight:700">● 125</span><span style="background:#FDE2E2;color:#C80027;border-radius:99px;padding:2px 10px;font-weight:700">● Crítica</span><span style="background:#DCF2E4;color:#15602F;border-radius:99px;padding:2px 10px;font-weight:700">Concluída</span></div>
+<div style="display:flex;gap:8px;align-items:center"><span style="background:#FDE2E2;color:#C80027;border-radius:99px;padding:2px 10px;font-weight:700">● 125</span><span style="background:#FDE2E2;color:#C80027;border-radius:99px;padding:2px 10px;font-weight:700">● Crítica</span><span style="background:#DCF2E4;color:#15602F;border-radius:99px;padding:2px 10px;font-weight:700">Concluída</span></div>
+<span style="color:#555;font-size:12px">44 de 58 abertas sem nota · a nota máxima é a mais comum</span>
+</div>
+<div style="display:flex;flex-direction:column;font-size:15px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #14161A;padding-bottom:6px"><b style="font-size:13px;letter-spacing:0.1em">AGORA</b><span style="font-size:13px;color:#A8360A;font-weight:600">4 tarefas · cabem 3</span></div>
+<div style="display:grid;grid-template-columns:26px 1fr auto;align-items:center;padding:10px 0;border-bottom:1px solid #C9CAC4"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><path d="M8 1.5 L15 14.5 L1 14.5 Z" fill="#A8360A"/></svg><span>Curva de criticidade por categoria</span><span class="n" style="font-size:13px;color:#A8360A">31/08</span></div>
+<div style="display:grid;grid-template-columns:26px 1fr auto;align-items:center;padding:10px 0;border-bottom:1px solid #C9CAC4"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><circle cx="8" cy="8" r="6" fill="none" stroke="#14161A" stroke-width="1.6"/><path d="M8 2 A6 6 0 0 0 8 14 Z" fill="#14161A"/></svg><span>Revisões quinzenais dos termolábeis<span style="font-size:13px;color:#5F646C"> · mitiga risco 20</span></span><span class="n" style="font-size:13px;color:#14161A">18/12</span></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #14161A;padding:18px 0 6px"><b style="font-size:13px;letter-spacing:0.1em">PRÓXIMO</b><span class="n" style="font-size:13px;color:#5F646C">12</span></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #14161A;padding:18px 0 6px"><b style="font-size:13px;letter-spacing:0.1em">DEPOIS</b><span class="n" style="font-size:13px;color:#5F646C">31</span></div>
+<span style="font-size:13px;color:#5F646C;padding-top:10px">Mover: arrastar ou teclas 1 · 2 · 3 na linha.</span>
+</div>
+</section>
+<section style="display:grid;grid-template-columns:3fr 4.5fr 4.5fr;column-gap:32px;border-bottom:1px solid #C9CAC4;padding:40px 0">
+<div><h2 style="margin:0 0 8px;font-size:24px;font-weight:700;font-stretch:80%">Controles</h2><p style="margin:0;font-size:15px;line-height:1.5;color:#5F646C">Botão em tinta, raio 2px, 44px de altura. Campo com linha de base e foco sólido.</p></div>
+<div class="hoje" style="display:flex;flex-wrap:wrap;gap:10px;align-content:flex-start">
+<span style="background:#0000BE;color:#FFFFFF;border-radius:14px;padding:10px 16px;font-size:14px;font-weight:700">+ Adicionar tarefa</span>
+<span style="border:2px solid #0000BE;color:#0000BE;border-radius:14px;padding:8px 14px;font-size:14px;font-weight:700">↓ Exportar CSV</span>
+<span style="border:1px solid #C8CCDA;border-radius:14px;padding:10px 14px;font-size:14px;color:#8A8FA3;width:220px">Buscar por tarefa…</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;gap:12px;flex-wrap:wrap">
+<button style="font-family:inherit;font-size:15px;font-weight:600;background:#14161A;color:#FFFFFF;border:0;border-radius:2px;padding:0 18px;height:44px">Nova tarefa</button>
+<button style="font-family:inherit;font-size:15px;font-weight:600;background:transparent;color:#14161A;border:1px solid #14161A;border-radius:2px;padding:0 18px;height:44px">Exportar CSV</button>
+<button style="font-family:inherit;font-size:15px;font-weight:600;background:transparent;color:#14161A;border:0;text-decoration:underline;padding:0 6px;height:44px">Cancelar</button>
+</div>
+<label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;letter-spacing:0.06em">PRAZO
+<input value="18/12/2026" style="font-family:inherit;font-size:16px;height:44px;border:0;border-bottom:2px solid #14161A;background:#FFFFFF;padding:0 10px;outline:2px solid #14161A;outline-offset:2px;border-radius:2px;width:220px"></label>
+<div style="display:grid;grid-template-columns:26px 1fr auto;align-items:center;padding:10px 12px;background:#FFFFFF;box-shadow:inset 3px 0 0 #14161A;font-size:15px"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><circle cx="8" cy="8" r="6" fill="none" stroke="#14161A" stroke-width="1.6"/><path d="M8 2 A6 6 0 0 0 8 14 Z" fill="#14161A"/></svg><span>Linha selecionada: fundo folha + fio à esquerda</span><span class="n" style="font-size:13px">18/12</span></div>
+<span style="font-size:13px;color:#5F646C">Foco: contorno sólido de 2px com vão de 2px. Alvo mínimo 44px.</span>
+</div>
+</section>
+<section style="display:grid;grid-template-columns:3fr 4.5fr 4.5fr;column-gap:32px;padding:40px 0">
+<div><h2 style="margin:0 0 8px;font-size:24px;font-weight:700;font-stretch:80%">Navegação</h2><p style="margin:0;font-size:15px;line-height:1.5;color:#5F646C">Seis destinos, cada um com a pendência que o chama. Anotações e busca no rodapé.</p></div>
+<div class="hoje" style="background:#0000BE;color:#FFFFFF;border-radius:0;padding:16px;display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;max-width:260px">
+<span style="font-size:10px;letter-spacing:0.1em;opacity:0.8">DIREÇÃO</span>
+<span style="background:rgba(255,255,255,0.14);border-radius:10px;padding:8px 10px">▦ Painel</span><span style="padding:4px 10px">◎ Objetivos</span><span style="padding:4px 10px">⌂ Iniciativas</span><span style="padding:4px 10px">⊞ Priorização</span>
+<span style="font-size:10px;letter-spacing:0.1em;opacity:0.8;padding-top:6px">RISCO</span><span style="padding:4px 10px">△ Riscos</span>
+<span style="font-size:10px;letter-spacing:0.1em;opacity:0.8;padding-top:6px">EXECUÇÃO</span><span style="padding:4px 10px">☑ Tarefas</span><span style="padding:4px 10px">⚇ Pessoas</span><span style="padding:4px 10px">▤ Anotações</span>
+</div>
+<nav style="max-width:320px;border-top:2px solid #14161A;display:flex;flex-direction:column;font-size:15px">
+<a href="#" style="display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 12px 12px;border-bottom:1px solid #C9CAC4;text-decoration:none;font-weight:700;box-shadow:inset 3px 0 0 #14161A;"><span>Painel</span><span style="font-size:13px;color:#A8360A;font-weight:600;">94 elos soltos</span></a><a href="#" style="display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 12px 12px;border-bottom:1px solid #C9CAC4;text-decoration:none;"><span>Objetivos</span><span style="font-size:13px;color:#5F646C;">6</span></a><a href="#" style="display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 12px 12px;border-bottom:1px solid #C9CAC4;text-decoration:none;"><span>Iniciativas</span><span style="font-size:13px;color:#A8360A;font-weight:600;">9 paradas</span></a><a href="#" style="display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 12px 12px;border-bottom:1px solid #C9CAC4;text-decoration:none;"><span>Riscos</span><span style="font-size:13px;color:#A8360A;font-weight:600;">12 sem tratamento</span></a><a href="#" style="display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 12px 12px;border-bottom:1px solid #C9CAC4;text-decoration:none;"><span>Tarefas</span><span style="font-size:13px;color:#A8360A;font-weight:600;">3 atrasadas</span></a><a href="#" style="display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 12px 12px;border-bottom:1px solid #C9CAC4;text-decoration:none;"><span>Pessoas</span><span style="font-size:13px;color:#5F646C;">12</span></a>
+<span style="padding:14px 0 0 12px;font-size:14px;color:#5F646C">Anotações · Buscar (Ctrl K)</span>
+</nav>
+</section>
+
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2260}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

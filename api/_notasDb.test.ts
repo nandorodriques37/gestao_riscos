@@ -115,6 +115,38 @@ describe('validarNota', () => {
     expect(validarNota({ conteudo: embutida }, atual)).toMatch(/não pertence/);
   });
 
+  it('aceita o chip de tarefa dentro do documento (nó inline qualquer)', () => {
+    const chip = { type: 'tarefaChip', attrs: { tarefaId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', dono: 'Ana' } };
+    const item = { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ligar para o fornecedor ' }, chip] }] }] };
+    expect(validarNota({ conteudo: doc(item) }, atual)).toBeNull();
+  });
+
+  it('valida a ligação da página: tipo e registro andam juntos', () => {
+    const id = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    expect(validarNota({ vinculo_tipo: 'risco', vinculo_id: id }, atual)).toBeNull();
+    expect(validarNota({ vinculo_tipo: '', vinculo_id: null }, atual)).toBeNull();
+    expect(validarNota({ vinculo_tipo: 'tarefa', vinculo_id: id }, atual)).toMatch(/Tipo/);
+    expect(validarNota({ vinculo_tipo: 'risco', vinculo_id: 'x' }, atual)).toMatch(/Registro/);
+    expect(validarNota({ vinculo_tipo: 'risco' }, atual)).toMatch(/precisa/);
+    // PATCH parcial soma ao que a página já tem.
+    const ligada = { ...atual, vinculo_tipo: 'objetivo', vinculo_id: id } as Nota;
+    expect(validarNota({ vinculo_tipo: 'iniciativa' }, ligada)).toBeNull();
+    expect(validarNota({ vinculo_tipo: '' }, ligada)).toMatch(/precisa/);
+  });
+
+  it('grava e limpa a ligação, e a migração aditiva é idempotente', async () => {
+    const id = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    const n = await novaNota();
+    expect(n).toMatchObject({ vinculo_tipo: '', vinculo_id: null });
+    const ok = await notas.update(sql, n.id, { vinculo_tipo: 'iniciativa', vinculo_id: id }, n.version);
+    expect(ok).toMatchObject({ status: 'ok', item: { vinculo_tipo: 'iniciativa', vinculo_id: id } });
+    await ensureTudo(sql, { semear: false });
+    expect(await validarEntidade(sql, 'notas', { vinculo_tipo: 'risco', vinculo_id: 'x' }, n)).toMatch(/Registro/);
+    const v = ok.status === 'ok' ? ok.item.version : 0;
+    const limpa = await notas.update(sql, n.id, { vinculo_tipo: '', vinculo_id: null }, v);
+    expect(limpa).toMatchObject({ status: 'ok', item: { vinculo_tipo: '', vinculo_id: null } });
+  });
+
   it('é a regra que validarEntidade aplica a notas', async () => {
     expect(await validarEntidade(sql, 'notas', { conteudo: 'x' }, null)).toMatch(/inválido/);
   });

@@ -5,6 +5,9 @@ import { useSessionState } from '../../hooks/useSessionState';
 import { EmptyState } from '../common/EmptyState';
 import { filtrarNotas, ordenarNotas, tituloDaAba, type RecorteNotas } from '../../lib/notas';
 import { gravarZoomNota, lerZoomNota, type ZoomNota } from '../../lib/zoomNota';
+import { paginasRepetidas, planoDeJuntar } from '../../lib/notasRepetidas';
+import type { AlvoVinculo } from '../../lib/vinculoNota';
+import type { ContextoTarefasNota } from './TarefasNotaContext';
 import { ListaNotas } from './ListaNotas';
 import { ESPERA_AO_SAIR, PaginaNota } from './PaginaNota';
 
@@ -40,6 +43,13 @@ export interface AnotacoesTabProps {
   abaixo: string | null;
   /** Abre uma página na metade de baixo (ou a fecha, com `null`). Pelos guards, como `onSelecionar`. */
   onSelecionarAbaixo: (id: string | null, opcoes?: { substituir?: boolean }) => Promise<boolean>;
+  /**
+   * O trabalho da casa: dá estado vivo ao chip de tarefa e habilita "→ tarefa".
+   * Opcional — sem ele a aba é só de texto.
+   */
+  tarefas?: ContextoTarefasNota | null;
+  /** Objetivos, iniciativas e riscos a que uma página pode se ligar. Sem a prop, a ligação não é oferecida. */
+  alvos?: readonly AlvoVinculo[];
 }
 
 /**
@@ -115,7 +125,7 @@ function vizinha(ordem: readonly Nota[], id: string): string | null {
 
 
 export function AnotacoesTab({
-  notas, autor, onPedirNome, selecionada, onSelecionar, abaixo, onSelecionarAbaixo,
+  notas, autor, onPedirNome, selecionada, onSelecionar, abaixo, onSelecionarAbaixo, tarefas = null, alvos,
 }: AnotacoesTabProps) {
   const lista = notas.notas;
   const agora = useAgora();
@@ -353,6 +363,18 @@ export function AnotacoesTab({
   /* Render                                                                  */
   /* ---------------------------------------------------------------------- */
 
+  // Gêmeas pelo título, sobre TODAS as páginas (a busca esconde linha, não repetição).
+  const gemeas = useMemo(() => paginasRepetidas(lista), [lista]);
+
+  /** "Juntar" só abre as duas lado a lado; nada é copiado nem apagado. */
+  function juntar(id: string, outraId: string) {
+    const plano = planoDeJuntar({ cima: abertaId, baixo: abaixoId }, id, outraId);
+    void (async () => {
+      if (plano.cima && !(await onSelecionar(plano.cima))) return;
+      if (plano.baixo) await onSelecionarAbaixo(plano.baixo);
+    })();
+  }
+
   /** A página pedida não veio porque a releitura não chegou ao servidor — não porque ela não existe. */
   const semRedeParaConferir = inexistente && notas.semConexao;
   const erroDoHook = notas.error && !comFaixa && !semRedeParaConferir && naoSalvasFora.length === 0 ? notas.error : null;
@@ -428,6 +450,9 @@ export function AnotacoesTab({
             onAbrirAbaixo={larga ? id => void onSelecionarAbaixo(id) : undefined}
             agora={agora}
             carregando={notas.loading || procurando}
+            alvos={alvos}
+            gemeas={gemeas}
+            onJuntar={larga ? juntar : undefined}
           />
 
           {/* Dividida, cada metade tem metade da altura e rola sozinha. */}
@@ -478,6 +503,8 @@ export function AnotacoesTab({
                 onErro={setErroCriar}
                 onFaixa={setFaixaEmCima}
                 painel="nota"
+                tarefas={tarefas}
+                alvos={alvos}
               />
             </div>
             {dividida && (
@@ -510,6 +537,8 @@ export function AnotacoesTab({
                   onErro={setErroCriar}
                   onFaixa={setFaixaEmbaixo}
                   painel="notaAbaixo"
+                  tarefas={tarefas}
+                  alvos={alvos}
                   onFechar={() => void onSelecionarAbaixo(null)}
                 />
               </div>

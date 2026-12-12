@@ -11,6 +11,7 @@ import type { ModoRisco } from '../../types';
  */
 
 const MODOS: { modo: ModoRisco; label: string; ajuda: string }[] = [
+  { modo: 'fila', label: 'Fila', ajuda: 'A decisão: cada risco no seu estado, com a ação que falta.' },
   { modo: 'tabela', label: 'Tabela', ajuda: 'O cadastro: uma linha por risco, editável.' },
   { modo: 'rastro', label: 'Rastro', ajuda: 'O tratamento: o que foi feito e o que já pode ser fechado.' },
   { modo: 'analise', label: 'Análise', ajuda: 'A distribuição: heatmap, criticidade, área, rotina e recurso.' },

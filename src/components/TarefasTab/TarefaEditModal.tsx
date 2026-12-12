@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom';
 import type { Task, TaskAttachment } from '../../types';
 import type { VinculoDaLinha } from '../../lib/taskRows';
 import type { TaskSaveStatus } from '../../hooks/useTasks';
-import { computeGUT, gutTier, prioridadeLabel } from '../../lib/taskCalculations';
+import { FILAS, LIMITE_AGORA } from '../../lib/filaTarefas';
+import { ROTULO_FILA } from '../../lib/filaRotulos';
+import { temErros, validarNovaTarefa, type ErrosDaNovaTarefa } from '../../lib/tarefaNova';
 import { AnexosEditor } from './AnexosEditor';
 import { useBloqueioDeRolagem } from '../../hooks/useBloqueioDeRolagem';
 
@@ -21,11 +23,18 @@ const SAVE_STATUS_TEXT: Record<TaskSaveStatus, string> = {
 
 interface TarefaEditModalProps {
   task: Task;
+  /**
+   * Criação por rascunho: o modal abre com a tarefa em branco e SÓ cria a linha
+   * no banco ao confirmar. Título, dono e prazo são obrigatórios (rotina e
+   * mitigação, que nascem em outro lugar, ficam isentas). Sem `taskId` — a
+   * imagem só pode ser anexada a uma tarefa que já existe.
+   */
+  criar?: boolean;
   /** Id da tarefa no banco — os anexos são gravados por endpoint próprio. */
-  taskId: string;
-  version: number;
+  taskId?: string;
+  version?: number;
   error?: string | null;
-  anexos: TaskAttachment[];
+  anexos?: TaskAttachment[];
   saveStatus?: TaskSaveStatus;
   /**
    * Grava o rascunho. O nome do dono vai JUNTO, e não por uma chamada própria:
@@ -35,9 +44,9 @@ interface TarefaEditModalProps {
    */
   onCommit: (patch: Partial<Task>, donoNome?: string, version?: number) => Promise<boolean>;
   onClose: () => void;
-  onDelete: () => void;
-  onAddAnexo: (file: File) => Promise<void>;
-  onRemoveAnexo: (anexoId: string) => Promise<void>;
+  onDelete?: () => void;
+  onAddAnexo?: (file: File) => Promise<void>;
+  onRemoveAnexo?: (anexoId: string) => Promise<void>;
   tipoOptions: string[];
   responsavelOptions: string[];
   /** Preenchido quando esta linha é mitigação de um risco. */
@@ -54,12 +63,8 @@ const STATUS_SELECT_OPTIONS: { value: string; label: string }[] = [
   { value: 'Cancelada', label: 'Cancelada' },
 ];
 
-function numOrNull(value: string): number | null {
-  return value === '' ? null : parseFloat(value);
-}
-
 export function TarefaEditModal({
-  task, taskId, version, error, anexos, saveStatus, onCommit, onClose, onDelete,
+  task, criar = false, taskId, version, error, anexos, saveStatus, onCommit, onClose, onDelete,
   onAddAnexo, onRemoveAnexo, tipoOptions, responsavelOptions,
   vinculo = null, dono = '',
 }: TarefaEditModalProps) {
@@ -78,18 +83,36 @@ export function TarefaEditModal({
   const busy = useRef(false);
   const [falha, setFalha] = useState('');
   const [dirty, setDirty] = useState(false);
-  const gut = computeGUT(draft);
-  const prioridade = prioridadeLabel(gut);
+  const [erros, setErros] = useState<ErrosDaNovaTarefa>({});
   const cardRef = useRef<HTMLDivElement>(null);
 
   function setField(patch: Partial<Task>) {
     setDraft(d => ({ ...d, ...patch }));
     setDirty(true);
+    // O aviso do campo some quando a pessoa mexe nele.
+    setErros(e => {
+      const resto = { ...e };
+      if ('tarefa' in patch) delete resto.tarefa;
+      if ('prazo' in patch) delete resto.prazo;
+      return resto;
+    });
   }
 
   async function commit(): Promise<boolean> {
     if (busy.current) return false;
-    if (!dirty) return true;
+    if (!dirty && !criar) return true;
+    if (criar) {
+      const achados = validarNovaTarefa(draft, donoNome);
+      setErros(achados);
+      if (temErros(achados)) {
+        setFalha('');
+        // Leva o foco ao primeiro campo com problema: sem isso, quem usa
+        // teclado ou leitor de tela não sabe que o botão não fez nada.
+        const primeiro = achados.tarefa ? 'campo-tarefa' : achados.dono ? 'campo-dono' : 'campo-prazo';
+        cardRef.current?.querySelector<HTMLElement>(`#${primeiro}`)?.focus();
+        return false;
+      }
+    }
     busy.current = true; setSalvando(true); setFalha('');
     try {
       const patch: Partial<Task> = {};
@@ -100,7 +123,7 @@ export function TarefaEditModal({
       const mudouDono = donoNome.trim() !== baseDono.trim();
       const ok = await onCommit(patch, mudouDono ? donoNome.trim() : undefined, baseVersion);
       if (!ok) { setFalha('Não foi possível salvar. Seu rascunho foi mantido.'); return false; }
-      setBaseTask(draft); setBaseDono(donoNome); setBaseVersion(v => v + 1); setDirty(false); return true;
+      setBaseTask(draft); setBaseDono(donoNome); setBaseVersion(v => (v ?? 0) + 1); setDirty(false); return true;
     } catch (err) { setFalha(err instanceof Error ? err.message : 'Falha ao salvar.'); return false; }
     finally { busy.current = false; setSalvando(false); }
   }
@@ -113,7 +136,7 @@ export function TarefaEditModal({
       rotuloConfirmar: 'Descartar e recarregar',
       rotuloManter: 'Continuar editando',
     }))) return;
-    setDraft(task); setBaseTask(task); setDonoNome(dono); setBaseDono(dono); setBaseVersion(version); setDirty(false); setFalha('');
+    setErros({}); setDraft(task); setBaseTask(task); setDonoNome(dono); setBaseDono(dono); setBaseVersion(version); setDirty(false); setFalha('');
   }
 
   useEffect(() => {
@@ -157,17 +180,19 @@ export function TarefaEditModal({
         className="modal-card modal-card--editor"
         role="dialog"
         aria-modal="true"
-        aria-label="Editar tarefa"
+        aria-label={criar ? 'Nova tarefa' : 'Editar tarefa'}
         onClick={e => e.stopPropagation()}
         onKeyDown={handleTrapKeyDown}
       >
         <div className="modal-header">
           <div>
-            <div className="modal-title">Editar tarefa</div>
+            <div className="modal-title">{criar ? 'Nova tarefa' : 'Editar tarefa'}</div>
             <div className={`modal-subtitle${saveStatus ? ` modal-subtitle-${saveStatus}` : ''}`} role="status" aria-live="polite">
-              {saveStatus
-                ? SAVE_STATUS_TEXT[saveStatus]
-                : dirty ? 'Alterações não salvas' : 'Sem alterações pendentes'}
+              {criar
+                ? 'Rascunho — a tarefa só é criada quando você confirmar'
+                : saveStatus
+                  ? SAVE_STATUS_TEXT[saveStatus]
+                  : dirty ? 'Alterações não salvas' : 'Sem alterações pendentes'}
             </div>
           </div>
           <button className="modal-close" onClick={requestClose}>×</button>
@@ -204,8 +229,14 @@ export function TarefaEditModal({
               </div>
             </div>
             <div className="modal-bloco">
-              <div className="modal-field-label">Tarefa</div>
-              <textarea className="modal-textarea" rows={2} value={draft.tarefa} onChange={e => setField({ tarefa: e.target.value })} />
+              <label className="modal-field-label" htmlFor="campo-tarefa">Tarefa</label>
+              <textarea
+                id="campo-tarefa" className="modal-textarea" rows={2} value={draft.tarefa}
+                aria-invalid={erros.tarefa ? true : undefined}
+                aria-describedby={erros.tarefa ? 'erro-tarefa' : undefined}
+                onChange={e => setField({ tarefa: e.target.value })}
+              />
+              {erros.tarefa && <div id="erro-tarefa" className="campo-erro" role="alert">{erros.tarefa}</div>}
             </div>
             <div className="modal-bloco">
               <div className="modal-field-label">Detalhes</div>
@@ -213,70 +244,39 @@ export function TarefaEditModal({
             </div>
           </div>
 
-          <div>
-            <div className="modal-section-title">Priorização GUT</div>
-            <div className="modal-grid-4">
-              <div>
-                <div className="modal-field-label">Gravidade (1-5)</div>
-                <input
-                  className="modal-input" type="number" min={1} max={5} step={1}
-                  value={draft.g ?? ''}
-                  onChange={e => setField({ g: numOrNull(e.target.value) })}
-                />
-              </div>
-              <div>
-                <div className="modal-field-label">Urgência (1-5)</div>
-                <input
-                  className="modal-input" type="number" min={1} max={5} step={1}
-                  value={draft.u ?? ''}
-                  onChange={e => setField({ u: numOrNull(e.target.value) })}
-                />
-              </div>
-              <div>
-                <div className="modal-field-label">Tendência (1-5)</div>
-                <input
-                  className="modal-input" type="number" min={1} max={5} step={1}
-                  value={draft.t ?? ''}
-                  onChange={e => setField({ t: numOrNull(e.target.value) })}
-                />
-              </div>
-              <div>
-                <div className="modal-field-label">GUT</div>
-                <div className="tier-chip-lg" data-tier={gutTier(gut)}>
-                  <span className="tier-dot" />
-                  {gut ?? '—'}{prioridade ? ` · ${prioridade}` : ''}
-                </div>
-              </div>
+          {/* Imagem sobe na hora, não no "Salvar" — e precisa de uma tarefa que já exista. */}
+          {!criar && taskId && onAddAnexo && onRemoveAnexo && (
+            <div>
+              <div className="modal-section-title">Imagens anexadas</div>
+              <AnexosEditor
+                taskId={taskId}
+                anexos={anexos ?? []}
+                onAdd={onAddAnexo}
+                onRemove={onRemoveAnexo}
+              />
             </div>
-          </div>
-
-          <div>
-            {/* Fora do rascunho local: imagem sobe na hora, não no "Salvar". */}
-            <div className="modal-section-title">Imagens anexadas</div>
-            <AnexosEditor
-              taskId={taskId}
-              anexos={anexos}
-              onAdd={onAddAnexo}
-              onRemove={onRemoveAnexo}
-            />
-          </div>
+          )}
 
           <div>
             <div className="modal-section-title">Gestão e Acompanhamento</div>
             <div className="modal-grid-3">
               <div>
-                <div className="modal-field-label">Responsável</div>
+                <label className="modal-field-label" htmlFor="campo-dono">Responsável</label>
                 {/* Nome que vira pessoa: casa com uma ficha existente ou
                     cadastra uma nova ao salvar. Vale para tarefa livre e para
                     mitigação — desde que dono virou um só, não há dois lugares
                     para editar a mesma coisa. */}
                 <input
+                  id="campo-dono"
                   className="modal-input"
                   list="dl-responsavel-tarefa"
                   value={donoNome}
                   placeholder="Quem"
-                  onChange={e => { setDonoNome(e.target.value); setDirty(true); }}
+                  aria-invalid={erros.dono ? true : undefined}
+                  aria-describedby={erros.dono ? 'erro-dono' : undefined}
+                  onChange={e => { setDonoNome(e.target.value); setDirty(true); setErros(x => ({ ...x, dono: undefined })); }}
                 />
+                {erros.dono && <div id="erro-dono" className="campo-erro" role="alert">{erros.dono}</div>}
               </div>
               <div>
                 <div className="modal-field-label">Status</div>
@@ -285,9 +285,12 @@ export function TarefaEditModal({
                 </select>
               </div>
               <div>
-                <div className="modal-field-label">Prazo</div>
+                <label className="modal-field-label" htmlFor="campo-prazo">Prazo</label>
                 <input
+                  id="campo-prazo"
                   type="date"
+                  aria-invalid={erros.prazo ? true : undefined}
+                  aria-describedby={erros.prazo ? 'erro-prazo' : undefined}
                   className="modal-input"
                   value={draft.prazo ?? ''}
                   onChange={e => setField({ prazo: e.target.value || null })}
@@ -295,6 +298,21 @@ export function TarefaEditModal({
                   title={vinculo?.rotina ? 'Controle contínuo não tem prazo' : undefined}
                 />
                 {vinculo?.rotina && <div className="modal-field-hint">Controle contínuo — sem prazo.</div>}
+                {erros.prazo && <div id="erro-prazo" className="campo-erro" role="alert">{erros.prazo}</div>}
+              </div>
+            </div>
+            <div className="modal-grid-3 modal-bloco">
+              <div>
+                <label className="modal-field-label" htmlFor="campo-fila">Fila</label>
+                <select
+                  id="campo-fila" className="modal-input" value={draft.fila}
+                  onChange={e => setField({ fila: e.target.value as Task['fila'] })}
+                >
+                  {FILAS.map(f => <option key={f} value={f}>{ROTULO_FILA[f]}</option>)}
+                </select>
+                <div className="modal-field-hint">
+                  No máximo {LIMITE_AGORA} no Agora por pessoa, e só com dono.
+                </div>
               </div>
             </div>
             <div className="modal-bloco">
@@ -306,11 +324,19 @@ export function TarefaEditModal({
         </div>
 
         <div className="modal-footer">
-          <button className="modal-btn-delete" disabled={salvando} onClick={onDelete}>Excluir tarefa</button>
+          {!criar && <button className="modal-btn-delete" disabled={salvando} onClick={onDelete}>Excluir tarefa</button>}
           <div className="modal-footer-actions">
             <button className="btn btn-ghost" onClick={requestClose}>Cancelar</button>
-            <button className="modal-btn-save" onClick={() => { void commit(); }} disabled={!dirty || salvando}>{salvando ? 'Salvando…' : 'Salvar'}</button>
-            <button className="modal-btn-done" disabled={salvando} onClick={() => { void commit().then(ok => { if (ok) onClose(); }); }}>Salvar e fechar</button>
+            {criar ? (
+              <button className="modal-btn-done" disabled={salvando} onClick={() => { void commit().then(ok => { if (ok) onClose(); }); }}>
+                {salvando ? 'Criando…' : 'Criar tarefa'}
+              </button>
+            ) : (
+              <>
+                <button className="modal-btn-save" onClick={() => { void commit(); }} disabled={!dirty || salvando}>{salvando ? 'Salvando…' : 'Salvar'}</button>
+                <button className="modal-btn-done" disabled={salvando} onClick={() => { void commit().then(ok => { if (ok) onClose(); }); }}>Salvar e fechar</button>
+              </>
+            )}
           </div>
         </div>
       </div>

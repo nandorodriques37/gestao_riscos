@@ -84,6 +84,9 @@ export async function ensureColunasDeVinculo(sql: Sql): Promise<void> {
     ['prazo', 'date'],
     ['indicador_sucesso', "text not null default ''"],
     ['triagem', "text not null default ''"],
+    // Fila de execução. A regra de "no máximo 3 no Agora" é do servidor
+    // (`checarAgora`); aqui só o domínio da coluna.
+    ['fila', "text not null default 'depois' check (fila in ('agora', 'proximo', 'depois'))"],
   ];
   for (const [nome, tipo] of colunas) {
     await sql(`alter table tasks add column if not exists ${nome} ${tipo}`);
@@ -150,7 +153,7 @@ export async function unificarTrabalho(sql: Sql): Promise<ResultadoUnificacao> {
 
   const copiadas = await sql(`
     insert into tasks (
-      id, position, tipo, tarefa, detalhes, g, u, t, status, responsavel, obs,
+      id, position, tipo, tarefa, detalhes, status, responsavel, obs,
       risco_id, iniciativa_id, dono_id, prazo, indicador_sucesso, triagem,
       created_at, updated_at, version
     )
@@ -158,7 +161,7 @@ export async function unificarTrabalho(sql: Sql): Promise<ResultadoUnificacao> {
       a.id,
       (select coalesce(max(position), -1) from tasks)
         + row_number() over (order by a.position asc, a.created_at asc),
-      '', a.descricao, '', null, null, null,
+      '', a.descricao, '',
       case a.status
         when 'aberta'       then 'A fazer'
         when 'em_andamento' then 'Em andamento'

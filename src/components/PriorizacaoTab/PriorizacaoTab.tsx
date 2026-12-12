@@ -10,6 +10,8 @@ import { RankedList } from './RankedList';
 import { ResourceSummary } from './ResourceSummary';
 import { TierColorLegend } from '../GraficosTab/TierColorLegend';
 import { Insight } from '../common/Insight';
+import { FaltamDados } from '../common/FaltamDados';
+import { faltamDadosDaPriorizacao } from '../../lib/faltamDados';
 import { formatarNumero, plural } from '../../lib/portfolioLabels';
 
 interface PriorizacaoTabProps {
@@ -28,7 +30,8 @@ export function PriorizacaoTab({
   records, iniciativas, objetivos, pessoas, onAbrirIniciativa,
 }: PriorizacaoTabProps) {
   const [prioStatusFilter, setPrioStatusFilter] = useState<StatusFilterValue>('Todos');
-  const [selectedRank, setSelectedRank] = useState<number | null>(null);
+  // Ranks destacados: um (clique na lista) ou todos do mesmo ponto (bolha com contagem).
+  const [selectedRanks, setSelectedRanks] = useState<number[] | null>(null);
   const [selectedQuadrant, setSelectedQuadrant] = useState<Quadrant | null>(null);
 
   const dosRiscos = useMemo(() => buildActionable(records), [records]);
@@ -50,6 +53,7 @@ export function PriorizacaoTab({
   const actionableAll = fonteEfetiva === 'riscos' ? dosRiscos : dasIniciativas;
   const prioTotalCount = actionableAll.length;
   const substantivo = fonteEfetiva === 'riscos' ? 'ações' : 'iniciativas';
+  const unidade = fonteEfetiva === 'riscos' ? 'ação' : 'iniciativa';
 
   const actionable = useMemo(
     () => (prioStatusFilter === 'Todos' ? actionableAll : actionableAll.filter(x => normStatus(x.item.status) === prioStatusFilter)),
@@ -60,14 +64,18 @@ export function PriorizacaoTab({
   const ranked = useMemo(() => actionable.slice().sort((a, b) => b.prioriz - a.prioriz), [actionable]);
 
   const matrixPoints = useMemo(
-    () => buildMatrixPoints(ranked, selectedRank, selectedQuadrant),
-    [ranked, selectedRank, selectedQuadrant],
+    () => buildMatrixPoints(ranked, selectedRanks, selectedQuadrant),
+    [ranked, selectedRanks, selectedQuadrant],
   );
   const matrixList = useMemo(() => buildRankedList(ranked), [ranked]);
 
   const { matrixListFiltered, matrixListTitle } = useMemo(() => {
-    if (selectedRank != null) {
-      return { matrixListFiltered: matrixList.filter(it => it.rankIndex === selectedRank), matrixListTitle: 'Ação selecionada' };
+    if (selectedRanks != null) {
+      const n = selectedRanks.length;
+      return {
+        matrixListFiltered: matrixList.filter(it => selectedRanks.includes(it.rankIndex)),
+        matrixListTitle: n === 1 ? `${unidade[0].toUpperCase()}${unidade.slice(1)} selecionada` : `${n} ${substantivo} no mesmo ponto`,
+      };
     }
     if (selectedQuadrant != null) {
       const filtered = matrixList.filter(it => it.quadrant === selectedQuadrant);
@@ -77,13 +85,13 @@ export function PriorizacaoTab({
       };
     }
     return { matrixListFiltered: matrixList, matrixListTitle: 'Ranking de priorização' };
-  }, [matrixList, selectedRank, selectedQuadrant, substantivo]);
+  }, [matrixList, selectedRanks, selectedQuadrant, substantivo, unidade]);
 
-  const matrixFilterActive = selectedRank != null || selectedQuadrant != null;
+  const matrixFilterActive = selectedRanks != null || selectedQuadrant != null;
 
   /** Iniciativa por trás do item destacado — o ranking leva ao detalhe dela. */
-  const iniciativaSelecionada = selectedRank != null
-    ? ranked[selectedRank]?.iniciativaId ?? null
+  const iniciativaSelecionada = selectedRanks?.length === 1
+    ? ranked[selectedRanks[0]]?.iniciativaId ?? null
     : null;
 
   // Ganho rápido = alto impacto, baixo esforço. É o que o título afirma e o
@@ -94,22 +102,25 @@ export function PriorizacaoTab({
     [ranked],
   );
   const lider = ranked[0];
-  const unidade = fonteEfetiva === 'riscos' ? 'ação' : 'iniciativa';
 
   const priorityGroups = useMemo(() => buildPriorityGroups(actionable), [actionable]);
 
-  function handleRankClick(rankIndex: number) {
-    setSelectedRank(cur => (cur === rankIndex ? null : rankIndex));
+  function handleBubbleClick(ranks: number[]) {
+    setSelectedRanks(cur => (cur && cur.length === ranks.length && cur.every((r, i) => r === ranks[i]) ? null : ranks));
     setSelectedQuadrant(null);
+  }
+
+  function handleRankClick(rankIndex: number) {
+    handleBubbleClick([rankIndex]);
   }
 
   function handleQuadrantClick(q: Quadrant) {
     setSelectedQuadrant(cur => (cur === q ? null : q));
-    setSelectedRank(null);
+    setSelectedRanks(null);
   }
 
   function clearMatrixFilter() {
-    setSelectedRank(null);
+    setSelectedRanks(null);
     setSelectedQuadrant(null);
   }
 
@@ -173,7 +184,7 @@ export function PriorizacaoTab({
           <div>
             <div className="section-title">Matriz Esforço × Impacto</div>
             <div className="section-subtitle">
-              Número = ranking de priorização · Tamanho = gravidade · Cor = nível de priorização · Clique para destacar
+              Número = ranking · Selo = itens no mesmo ponto · Tamanho = gravidade · Cor = nível de priorização · Clique para destacar
             </div>
           </div>
           <div className="actions-row">
@@ -193,7 +204,7 @@ export function PriorizacaoTab({
           <QuadrantMatrix
             points={matrixPoints}
             selectedQuadrant={selectedQuadrant}
-            onBubbleClick={handleRankClick}
+            onBubbleClick={handleBubbleClick}
             onQuadrantClick={handleQuadrantClick}
             hoverRank={hoverRank}
             onHover={setHoverRank}
@@ -202,7 +213,7 @@ export function PriorizacaoTab({
             items={matrixListFiltered}
             title={matrixListTitle}
             filterActive={matrixFilterActive}
-            selectedRank={selectedRank}
+            selectedRanks={selectedRanks}
             onItemClick={handleRankClick}
             onClearFilter={clearMatrixFilter}
             hoverRank={hoverRank}
@@ -216,6 +227,17 @@ export function PriorizacaoTab({
           {ganhosRapidos > 0 && <><b>{plural(ganhosRapidos, `${unidade} de alto impacto e baixo esforço`, `${substantivo} de alto impacto e baixo esforço`)}</b> {ganhosRapidos === 1 ? 'lidera' : 'lideram'} a fila. </>}
           Comece por <b>{lider.item.rotulo}</b>, com prioridade <b>{formatarNumero(lider.prioriz, 2)}</b>.
         </Insight>
+      )}
+
+      {fonteEfetiva === 'iniciativas' && (
+        <FaltamDados
+          titulo="Faltam dados para a matriz"
+          apoio="Iniciativa sem esforço ou sem impacto não tem ponto no gráfico. Cada linha abre a primeira que falta."
+          itens={faltamDadosDaPriorizacao(iniciativas).map(f => ({
+            rotulo: f.rotulo, feitos: f.feitos, total: f.total,
+            onAbrir: f.ids[0] ? () => onAbrirIniciativa(f.ids[0]) : undefined,
+          }))}
+        />
       )}
 
       <ResourceSummary

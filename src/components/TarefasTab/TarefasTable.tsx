@@ -1,12 +1,12 @@
-import type { ColWidths, Density, TaskSortKey } from '../../types';
+import type { ColWidths, Density, Pessoa, TaskSortKey } from '../../types';
 import type { EnrichedTaskRow } from '../../lib/taskRows';
 import { TASK_COLUMNS } from './columns';
 import { TarefasTableRow } from './TarefasTableRow';
 import { onActivateKey } from '../../lib/a11y';
 import { EmptyState } from '../common/EmptyState';
 import { TarefaCardList } from './TarefaCardList';
-import type { GrupoDono } from '../../lib/agrupamentoDono';
-import { GrupoCabecalho } from './GrupoCabecalho';
+import { GrupoCabecalho, type GrupoLista } from './GrupoCabecalho';
+import type { AoDeclararDono, AoMudarFila } from './FilaControles';
 
 interface TarefasTableProps {
   rows: EnrichedTaskRow[];
@@ -21,8 +21,14 @@ interface TarefasTableProps {
   emptyMessage?: string;
   emptyHint?: string;
   density: Density;
-  /** Presente = Lista agrupada por responsável. Ausente = a tabela de sempre. */
-  grupos?: GrupoDono[] | null;
+  /** Presente = Lista agrupada (por fila ou por responsável). Ausente = a tabela de sempre. */
+  grupos?: GrupoLista[] | null;
+  /** Só o agrupamento por responsável tira a coluna Responsável: o cabeçalho já diz quem é. */
+  porResponsavel?: boolean;
+  /** Troca de fila e declaração de dono, direto na linha. */
+  onFila: AoMudarFila;
+  onDono: AoDeclararDono;
+  pessoas: readonly Pessoa[];
   /** ids dos grupos recolhidos. */
   fechados?: readonly string[];
   onToggleGrupo?: (id: string) => void;
@@ -48,11 +54,12 @@ function startColResize(e: React.MouseEvent, id: string, startWidth: number, onW
 
 export function TarefasTable({
   rows, colWidths, onColWidthChange, sortKey, sortDir, onSort, onOpenEdit, onToggleConcluida, onDeleteRow,
-  emptyMessage, emptyHint, density, grupos = null, fechados = [], onToggleGrupo = () => {},
+  emptyMessage, emptyHint, density, grupos = null, porResponsavel = false, fechados = [], onToggleGrupo = () => {},
+  onFila, onDono, pessoas,
 }: TarefasTableProps) {
   const isEmpty = rows.length === 0 && !!emptyMessage;
   const agrupada = grupos != null;
-  const colunas = agrupada ? TASK_COLUMNS.filter(c => c.id !== 'responsavel') : TASK_COLUMNS;
+  const colunas = porResponsavel ? TASK_COLUMNS.filter(c => c.id !== 'responsavel') : TASK_COLUMNS;
 
   const linha = (row: EnrichedTaskRow) => (
     <TarefasTableRow
@@ -61,7 +68,10 @@ export function TarefasTable({
       onOpen={onOpenEdit}
       onToggleConcluida={onToggleConcluida}
       onDelete={onDeleteRow}
-      semResponsavel={agrupada}
+      semResponsavel={porResponsavel}
+      onFila={onFila}
+      onDono={onDono}
+      pessoas={pessoas}
     />
   );
 
@@ -129,6 +139,9 @@ export function TarefasTable({
         grupos={grupos}
         fechados={fechados}
         onToggleGrupo={onToggleGrupo}
+        onFila={onFila}
+        onDono={onDono}
+        pessoas={pessoas}
       />
 
       {/* Fora dos dois de propósito: dentro do envelope da tabela, a mensagem

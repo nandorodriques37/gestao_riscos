@@ -1,6 +1,6 @@
 import type { Pessoa } from '../types';
 import type { EnrichedTaskRow } from './taskRows';
-import { prioridadeLabel } from './taskCalculations';
+import { LIMITE_AGORA } from './filaTarefas';
 import { chaveDoNome } from './nomes';
 
 /**
@@ -13,8 +13,12 @@ import { chaveDoNome } from './nomes';
  */
 export const SEM_DONO = '__sem_dono__';
 
-export interface GrupoDono {
-  /** `pessoas.id`, ou `SEM_DONO`. */
+/**
+ * O que o cabeçalho de um grupo da Lista precisa saber — a mesma forma para o
+ * grupo por pessoa (`GrupoDono`) e para o grupo por fila (`GrupoFila`), para
+ * `GrupoCabecalho` e as duas tabelas lerem os dois do mesmo jeito.
+ */
+export interface ResumoGrupo {
   id: string;
   nome: string;
   semDono: boolean;
@@ -25,14 +29,38 @@ export interface GrupoDono {
   /** Contagens sobre trabalho aberto (fora Concluída e Cancelada). */
   abertas: number;
   atrasadas: number;
-  /** Faixa Crítica da nota GUT — a mesma conta do KPI "GUT crítico". */
-  criticas: number;
+  /** Mitigações de risco crítico ainda abertas (sinal `risco_critico`). */
+  riscoCritico: number;
   aFazer: number;
   emAndamento: number;
   concluidas: number;
 }
 
-function aberta(row: EnrichedTaskRow): boolean {
+/** Vagas do Agora de uma pessoa — ocupadas e limite, contadas no quadro TODO. */
+export interface VagasAgora {
+  ocupadas: number;
+  limite: number;
+  /** Quantas ainda cabem (nunca negativo). */
+  vagas: number;
+  cheio: boolean;
+}
+
+export function vagasDoAgora(ocupadas: number): VagasAgora {
+  return {
+    ocupadas, limite: LIMITE_AGORA,
+    vagas: Math.max(0, LIMITE_AGORA - ocupadas),
+    cheio: ocupadas >= LIMITE_AGORA,
+  };
+}
+
+export interface GrupoDono extends ResumoGrupo {
+  /** `pessoas.id`, ou `SEM_DONO`. */
+  id: string;
+  /** Agora da pessoa; nulo no grupo "Sem dono" — sem dono não há vaga. */
+  agora: VagasAgora | null;
+}
+
+export function aberta(row: EnrichedTaskRow): boolean {
   return row.normSt !== 'Concluída' && row.normSt !== 'Cancelada';
 }
 
@@ -42,19 +70,34 @@ export function grupoDaLinha(row: EnrichedTaskRow): string {
 }
 
 /**
- * Ordem: mais atrasadas primeiro, depois mais GUT crítico, depois nome. "Sem
+ * Ordem: mais atrasadas primeiro, depois mais mitigações de risco crítico,
+ * depois nome. "Sem
  * dono" sempre por último — é um balde, não uma pessoa, e no topo esconderia
  * quem está devendo.
  */
 function comparar(a: GrupoDono, b: GrupoDono): number {
   if (a.semDono !== b.semDono) return a.semDono ? 1 : -1;
   return b.atrasadas - a.atrasadas
-    || b.criticas - a.criticas
+    || b.riscoCritico - a.riscoCritico
     || a.nome.localeCompare(b.nome, 'pt-BR');
 }
 
-/** Um grupo por dono presente em `rows`. Grupo vazio não existe. */
-export function agruparPorDono(rows: EnrichedTaskRow[], pessoas: Pessoa[]): GrupoDono[] {
+/**
+ * Um grupo por dono presente em `rows`. Grupo vazio não existe.
+ *
+ * `todas` é o quadro inteiro, antes de busca e filtros: as vagas do Agora são
+ * da pessoa, não da tela. Com o filtro mostrando só "A fazer", o Agora
+ * apareceria vazio mesmo cheio, e o botão de mover para lá viraria um 422.
+ */
+export function agruparPorDono(
+  rows: EnrichedTaskRow[], pessoas: Pessoa[], todas: readonly EnrichedTaskRow[] = rows,
+): GrupoDono[] {
+  const noAgora = new Map<string, number>();
+  for (const r of todas) {
+    if (r.fila === 'agora' && aberta(r) && r.task.dono_id) {
+      noAgora.set(r.task.dono_id, (noAgora.get(r.task.dono_id) ?? 0) + 1);
+    }
+  }
   const pessoaPorId = new Map(pessoas.map(p => [p.id, p]));
   const grupos = new Map<string, GrupoDono>();
 
@@ -69,7 +112,8 @@ export function agruparPorDono(rows: EnrichedTaskRow[], pessoas: Pessoa[]): Grup
         semDono: id === SEM_DONO,
         inativa: pessoa != null && !pessoa.ativo,
         linhas: [],
-        abertas: 0, atrasadas: 0, criticas: 0, aFazer: 0, emAndamento: 0, concluidas: 0,
+        agora: id === SEM_DONO ? null : vagasDoAgora(noAgora.get(id) ?? 0),
+        abertas: 0, atrasadas: 0, riscoCritico: 0, aFazer: 0, emAndamento: 0, concluidas: 0,
       };
       grupos.set(id, g);
     }
@@ -80,7 +124,7 @@ export function agruparPorDono(rows: EnrichedTaskRow[], pessoas: Pessoa[]): Grup
     if (row.normSt === 'Em andamento') g.emAndamento++;
     else g.aFazer++;
     if (row.atrasada) g.atrasadas++;
-    if (prioridadeLabel(row.gut) === 'Crítica') g.criticas++;
+    if (row.sinais.includes('risco_critico')) g.riscoCritico++;
   }
 
   return [...grupos.values()].sort(comparar);

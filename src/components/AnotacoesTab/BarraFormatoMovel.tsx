@@ -15,7 +15,8 @@ import { useEditorState, type Editor } from '@tiptap/react';
 import type { EditorState } from '@tiptap/pm/state';
 import { blocoPorId } from '../../lib/blocosNota';
 import { abrirMenuBarra, lojaDoMenu } from './menuBarra';
-import { blocoDaSelecao, inserirAbaixo } from './moverBloco';
+import { blocoDaSelecao, inserirAbaixo, type Bloco } from './moverBloco';
+import { alvoDaTarefa } from './tarefaDoItem';
 import { IconeBloco } from './MenuBarraView';
 
 /**
@@ -47,6 +48,12 @@ export const FAIXA_TOQUE = '(pointer: coarse) and (max-width: 1100px)';
 export interface BarraFormatoMovelProps {
   /** O editor da página — o mesmo que o `EditorNota` cria. */
   editor: Editor | null;
+  /**
+   * "→ tarefa" no toque: o botão que a alça faz no mouse. Age sobre o bloco do
+   * cursor, e só aparece com cursor num parágrafo ou item com texto e sem
+   * tarefa. Sem a prop, não existe.
+   */
+  onVirarTarefa?: (bloco: Bloco) => void;
 }
 
 // ---------- A faixa de toque ----------
@@ -67,11 +74,11 @@ function assinarFaixa(aviso: () => void): () => void {
 const lerFaixa = () => consultaDaFaixa()?.matches ?? false;
 const foraDaFaixa = () => false;
 
-export function BarraFormatoMovel({ editor }: BarraFormatoMovelProps) {
+export function BarraFormatoMovel({ editor, onVirarTarefa }: BarraFormatoMovelProps) {
   // Lida no primeiro render e de novo ao cruzar o corte (girar o tablet).
   const naFaixa = useSyncExternalStore(assinarFaixa, lerFaixa, foraDaFaixa);
   if (!naFaixa || !editor || editor.isDestroyed) return null;
-  return <Barra editor={editor} />;
+  return <Barra editor={editor} onVirarTarefa={onVirarTarefa} />;
 }
 
 // ---------- Ícones (SVG inline, cor do token via currentColor) ----------
@@ -102,6 +109,7 @@ const ICONE_NEGRITO = <Svg traco={2.4}><path d="M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4
 /** Recuo de lista: as linhas de texto com a seta para a direita (sub-item) ou para a esquerda. */
 const ICONE_AVANCAR = <Svg><path d="M11 6h9M11 12h9M11 18h9M4 9l3 3-3 3" /></Svg>;
 const ICONE_RECUAR = <Svg><path d="M11 6h9M11 12h9M11 18h9M7 9l-3 3 3 3" /></Svg>;
+const ICONE_TAREFA = <Svg traco={2.2}><path d="M4 12h12M12 6l6 6-6 6" /></Svg>;
 const ICONE_CONCLUIR = <Svg traco={2.6}><path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>;
 /** A própria cor do marca-texto com um "A" — a mesma amostra da bolha. */
 const ICONE_DESTAQUE = <span className="nota-bolha-amostra" aria-hidden="true">A</span>;
@@ -131,9 +139,11 @@ interface Estado {
   destaque: boolean;
   titulo: boolean;
   lista: Lista | null;
+  /** O bloco do cursor pode virar tarefa. */
+  tarefa: boolean;
 }
 
-const PARADO: Estado = { focado: false, editavel: false, negrito: false, destaque: false, titulo: false, lista: null };
+const PARADO: Estado = { focado: false, editavel: false, negrito: false, destaque: false, titulo: false, lista: null, tarefa: false };
 
 function lerEstado(editor: Editor): Estado {
   // Numa renderização fatiada o `useEditor` pode destruir a instância antes
@@ -146,6 +156,7 @@ function lerEstado(editor: Editor): Estado {
     destaque: editor.isActive('highlight'),
     titulo: editor.isActive('heading', { level: 2 }),
     lista: listaDoCursor(editor.state),
+    tarefa: alvoDaTarefa(blocoDaSelecao(editor.state)) !== null,
   };
 }
 
@@ -203,7 +214,7 @@ interface Acao {
   acionar(): void;
 }
 
-function Barra({ editor }: { editor: Editor }) {
+function Barra({ editor, onVirarTarefa }: { editor: Editor; onVirarTarefa?: (bloco: Bloco) => void }) {
   const estado = useEditorState<Estado>({ editor, selector: ({ editor: ed }) => lerEstado(ed) }) ?? PARADO;
   const raizRef = useRef<HTMLDivElement>(null);
   const botoesRef = useRef<Array<HTMLButtonElement | null>>([]);
@@ -338,6 +349,15 @@ function Barra({ editor }: { editor: Editor }) {
     // O teclado do celular não tem Tab: o sub-item (1 → a, b, c) e a volta
     // ficam aqui, só enquanto o cursor está numa lista.
     ...(estado.lista ? listaRecuo(estado.lista) : []),
+    ...(onVirarTarefa && estado.tarefa ? [{
+      id: 'virar-tarefa',
+      rotulo: 'Virar tarefa',
+      icone: ICONE_TAREFA,
+      acionar: () => executar(() => {
+        const bloco = blocoDaSelecao(editor.state);
+        if (bloco) onVirarTarefa(bloco);
+      }),
+    }] : []),
     {
       id: 'destaque',
       rotulo: 'Destaque',

@@ -29,6 +29,13 @@ interface TopBarProps {
   onAbrirPaleta?: () => void;
 }
 
+/** "Sexta, 12 de dezembro": o dia da semana sem o "-feira", como no canvas. */
+function dataDeHoje(agora = new Date()): string {
+  const txt = agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const limpo = txt.replace('-feira', '').replace(',', '').replace(/^(\S+) /, '$1, ');
+  return limpo.charAt(0).toUpperCase() + limpo.slice(1);
+}
+
 /** Tecla que o sistema da pessoa usa — o rótulo do botão diz a certa. */
 const TECLA_PALETA = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
 
@@ -49,14 +56,24 @@ export function TopBar({
         <div className="brand">
           <Marca />
           <div className="brand-copy">
-            <div className="brand-name">Matriz de Risco</div>
-            <div className="brand-signature">Rede de Decisão</div>
+            <div className="brand-name">Gestão de Riscos</div>
+            <div className="brand-signature">objetivo → tarefa</div>
           </div>
         </div>
 
-        <div className="header-route" aria-label={`Seção atual: ${atual?.label ?? ''}`}>
-          {grupo && <span>{grupo}</span>}
-          <strong>{atual?.label}</strong>
+        {/* No celular a barra petróleo diz onde se está (a barra inferior só
+            marca o ícone); no desktop o destino é o item aceso do rail e o
+            kicker da própria página. O nome acessível da seção vale nos dois. */}
+        <div className="header-secao" aria-hidden="true">{atual?.label}</div>
+
+        <div className="header-route" aria-label={`Seção atual: ${[grupo, atual?.label].filter(Boolean).join(' · ')}`}>
+          <span className="header-data">{dataDeHoje()}</span>
+          {sync && (
+            <div className="sync-status" data-state={sync.state} role="status" aria-live="polite">
+              <span className="sync-dot" aria-hidden="true" />
+              <span>{sync.label.toLowerCase()}</span>
+            </div>
+          )}
         </div>
 
         <div className="header-aside">
@@ -71,7 +88,7 @@ export function TopBar({
                 <circle cx="11" cy="11" r="7" />
                 <path d="M20 20l-4-4" />
               </svg>
-              <span className="header-paleta-texto">Buscar ou ir para…</span>
+              <span className="header-paleta-texto">Buscar</span>
               <kbd>{TECLA_PALETA}</kbd>
             </button>
           )}
@@ -89,12 +106,6 @@ export function TopBar({
                 900px, onde o chip vira só o círculo (layout.css, responsive.css). */}
             <span className="autor-nome">{autor || 'Quem é você?'}</span>
           </button>
-          {sync && (
-            <div className="sync-status" data-state={sync.state} role="status" aria-live="polite">
-              <span className="sync-dot" aria-hidden="true" />
-              <span>{sync.label}</span>
-            </div>
-          )}
           <SeletorTema theme={theme} onTheme={onTheme} />
         </div>
       </div>

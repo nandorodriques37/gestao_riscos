@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 /**
  * Campos de formulário do portfólio. Existem para uma razão só: rótulo e
@@ -69,7 +69,7 @@ export function CampoArea({
  * zero" e "ninguém preencheu" é o que segura os avisos de lacuna do Painel.
  */
 export function CampoNumero({
-  label, ajuda, valor, onChange, min, max, step = 'any', sufixo,
+  label, ajuda, valor, onChange, min, max, step = 'any', sufixo, focar,
 }: Base & {
   valor: number | null;
   onChange: (v: number | null) => void;
@@ -77,13 +77,18 @@ export function CampoNumero({
   max?: number;
   step?: number | 'any';
   sufixo?: string;
+  /** Leva o foco ao campo ao montar — quando a tela abriu o formulário PARA este campo. */
+  focar?: boolean;
 }) {
   const id = useId();
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (focar) ref.current?.focus(); }, [focar]);
   return (
     <Envolve label={label} ajuda={ajuda} id={id}>
       <div className="campo-com-sufixo">
         <input
           id={id}
+          ref={ref}
           className="modal-input tabular"
           type="number"
           inputMode="decimal"

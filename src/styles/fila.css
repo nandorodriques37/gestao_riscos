@@ -1,0 +1,142 @@
+/* ============================================================================
+   Fila de execução — Agora · Próximo · Depois.
+
+   Controles da aba Tarefas que substituem a nota GUT: o seletor de fila na
+   linha, a etiqueta do cartão, "Declarar dono", as vagas do Agora no cabeçalho
+   do grupo e o aviso de campo do formulário de criação.
+
+   Só tokens. Cor aqui é estado: azul marca o que é para fazer agora (estrutura
+   e foco), coral fica de fora — quem avisa de ameaça é o chip de risco crítico
+   e o selo "sem dono", que já têm dono no resto do app.
+   ========================================================================= */
+
+/* ---------- Troca de fila na linha ---------- */
+.fila-select {
+  /* Apareça como pílula, mas continue sendo o <select> nativo. */
+  appearance: auto;
+  max-width: 100%;
+  min-height: max(var(--sp-5), var(--tap-min));
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-full);
+  background: var(--bg-surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+
+.fila-select:hover {
+  border-color: var(--line-strong);
+}
+
+.fila-select[data-fila='agora'] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+
+.fila-select[data-fila='depois'] {
+  color: var(--ink-3);
+}
+
+.fila-encerrada {
+  color: var(--ink-4);
+}
+
+/* Etiqueta da fila no cartão do quadro (quando a coluna não é a fila). */
+.fila-chip {
+  display: inline-flex;
+  align-items: center;
+  height: var(--sp-5);
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-full);
+  border: 1px solid var(--line-border);
+  background: var(--bg-surface);
+  color: var(--ink-3);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+}
+
+.fila-chip[data-fila='agora'] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+
+/* ---------- Declarar dono ---------- */
+.declarar-dono {
+  max-width: 100%;
+  min-height: max(var(--sp-5), var(--tap-min));
+  padding: 0 var(--sp-2);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--brand-text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+
+.declarar-dono:hover {
+  background: var(--bg-hover);
+}
+
+/* ---------- Vagas do Agora no cabeçalho da pessoa ---------- */
+.grupo-agora {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-full);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--line-border);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+
+.grupo-agora-marcas {
+  letter-spacing: var(--tracking-rotulo);
+}
+
+/* Cheio: o estado em que mais uma tarefa no Agora é recusada. Sólido, não coral —
+   é limite de capacidade, não ameaça. */
+.grupo-agora[data-cheio] {
+  background: var(--brand);
+  box-shadow: none;
+  color: var(--brand-ink);
+}
+
+/* ---------- Atalho no menu ⋯ do card ---------- */
+.move-menu-atalho {
+  margin-left: auto;
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-xs);
+  color: var(--ink-3);
+  font: inherit;
+  font-size: var(--fs-2xs);
+}
+
+.move-menu-item:has(.move-menu-atalho) {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+/* ---------- Validação campo a campo (criação de tarefa) ---------- */
+.campo-erro {
+  margin-top: var(--sp-1);
+  color: var(--alerta-texto);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+
+.modal-input[aria-invalid='true'],
+.modal-textarea[aria-invalid='true'] {
+  border-color: var(--alerta-texto);
+}
