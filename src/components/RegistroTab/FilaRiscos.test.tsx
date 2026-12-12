@@ -1,0 +1,133 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import type { AcaoRisco, Pessoa, StoredRiskRecord } from '../../types';
+import { FilaRiscos } from './FilaRiscos';
+
+afterEach(cleanup);
+beforeEach(() => { sessionStorage.clear(); });
+
+let seq = 0;
+function risco(r: Partial<StoredRiskRecord> = {}): StoredRiskRecord {
+  const id = `r${++seq}`;
+  return {
+    id, version: 1, area: 'S&OP', rotina: '', categoria: '', risco: `Risco ${id}`, resposta: 'Mitigar',
+    probab: 5, impact: 5, acoes: '', resultado: '', esforco: null, impacto2: null, gravidade: null,
+    recurso: '', responsavel: '', status: '', obs: '', situacao: '', ...r,
+  };
+}
+function acao(a: Partial<AcaoRisco>): AcaoRisco {
+  return {
+    id: `a${++seq}`, risco_id: null, iniciativa_id: null, descricao: 'x', dono_id: null, prazo: null,
+    indicador_sucesso: '', status: 'aberta', triagem: '', version: 1, updated_at: '', ...a,
+  };
+}
+const ana: Pessoa = { id: 'p1', nome: 'Ana', papel: '', area: '', dias_projeto_mes: null, ativo: true, version: 1, updated_at: '' };
+
+const cabecalho = (titulo: ReactNode) => <div data-testid="cab">{titulo}</div>;
+
+function montar(records: StoredRiskRecord[], acoes: AcaoRisco[], extra: Partial<Parameters<typeof FilaRiscos>[0]> = {}) {
+  const onAtualizarRisco = vi.fn(async () => true);
+  const onAbrirRisco = vi.fn();
+  render(
+    <FilaRiscos
+      records={records} acoes={acoes} iniciativas={[]} pessoas={[ana]} saveStatus={{}}
+      onAtualizarRisco={onAtualizarRisco} onAbrirRisco={onAbrirRisco} onVerRegistro={vi.fn()} onAddRow={vi.fn()}
+      cabecalho={cabecalho} hoje="2026-12-12" {...extra}
+    />,
+  );
+  return { onAtualizarRisco, onAbrirRisco };
+}
+
+describe('FilaRiscos', () => {
+  it('título afirma o número e os grupos seguem a ordem da decisão', () => {
+    const a = risco({ risco: 'Pronto A' });
+    const b = risco({ risco: 'Sem B', probab: null, impact: null });
+    const c = risco({ risco: 'Em C' });
+    const d = risco({ risco: 'Mit D', situacao: 'mitigado', data_situacao: '2026-03-01' });
+    const em_branco = risco({ risco: '', probab: 5, impact: 5 });
+    montar([a, b, c, d, em_branco], [
+      acao({ risco_id: a.id, status: 'concluida', dono_id: 'p1' }), acao({ risco_id: c.id }),
+    ]);
+    expect(screen.getByTestId('cab').textContent).toBe('1 risco já foi tratado e ninguém o fechou');
+    const grupos = screen.getAllByRole('region').map(g => g.getAttribute('aria-label'));
+    expect(grupos).toEqual(['Pronto para fechar', 'Sem tratamento', 'Em tratamento', 'Mitigado']);
+    // Sem nota vira link, com dono "definir"; o pronto mostra o dono da ação.
+    expect(screen.getByRole('button', { name: 'dar nota P × I' })).toBeTruthy();
+    expect(screen.getByText('Ana')).toBeTruthy();
+    expect(screen.getByText('ação concluída')).toBeTruthy();
+    expect(screen.getByText('nenhuma ação')).toBeTruthy();
+    // A linha em branco não é risco.
+    expect(screen.getByText('riscos mapeados, com descrição').parentElement?.textContent).toContain('4');
+  });
+
+  it('sem risco esperando fechamento usa a reserva', () => {
+    montar([risco()], []);
+    expect(screen.getByTestId('cab').textContent).toBe('Nenhum risco esperando fechamento');
+  });
+
+  it('"dar nota P × I" e "+ Ação" abrem o modal na aba certa', () => {
+    const sem = risco({ risco: 'Sem nota', probab: null, impact: null });
+    const { onAbrirRisco } = montar([sem], []);
+    fireEvent.click(screen.getByRole('button', { name: 'dar nota P × I' }));
+    expect(onAbrirRisco).toHaveBeenCalledWith(sem.id, 'resumo');
+    fireEvent.click(screen.getByRole('button', { name: '+ Ação' }));
+    expect(onAbrirRisco).toHaveBeenCalledWith(sem.id, 'tratamento');
+  });
+
+  it('Declarar mitigado pede confirmação e grava situação + data; "Manter" não grava', async () => {
+    const a = risco({ risco: 'Pronto A' });
+    const { onAtualizarRisco } = montar([a], [acao({ risco_id: a.id, status: 'concluida' })]);
+    fireEvent.click(screen.getByRole('button', { name: 'Declarar mitigado' }));
+    const dialogo = await screen.findByRole('dialog');
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Manter' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onAtualizarRisco).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Declarar mitigado' }));
+    const d2 = await screen.findByRole('dialog');
+    fireEvent.click(within(d2).getByRole('button', { name: 'Declarar mitigado' }));
+    await waitFor(() => expect(onAtualizarRisco).toHaveBeenCalledWith(a.id, { situacao: 'mitigado', data_situacao: '2026-12-12' }));
+    expect((await screen.findByRole('status')).textContent).toContain('Declarado mitigado');
+  });
+
+  it('409 na gravação mostra o aviso de conflito e não diz que declarou', async () => {
+    const a = risco({ risco: 'Pronto A' });
+    const { onAtualizarRisco } = montar([a], [acao({ risco_id: a.id, status: 'concluida' })], {
+      saveStatus: { [a.id]: 'conflict' },
+    });
+    onAtualizarRisco.mockResolvedValueOnce(false as never);
+    fireEvent.click(screen.getByRole('button', { name: 'Declarar mitigado' }));
+    const d = await screen.findByRole('dialog');
+    fireEvent.click(within(d).getByRole('button', { name: 'Declarar mitigado' }));
+    await waitFor(() => expect(screen.getAllByText(/Outra pessoa editou este risco/).length).toBeGreaterThan(0));
+    expect(screen.queryByText(/^Declarado mitigado/)).toBeNull();
+  });
+
+  it('"Fechar os N críticos" lista quais antes de gravar, um por vez', async () => {
+    const a = risco({ risco: 'Crítico A', probab: 5, impact: 5 });
+    const b = risco({ risco: 'Crítico B', probab: 5, impact: 4 });
+    const c = risco({ risco: 'Baixo C', probab: 1, impact: 1 });
+    const { onAtualizarRisco } = montar([a, b, c], [a, b, c].map(r => acao({ risco_id: r.id, status: 'concluida' })));
+    fireEvent.click(screen.getByRole('button', { name: /Fechar os 2 críticos/ }));
+    const d = await screen.findByRole('dialog');
+    expect(within(d).getByText('Crítico A')).toBeTruthy();
+    expect(within(d).getByText('Crítico B')).toBeTruthy();
+    expect(within(d).queryByText('Baixo C')).toBeNull();
+    fireEvent.click(within(d).getByRole('button', { name: /Declarar 2 mitigados/ }));
+    await waitFor(() => expect(onAtualizarRisco).toHaveBeenCalledTimes(2));
+    expect(onAtualizarRisco.mock.calls.map(c => c[0])).toEqual([a.id, b.id]);
+  });
+
+  it('Faltam dados conta só os mapeados', () => {
+    const a = risco({ probab: null, impact: null, responsavel: 'X', exposicao_rs: 10 });
+    const b = risco({ resposta: '' });
+    montar([a, b, risco({ risco: '' })], []);
+    const painel = screen.getByLabelText('Faltam dados');
+    expect(within(painel).getByText('Nota P × I').parentElement?.textContent).toContain('1/2');
+    expect(within(painel).getByText('Resposta escolhida').parentElement?.textContent).toContain('1/2');
+    expect(within(painel).getByText('Dono do risco').parentElement?.textContent).toContain('1/2');
+    expect(within(painel).getByText('Exposição em R$').parentElement?.textContent).toContain('1/2');
+  });
+});

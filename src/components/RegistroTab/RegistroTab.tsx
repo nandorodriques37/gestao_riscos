@@ -92,12 +92,16 @@ export function RegistroTab({
 
   const rows = useMemo(() => buildRows(records), [records]);
 
-  const totalRiscos = useMemo(() => records.filter(r => r.risco).length, [records]);
-  const totalEmAndamento = useMemo(() => rows.filter(r => r.normSt === 'Em andamento').length, [rows]);
-  const totalConcluido = useMemo(() => rows.filter(r => r.normSt === 'Concluído').length, [rows]);
+  // Os quatro KPIs contam RISCOS (linhas com descrição): a linha em branco é
+  // como se adiciona um registro, e com P e I já preenchidos ela inflava o
+  // "crítico" — a régua "uma por pergunta" do Painel, do Rastro e da Fila.
+  const rowsMapeadas = useMemo(() => rows.filter(row => row.record.risco.trim()), [rows]);
+  const totalRiscos = rowsMapeadas.length;
+  const totalEmAndamento = useMemo(() => rowsMapeadas.filter(r => r.normSt === 'Em andamento').length, [rowsMapeadas]);
+  const totalConcluido = useMemo(() => rowsMapeadas.filter(r => r.normSt === 'Concluído').length, [rowsMapeadas]);
   // Criticidade é o score (P × I) acima de 14 — a mesma régua da Análise e do
   // heatmap. A conta antiga olhava a priorização (≥ 6), que é outra pergunta.
-  const totalCritico = useMemo(() => rows.filter(r => scoreTier(r.score) === 'critico').length, [rows]);
+  const totalCritico = useMemo(() => rowsMapeadas.filter(r => scoreTier(r.score) === 'critico').length, [rowsMapeadas]);
   const semTratamento = useMemo(
     () => riscosSemTratamento(riscosMapeados(records), acoes, iniciativas),
     [records, acoes, iniciativas],

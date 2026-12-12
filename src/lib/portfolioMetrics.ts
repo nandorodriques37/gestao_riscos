@@ -632,6 +632,125 @@ export function prontosParaFechar(
       && !SITUACOES_FINAIS.has(t.risco.situacao ?? ''));
 }
 
+/* ------------------------------------------------------------------ */
+/* Fila de decisão dos riscos                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Os grupos da fila, na ordem em que pedem decisão. Cada risco mapeado cai em
+ * UM só: `mitigado` primeiro (a decisão já foi tomada), depois `aceito`
+ * (resposta é conviver — não há tratamento a cobrar), e só então o estado do
+ * tratamento. Sem isso o mesmo risco apareceria em dois grupos e a soma da
+ * fila não bateria com o título.
+ */
+export type GrupoFila = 'pronto_fechar' | 'sem_tratamento' | 'em_tratamento' | 'mitigado' | 'aceito';
+
+export const GRUPOS_FILA: readonly GrupoFila[] = [
+  'pronto_fechar', 'sem_tratamento', 'em_tratamento', 'mitigado', 'aceito',
+];
+
+export interface FilaDeRiscos {
+  grupos: Record<GrupoFila, RiscoComTratamento[]>;
+  /** Obsoletos e descartados: saíram do radar e não pedem decisão nenhuma. */
+  encerrados: number;
+}
+
+/** Pontuação P × I do risco, ou null quando falta probabilidade ou impacto. */
+function scoreDoRegistro(r: Pick<RiskRecord, 'probab' | 'impact'>): number | null {
+  return computeScore(r);
+}
+
+/**
+ * Agrupa os riscos MAPEADOS pelo estado único da fila. Reusa as réguas que o
+ * Painel já lê — `tratamentoDosRiscos`, via `estadoTratamento` — e por isso
+ * `pronto_fechar` e `sem_tratamento` têm o mesmo tamanho de `prontosParaFechar`
+ * e `riscosSemTratamento`. Dentro do grupo, o mais crítico primeiro; sem nota
+ * por último (empate por nome, para a ordem não dançar a cada leitura).
+ */
+export function filaDeDecisao(
+  riscos: RiscoComId[], acoes: AcaoRisco[], iniciativas: Iniciativa[],
+): FilaDeRiscos {
+  const grupos: Record<GrupoFila, RiscoComTratamento[]> = {
+    pronto_fechar: [], sem_tratamento: [], em_tratamento: [], mitigado: [], aceito: [],
+  };
+  let encerrados = 0;
+  for (const t of tratamentoDosRiscos(riscosMapeados(riscos), acoes, iniciativas)) {
+    const situacao = t.risco.situacao ?? '';
+    if (situacao === 'mitigado') grupos.mitigado.push(t);
+    else if (SITUACOES_FINAIS.has(situacao)) encerrados++;
+    else if (t.estado === 'aceito') grupos.aceito.push(t);
+    else if (t.estado === 'tratamento_concluido') grupos.pronto_fechar.push(t);
+    else if (t.estado === 'sem_tratamento') grupos.sem_tratamento.push(t);
+    else grupos.em_tratamento.push(t);
+  }
+  const ordem = (a: RiscoComTratamento, b: RiscoComTratamento) => {
+    const sa = scoreDoRegistro(a.risco);
+    const sb = scoreDoRegistro(b.risco);
+    if (sa == null && sb != null) return 1;
+    if (sb == null && sa != null) return -1;
+    if (sa != null && sb != null && sa !== sb) return sb - sa;
+    return a.risco.risco.localeCompare(b.risco.risco, 'pt-BR');
+  };
+  for (const g of GRUPOS_FILA) grupos[g].sort(ordem);
+  return { grupos, encerrados };
+}
+
+/** Quantas ações vivas o tratamento tem e quantas já estão entregues — a mesma conta de `estadoTratamento`. */
+export function andamentoDoTratamento(
+  acoesDoRisco: AcaoRisco[], iniciativas: Iniciativa[],
+): { total: number; concluidas: number } {
+  const vivas = acoesDoRisco.filter(a => a.status !== 'cancelada');
+  const porId = new Map(iniciativas.map(i => [i.id, i]));
+  const concluidas = vivas.filter(a => (
+    a.iniciativa_id ? porId.get(a.iniciativa_id)?.status === 'concluida' : a.status === 'concluida'
+  )).length;
+  return { total: vivas.length, concluidas };
+}
+
+/**
+ * Dono do risco: quem toca a ação viva (o dono da primeira ação com dono) ou,
+ * na falta, o responsável escrito no cadastro. `null` = ninguém declarado.
+ * `nomePorId` traduz `dono_id` em nome.
+ */
+export function donoDoRisco(
+  risco: Pick<RiskRecord, 'responsavel'>,
+  acoesDoRisco: AcaoRisco[],
+  nomePorId: ReadonlyMap<string, string>,
+): string | null {
+  for (const a of acoesDoRisco) {
+    if (a.status === 'cancelada' || !a.dono_id) continue;
+    const nome = nomePorId.get(a.dono_id);
+    if (nome) return nome;
+  }
+  const texto = (risco.responsavel ?? '').trim();
+  return texto || null;
+}
+
+export interface FaltamDadosRiscos {
+  /** Base da conta: riscos mapeados. */
+  total: number;
+  semNota: number;
+  semResposta: number;
+  semDono: number;
+  semExposicao: number;
+}
+
+/** O que falta preencher nos riscos mapeados — contagens sobre a mesma base do título. */
+export function faltamDadosDosRiscos(
+  riscos: RiscoComId[], acoes: AcaoRisco[], nomePorId: ReadonlyMap<string, string>,
+): FaltamDadosRiscos {
+  const mapeados = riscosMapeados(riscos);
+  const porRisco = acoesPorRisco(acoes);
+  let semNota = 0, semResposta = 0, semDono = 0, semExposicao = 0;
+  for (const r of mapeados) {
+    if (scoreDoRegistro(r) == null) semNota++;
+    if (!(r.resposta ?? '').trim()) semResposta++;
+    if (!donoDoRisco(r, porRisco.get(r.id) ?? [], nomePorId)) semDono++;
+    if (r.exposicao_rs == null) semExposicao++;
+  }
+  return { total: mapeados.length, semNota, semResposta, semDono, semExposicao };
+}
+
 /**
  * Riscos mitigados confirmados no ano — o número que vai ao comitê. Só conta
  * `mitigado`: `obsoleto` é ameaça que sumiu sozinha, não mérito de ninguém.

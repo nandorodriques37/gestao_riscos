@@ -7,6 +7,7 @@ import { NavBottom } from './components/NavBottom/NavBottom';
 const PainelTab = lazy(() => import('./components/PainelTab/PainelTab').then(m => ({ default: m.PainelTab })));
 const ObjetivosTab = lazy(() => import('./components/ObjetivosTab/ObjetivosTab').then(m => ({ default: m.ObjetivosTab })));
 const IniciativasTab = lazy(() => import('./components/IniciativasTab/IniciativasTab').then(m => ({ default: m.IniciativasTab })));
+const FilaRiscos = lazy(() => import('./components/RegistroTab/FilaRiscos').then(m => ({ default: m.FilaRiscos })));
 const RegistroTab = lazy(() => import('./components/RegistroTab/RegistroTab').then(m => ({ default: m.RegistroTab })));
 const RastroTab = lazy(() => import('./components/RastroTab/RastroTab').then(m => ({ default: m.RastroTab })));
 const GraficosTab = lazy(() => import('./components/GraficosTab/GraficosTab').then(m => ({ default: m.GraficosTab })));
@@ -24,6 +25,7 @@ import { useConfirmacao } from './components/common/Confirmacao';
 import { gruposCom } from './components/NavRail/secoes';
 import { nomeRisco, plural } from './lib/portfolioLabels';
 import { prontosParaFechar, cadeiaQuebrada } from './lib/portfolioMetrics';
+import type { AbaRisco } from './components/RegistroTab/FilaRiscos';
 import { useAppNavigation } from './hooks/useAppNavigation';
 import { readRoute, type AppRoute } from './lib/navigation';
 import { AREAS, ROTINAS, CATEGORIAS, RECURSOS, RESPONSAVEIS } from './data/RiskData';
@@ -56,12 +58,14 @@ function App() {
   // persistida como as outras preferências de aba: quem trabalha no rastro ou
   // na análise não quer voltar para a tabela a cada recarga.
   const [modoRisco, setModoRisco] = useState<ModoRisco>(
-    () => readEnumPref(MODO_RISCO_KEY, MODOS_RISCO, 'tabela'),
+    () => readEnumPref(MODO_RISCO_KEY, MODOS_RISCO, 'fila'),
   );
   // Vive no App para o Painel e os Objetivos conseguirem abrir uma iniciativa.
   // Promoção de uma mitigação a iniciativa. Fica aqui, e não dentro do
   // EditModal, porque dois diálogos empilhados brigariam pelo foco.
   const [promovendoId, setPromovendoId] = useState<string | null>(null);
+  // Aba em que o modal do risco abre quando quem pede é a fila (nota P × I → Resumo, + Ação → Tratamento).
+  const [abaDoRisco, setAbaDoRisco] = useState<AbaRisco | undefined>(undefined);
   const [pendingUndo, setPendingUndo] = useState<Partial<RiskRecord> | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -188,7 +192,8 @@ function App() {
     if (!(await perguntar(destino))) return false;
     return navigate(destino, opcoes?.substituir);
   }, [navigate, perguntar, emEspera]);
-  const abrirRisco = useCallback((id: string) => navigate({ ...route, risco: id }), [navigate, route]);
+  const abrirRisco = useCallback((id: string) => { setAbaDoRisco(undefined); return navigate({ ...route, risco: id }); }, [navigate, route]);
+  const abrirRiscoNaAba = useCallback((id: string, aba?: AbaRisco) => { setAbaDoRisco(aba); return navigate({ ...route, risco: id }); }, [navigate, route]);
 
   // Ctrl/⌘+K abre a paleta — menos quando já há um diálogo aberto, que tem o
   // foco preso e ficaria brigando com ela pelo teclado.
@@ -344,6 +349,7 @@ function App() {
   }
 
   function handleCloseModal() {
+    setAbaDoRisco(undefined);
     setEditingId(null);
   }
 
@@ -491,6 +497,21 @@ function App() {
             />
           )}
 
+          {tab === 'registro' && modoRisco === 'fila' && (
+            <FilaRiscos
+              records={records}
+              acoes={pf.portfolio.acoes_risco}
+              iniciativas={pf.portfolio.iniciativas}
+              pessoas={pf.portfolio.pessoas}
+              saveStatus={saveStatus}
+              onAtualizarRisco={saveRecord}
+              onAbrirRisco={abrirRiscoNaAba}
+              onVerRegistro={() => setModoRisco('tabela')}
+              onAddRow={handleAddRow}
+              cabecalho={cabecalhoRisco}
+            />
+          )}
+
           {tab === 'registro' && modoRisco === 'tabela' && (
             <RegistroTab idsDoRecorte={idsDoRecorte}
               records={records}
@@ -561,8 +582,9 @@ function App() {
 
       {editingRecord && !promovendoId && (
         <EditModal
-          key={editingRecord.id}
+          key={`${editingRecord.id}:${abaDoRisco ?? ''}`}
           record={editingRecord}
+          abaInicial={abaDoRisco}
           saveStatus={saveStatus[editingRecord.id]}
           onCommit={async pedido => { const salvo = await pf.salvarRisco(pedido); if (salvo) acceptRecord(salvo.record); return salvo; }}
           error={pf.error} objetivos={pf.portfolio.objetivos}

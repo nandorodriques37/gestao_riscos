@@ -52,6 +52,8 @@ interface EditModalProps {
   pessoas: Pessoa[];
   iniciativas: Iniciativa[];
   onAbrirIniciativa: (id: string) => void;
+  /** Aba em que o modal abre. A fila de riscos leva direto ao campo que falta. */
+  abaInicial?: 'resumo' | 'tratamento';
   /**
    * Promover uma mitigação a iniciativa. Sobe para o `App` em vez de abrir um
    * modal daqui de dentro: dois diálogos empilhados brigariam pelo foco.
@@ -85,7 +87,7 @@ export function EditModal({
   record, saveStatus, onCommit, onClose, onDelete, error, objetivos,
   areaOptions, rotinaOptions, categoriaOptions, recursoOptions, responsavelOptions,
   acoesVinculadas, pessoas, iniciativas,
-  onAbrirIniciativa, onPromoverAcao,
+  onAbrirIniciativa, onPromoverAcao, abaInicial,
 }: EditModalProps) {
   // No celular o cartão é folha colada na base; sem a trava, chegar ao fim da
   // rolagem dele passa o gesto para a página de trás.
@@ -106,7 +108,7 @@ export function EditModal({
   // global, sem rede). A gravação acontece por ação explícita — ver commit().
   const [draft, setDraft] = useState<RiskRecord>(() => ({ ...record }));
   const [baseRecord, setBaseRecord] = useState(record);
-  const [aba, setAba] = useState('resumo');
+  const [aba, setAba] = useState<string>(abaInicial ?? 'resumo');
   const savingRef = useRef(false);
   const requestRef = useRef({ fingerprint: '', chave: '' });
   const savedLines = useRef(linhas);
