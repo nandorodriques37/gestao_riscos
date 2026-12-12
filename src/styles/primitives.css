@@ -818,3 +818,182 @@ textarea:focus,
     font-size: var(--fs-md);
   }
 }
+
+/* ---------- Criticidade escrita (`<Criticidade>`) ---------- */
+
+.criticidade-palavra {
+  font-weight: var(--fw-medium);
+  color: var(--ink-2);
+}
+
+/* ---------- Estado da tarefa: forma + palavra ----------
+   Círculo vazio, meio preenchido, check, triângulo. A cor reforça (iniciativa
+   azul para "em andamento", laranja para atraso, verde só para concluída), mas
+   quem distingue é a forma e a palavra escrita. */
+
+.estado-tarefa {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-weight: var(--fw-medium);
+}
+
+.estado-tarefa[data-estado='em_andamento'],
+.estado-tarefa[data-estado='concluida'] { color: var(--ink-1); }
+
+.estado-tarefa[data-estado='atrasada'] {
+  color: var(--alerta-texto);
+  font-weight: var(--fw-semibold);
+}
+
+.estado-tarefa-glifo { flex: none; }
+.estado-tarefa-glifo[data-estado='a_fazer'] .et-contorno { stroke: var(--ink-3); }
+.estado-tarefa-glifo[data-estado='em_andamento'] .et-contorno { stroke: var(--camada-iniciativa); }
+.estado-tarefa-glifo[data-estado='em_andamento'] .et-cheio { fill: var(--camada-iniciativa); }
+.estado-tarefa-glifo[data-estado='concluida'] .et-cheio { fill: var(--camada-objetivo); }
+.estado-tarefa-glifo[data-estado='concluida'] { color: var(--ink-on-solid); }
+.estado-tarefa-glifo[data-estado='atrasada'] .et-cheio { fill: var(--alerta); }
+
+/* ---------- Faixa de grupo ----------
+   Fundo de chip, borda, barra lateral de 4px na cor do estado (`--faixa-cor`),
+   ícone redondo, nome em Bricolage 18px e a contagem em pílula. */
+
+.faixa-grupo {
+  --faixa-cor: var(--brand-core);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-sunken);
+  border: 1px solid var(--line-hairline);
+  border-left: 4px solid var(--faixa-cor);
+  border-radius: var(--r-lg);
+  min-width: 0;
+}
+
+.faixa-grupo-esq {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.faixa-grupo-icone {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  border: 1px solid var(--line-hairline);
+  color: var(--faixa-cor);
+}
+
+.faixa-grupo-icone svg {
+  width: 16px;
+  height: 16px;
+}
+
+.faixa-grupo-ponto {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--faixa-cor);
+}
+
+.faixa-grupo[data-cor='alerta'] .faixa-grupo-titulo { color: var(--alerta-texto); }
+
+.faixa-grupo-titulo {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-card);
+  font-weight: var(--fw-bold);
+  color: var(--ink-1);
+  overflow-wrap: anywhere;
+}
+
+.faixa-grupo-contagem {
+  flex: none;
+  padding: 2px var(--sp-3);
+  border-radius: var(--r-full);
+  border: 1px solid var(--line-hairline);
+  background: var(--bg-surface);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.faixa-grupo-dir {
+  flex: none;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+
+/* ---------- Faltam dados ----------
+   Painel âmbar-claro: o campo em branco que impede a medição, cada linha
+   levando a quem preenche. Não é alarme (não é laranja). */
+
+.faltam-dados {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--faltam-fundo);
+  border: 1px solid var(--faltam-borda);
+  border-radius: var(--r-card);
+}
+
+.faltam-dados-titulo {
+  font-size: var(--fs-card);
+}
+
+.faltam-dados-apoio {
+  margin: 0;
+  padding: var(--sp-1) 0 var(--sp-3);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.faltam-dados-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.faltam-dados-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: max(40px, var(--tap-min));
+  padding: var(--sp-2) 0;
+  border: 0;
+  border-top: 1px solid var(--faltam-borda);
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-md);
+  color: var(--ink-1);
+  text-align: left;
+}
+
+button.faltam-dados-linha { cursor: pointer; }
+button.faltam-dados-linha:hover .faltam-dados-seta { color: var(--ink-1); }
+
+.faltam-dados-n {
+  flex: none;
+  font-weight: var(--fw-bold);
+}
+
+.faltam-dados-seta {
+  font-weight: var(--fw-regular);
+  color: var(--ink-3);
+}

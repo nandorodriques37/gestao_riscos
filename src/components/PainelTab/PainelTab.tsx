@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import type { StoredRiskRecord, StoredTask, Tab } from '../../types';
 import { FONTES_INICIATIVA, VETORES } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
@@ -21,6 +21,9 @@ import { EmptyState } from '../common/EmptyState';
 import { Composicao, type Fatia } from '../common/Composicao';
 import { Kpi, KpiRow, type KpiProps } from '../common/Kpi';
 import { Insight } from '../common/Insight';
+import { FaixaGrupo } from '../common/FaixaGrupo';
+import { FaltamDados } from '../common/FaltamDados';
+import { faltamDadosDoPainel } from '../../lib/faltamDados';
 import { SankeyCadeia } from './SankeyCadeia';
 import { Historico } from '../common/Historico';
 
@@ -302,7 +305,31 @@ export function PainelTab({
    * cada lacuna conta uma vez, como na lista.
    */
   const elosSoltos = lacunasAbertas.reduce((soma, l) => soma + l.n, 0);
-  const nLacuna = (chave: ChaveLacuna) => lacunasAbertas.find(l => l.chave === chave)?.n ?? 0;
+  const maiorLacuna = Math.max(1, ...lacunasAbertas.map(l => l.n));
+
+  /**
+   * "Comece por aqui": o maior bloco de elos soltos, com a fatia que ele
+   * ocupa. Só afirma o que a lista já provou — nenhuma ligação causal entre
+   * a lacuna e a exposição, que é só somada ao lado.
+   */
+  const comeceAqui = (() => {
+    if (lacunasAbertas.length === 0 || elosSoltos === 0) return null;
+    const maior = lacunasAbertas.reduce((a, b) => (b.n > a.n ? b : a));
+    const r = LACUNAS[maior.chave];
+    const pct = Math.round((maior.n / elosSoltos) * 100);
+    const comExposicao = exposicao.riscos > 0 && exposicao.total > 0;
+    return (
+      <Insight>
+        <b>{r.titulo}</b>: {maior.n} de {elosSoltos} elos soltos ({pct}%), o maior bloco da lista.{' '}
+        {r.acao} é por onde começar.
+        {comExposicao && <> A exposição ainda aberta soma <b>{formatarMoeda(exposicao.total)}</b>.</>}
+      </Insight>
+    );
+  })();
+
+  const faltam = useMemo(() => faltamDadosDoPainel({
+    objetivos, medicoes, iniciativas, marcos, pessoas, riscos: records,
+  }), [objetivos, medicoes, iniciativas, marcos, pessoas, records]);
 
   /**
    * A régua de prazo é a do produto: 90% ou mais é no prazo, de 70% a 90% pede
@@ -328,13 +355,9 @@ export function PainelTab({
   const valorEmJogo: Omit<KpiProps, 'label'> = ativasN === 0
     ? { valor: '—', sub: 'Nenhuma iniciativa ativa' }
     : impacto.semValor === ativasN
-      ? {
-          valor: null,
-          vazio: {
-            texto: 'Nenhuma iniciativa ativa tem valor declarado. Sem isso não dá para priorizar por retorno.',
-            acao: { label: 'Declarar valor', onClick: () => onIrPara('iniciativas') },
-          },
-        }
+      // Nenhuma ativa tem valor: o tile não grita "R$ 0", mostra o travessão e
+      // a causa vai para o painel "Faltam dados", que leva a quem preenche.
+      ? { valor: '—', sub: 'Nenhuma iniciativa ativa tem valor declarado' }
       : {
           valor: formatarMoeda(impacto.total),
           sub: plural(ativasN, 'iniciativa ativa', 'iniciativas ativas'),
@@ -347,13 +370,7 @@ export function PainelTab({
   const exposicaoAberta: Omit<KpiProps, 'label'> = exposicao.riscos === 0
     ? { valor: '—', sub: 'Nenhum risco aberto' }
     : exposicao.semValor === exposicao.riscos
-      ? {
-          valor: null,
-          vazio: {
-            texto: `${plural(exposicao.riscos, 'risco aberto', 'riscos abertos')}, nenhum com exposição declarada. Sem o valor, o registro não diz o tamanho da ameaça.`,
-            acao: { label: 'Declarar exposição', onClick: () => onIrPara('registro') },
-          },
-        }
+      ? { valor: '—', sub: `${plural(exposicao.riscos, 'risco aberto', 'riscos abertos')}, nenhum com exposição declarada` }
       : {
           valor: formatarMoeda(exposicao.total),
           sub: `${plural(exposicao.riscos, 'risco ainda aberto', 'riscos ainda abertos')} — nem mitigados, nem obsoletos, nem descartados`,
@@ -399,6 +416,7 @@ export function PainelTab({
     <div className="tab-page-lg">
       <div className="page-bar">
         <div>
+          <span className="page-kicker">Direção · Painel</span>
           <div className="page-title">
             {elosSoltos > 0 ? (
               <>
@@ -408,11 +426,13 @@ export function PainelTab({
             ) : 'Nenhum elo solto na cadeia'}
           </div>
           <div className="page-subtitle">
-            {plural(iniciativas.length, 'iniciativa', 'iniciativas')} ·{' '}
-            {plural(objetivos.length, 'objetivo', 'objetivos')} ·{' '}
+            {plural(objetivos.length, 'objetivo', 'objetivos')},{' '}
+            {plural(iniciativas.length, 'iniciativa', 'iniciativas')},{' '}
             {/* A mesma régua da cadeia e da aba Registro: linha em branco não
                 é risco mapeado. */}
-            {plural(saudeRis.total, 'risco', 'riscos')}
+            {plural(saudeRis.total, 'risco', 'riscos')} e{' '}
+            {plural(saudeTra.aFazer + saudeTra.emAndamento, 'tarefa aberta', 'tarefas abertas')}.
+            {lacunasAbertas.length > 0 && <> {plural(lacunasAbertas.length, 'tipo de falha', 'tipos de falha')}, ordenados pelo tamanho.</>}
           </div>
         </div>
         <div className="actions-row sem-impressao">
@@ -492,23 +512,25 @@ export function PainelTab({
         />
       </KpiRow>
 
+      <div className="painel-grade">
+      {comeceAqui && <div className="painel-insight">{comeceAqui}</div>}
+
+      <div className="painel-principal">
       <div className="bento">
         {/* ---- O que precisa de atenção ---- */}
 
         <div className="card" data-span="12">
-          <div className="section-header-row">
-            <div style={{ maxWidth: '78ch' }}>
-              <div className="section-title">Onde a cadeia quebra</div>
-              <div className="bento-sub">
-                Todo elo solto num lugar só. Nenhum destes é erro de sistema — são
-                decisões que ninguém tomou ainda, e cada linha leva a quem as toma.
-              </div>
-            </div>
-            {elosSoltos > 0 && (
-              <span className="badge" data-badge="risco">
-                {plural(elosSoltos, 'elo solto', 'elos soltos')}
-              </span>
-            )}
+          <FaixaGrupo
+            como="h2"
+            cor={elosSoltos > 0 ? 'alerta' : 'objetivo'}
+            titulo="Onde a cadeia quebra"
+            contagem={elosSoltos}
+            icone={<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14.5H1Z" fill="currentColor" /></svg>}
+            direita={elosSoltos > 0 ? `${plural(lacunasAbertas.length, 'tipo', 'tipos')} · soma ${elosSoltos}` : undefined}
+          />
+          <div className="bento-sub" style={{ maxWidth: '78ch', marginTop: 'var(--sp-3)' }}>
+            Todo elo solto num lugar só. Nenhum destes é erro de sistema — são
+            decisões que ninguém tomou ainda, e cada linha leva a quem as toma.
           </div>
 
           {lacunasAbertas.length === 0 ? (
@@ -531,6 +553,13 @@ export function PainelTab({
                     <span className="lacuna-n tabular">{l.n}</span>
                     <div className="lacuna-corpo">
                       <div className="lacuna-titulo">{r.titulo}</div>
+                      {/* A barra é a proporção entre as lacunas abertas, na cor
+                          da camada: o tamanho do buraco à primeira vista. */}
+                      <span
+                        className="lacuna-barra"
+                        aria-hidden="true"
+                        style={{ '--p': `${Math.max(2, Math.round((l.n / maiorLacuna) * 100))}%` } as CSSProperties}
+                      />
                       <div className="lacuna-ajuda">{r.ajuda}</div>
                       {exemplos.length > 0 && (
                         <div className="lacuna-exemplos">
@@ -655,32 +684,6 @@ export function PainelTab({
             />
           </div>
         </div>
-
-        {/* A conclusão, uma frase, logo depois do visual dominante. Só afirma o
-            que a lista já provou: o que é mais urgente, e quanto de exposição
-            continua aberta — sem ligar uma coisa à outra por causa. */}
-        {(() => {
-          const urgentes = [
-            nLacuna('risco_sem_tratamento') > 0 && (
-              <b key="r">{plural(nLacuna('risco_sem_tratamento'), 'risco sem tratamento', 'riscos sem tratamento')}</b>
-            ),
-            nLacuna('objetivo_sem_iniciativa') > 0 && (
-              <b key="o">{plural(nLacuna('objetivo_sem_iniciativa'), 'objetivo sem iniciativa', 'objetivos sem iniciativa')}</b>
-            ),
-          ].filter(Boolean);
-          if (urgentes.length === 0) return null;
-          const comExposicao = exposicao.riscos > 0 && exposicao.total > 0;
-          return (
-            <div data-span="12">
-              <Insight>
-                {urgentes.length === 2
-                  ? <>Os {urgentes[0]} e {urgentes[1]} são os elos mais urgentes. </>
-                  : <>O elo mais urgente: {urgentes[0]}. </>}
-                {comExposicao && <>A exposição ainda aberta soma <b>{formatarMoeda(exposicao.total)}</b>.</>}
-              </Insight>
-            </div>
-          );
-        })()}
 
         {/* ---- Mix e cobertura de objetivo ---- */}
 
@@ -969,6 +972,16 @@ export function PainelTab({
             vazio="Nenhuma alteração registrada ainda. O histórico começa a contar a partir de agora."
           />
         </div>
+      </div>
+      </div>
+
+      <div className="painel-faltam">
+        <FaltamDados
+          itens={faltam.map(f => ({
+            rotulo: f.rotulo, feitos: f.feitos, total: f.total, onAbrir: () => onIrPara(f.destino),
+          }))}
+        />
+      </div>
       </div>
     </div>
   );

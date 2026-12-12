@@ -8,6 +8,33 @@
 
 /* ---------- Bento: tamanho do tile = prioridade do dado ---------- */
 
+/* Painel: a coluna principal e, à direita, a chamada "Comece por aqui" e o
+   painel "Faltam dados". Em tela estreita empilha: a chamada vem primeiro, o
+   que falta preencher por último. */
+.painel-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-areas:
+    'principal insight'
+    'principal faltam'
+    'principal .';
+  grid-template-rows: auto auto 1fr;
+  gap: var(--sp-4) var(--sp-5);
+  align-items: start;
+}
+
+.painel-principal { grid-area: principal; display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.painel-insight { grid-area: insight; }
+.painel-faltam { grid-area: faltam; }
+
+@media (max-width: 1280px) {
+  .painel-grade {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'insight' 'principal' 'faltam';
+    grid-template-rows: none;
+  }
+}
+
 .bento {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -44,7 +71,7 @@
 }
 
 .bento-sub {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--ink-3);
   margin-top: var(--sp-1);
   line-height: 1.45;
@@ -56,10 +83,16 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
-  margin-top: var(--sp-2);
-  font-size: var(--fs-2xs);
-  color: var(--badge-atencao);
-  font-weight: var(--fw-medium);
+  margin-top: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  font-weight: var(--fw-regular);
+}
+
+/* O triângulo de "o número está incompleto" é pendência de cadastro, não
+   alarme: âmbar escurecido, nunca o laranja. */
+.bento-lacuna > span:first-child {
+  color: var(--camada-trabalho-texto);
 }
 
 /* ---------- Listas de card ---------- */
@@ -2531,47 +2564,46 @@ button.objetivo-nome:hover {
   align-items: center;
   gap: var(--sp-2);
   height: max(32px, var(--tap-min));
-  padding: 0 var(--sp-3) 0 var(--sp-1);
+  padding: 0 var(--sp-2) 0 var(--sp-1);
   border-radius: var(--r-full);
-  border: 1px solid var(--line-hairline);
-  background: var(--bg-sunken);
-  font-size: var(--fs-md);
+  border: 1px solid transparent;
+  background: none;
+  font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
   color: var(--ink-1);
   white-space: nowrap;
-  transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  transition: border-color var(--dur-fast) var(--ease);
 }
 
 .autor-chip:hover {
-  border-color: var(--line-strong);
+  border-color: var(--line-border);
 }
 
-/* Iniciais da pessoa num círculo azul — o mesmo marcador que a lista de Pessoas
-   e o cartão do Kanban usam para o dono. */
+/* Iniciais da pessoa num círculo de chip com hairline — o mesmo marcador que a
+   lista de Pessoas e o cartão do Kanban usam para o dono. */
 .autor-avatar {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--brand);
-  color: var(--brand-ink);
+  background: var(--bg-sunken);
+  border: 1px solid var(--line-border);
+  color: var(--ink-1);
   font-size: var(--fs-xs);
-  font-weight: var(--fw-heavy);
+  font-weight: var(--fw-bold);
 }
 
 .autor-chip[data-vazio='true'] {
   padding-left: var(--sp-3);
 }
 
-/* Sem nome, o chip chama atenção: as gravações estão indo para o histórico
-   como "não identificado", e isso é justamente o que ele existe para evitar.
-   É o papel de ATENÇÃO da etiqueta — algo pendente da pessoa —, não o laranja
-   de risco alto nem o coral da marca: coral só aparece onde há ameaça, atraso
-   ou perda, e um nome por preencher não é nenhuma das três. */
+/* Sem nome, o chip chama atenção com contorno tracejado: as gravações estão
+   indo para o histórico como "não identificado", e isso é justamente o que ele
+   existe para evitar. É pendência de cadastro, não alarme — nada de laranja. */
 .autor-chip[data-vazio='true'] {
-  border-color: color-mix(in oklab, var(--badge-atencao) 40%, transparent);
-  color: var(--badge-atencao);
+  border: 1px dashed var(--line-strong);
+  color: var(--ink-2);
 }
 
 @media (max-width: 900px) {
@@ -2936,12 +2968,23 @@ button.objetivo-nome:hover {
 /* O número é o que se lê primeiro: "quantos estão soltos". Coral porque elo
    partido é exatamente o que o coral significa. */
 .lacuna-n {
+  font-family: var(--font-display);
   font-size: var(--fs-num);
-  font-weight: var(--fw-heavy);
-  letter-spacing: var(--tracking-display);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-tight);
   line-height: 1;
-  color: var(--coral-texto);
+  color: var(--alerta);
   text-align: right;
+}
+
+/* Proporção entre as lacunas, na cor da camada. */
+.lacuna-barra {
+  display: block;
+  height: 6px;
+  margin: var(--sp-1) 0;
+  max-width: 320px;
+  border-radius: var(--r-full);
+  background: linear-gradient(var(--c) 0 0) 0 0 / var(--p) 100% no-repeat, var(--trilho);
 }
 
 .lacuna-corpo {
@@ -2953,7 +2996,7 @@ button.objetivo-nome:hover {
 
 .lacuna-titulo {
   font-size: var(--fs-lg);
-  font-weight: var(--fw-bold);
+  font-weight: var(--fw-semibold);
   color: var(--ink-1);
 }
 
@@ -3016,4 +3059,16 @@ button.objetivo-nome:hover {
   color: var(--ink-1);
   font-weight: var(--fw-semibold);
   font-size: var(--fs-xs);
+}
+
+/* "+ 1ª leitura": o convite no lugar da medição que falta. Chip tracejado,
+   para não competir com o número que existe. */
+.objetivo-medir {
+  align-self: flex-start;
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-full);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
 }

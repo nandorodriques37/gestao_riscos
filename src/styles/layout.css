@@ -530,18 +530,6 @@
   background: var(--bg-selected);
 }
 
-/* Estado vazio no lugar do número. */
-.kpi-vazio {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--sp-2);
-  margin-top: var(--sp-2);
-  font-size: var(--fs-sm);
-  line-height: 1.4;
-  color: var(--ink-3);
-}
-
 /* ---------- Barra de qualidade do cadastro ----------
    A melhor métrica do Registro estava enterrada como quinto KPI. Vira uma
    régua fina sob o título: quanto está preenchido, quais campos estão mais

@@ -267,23 +267,23 @@
      coisas moram embaixo do
      número e não têm para onde ir numa linha só — e `:has()` é o que permite
      distinguir os dois sem inventar uma variante no componente. */
-  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-vazio)):not(:has(.kpi-status)) {
+  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-status)) {
     padding: var(--sp-3);
   }
 
-  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-vazio)):not(:has(.kpi-status)) .kpi-body {
+  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-status)) .kpi-body {
     flex-direction: row;
     align-items: baseline;
     justify-content: space-between;
     gap: var(--sp-2);
   }
 
-  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-vazio)):not(:has(.kpi-status)) .kpi-label {
+  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-status)) .kpi-label {
     order: 0;
     margin-top: 0;
   }
 
-  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-vazio)):not(:has(.kpi-status)) .kpi-value {
+  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-status)) .kpi-value {
     margin-top: 0;
     flex: none;
   }
