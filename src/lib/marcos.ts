@@ -18,3 +18,25 @@ export function estadoDoMarco(m: Marco, hoje: string): EstadoMarco {
 export function dataEfetiva(m: Marco): string | null {
   return m.data_real ?? m.data_plano_atual ?? m.data_plano_original;
 }
+
+/**
+ * Forma do quadradinho do marco. Estende o estado com o "em curso": o marco
+ * não tem status próprio para isso, então é o PRÓXIMO pendente da iniciativa —
+ * o que está na vez. Atrasado vence qualquer outro (a forma muda para
+ * triângulo), porque é o único que pede ação.
+ */
+export type FormaMarco = 'entregue' | 'em_curso' | 'previsto' | 'atrasado' | 'cancelado';
+
+export const ROTULO_FORMA_MARCO: Record<FormaMarco, string> = {
+  entregue: 'Entregue',
+  em_curso: 'Em curso (o próximo)',
+  previsto: 'Não iniciado',
+  atrasado: 'Atrasado',
+  cancelado: 'Cancelado',
+};
+
+export function formaDoMarco(m: Marco, hoje: string, proximoId?: string | null): FormaMarco {
+  const e = estadoDoMarco(m, hoje);
+  if (e === 'previsto' && proximoId != null && m.id === proximoId) return 'em_curso';
+  return e;
+}

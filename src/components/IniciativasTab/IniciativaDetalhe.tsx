@@ -11,7 +11,7 @@ import {
   ROTULO_CONFIANCA, formatarData, formatarMoeda, formatarMoedaCheia,
   formatarNumero, formatarPct, nomeRisco, plural,
 } from '../../lib/portfolioLabels';
-import { estadoDoMarco } from '../../lib/marcos';
+import { estadoDoMarco, formaDoMarco, ROTULO_FORMA_MARCO } from '../../lib/marcos';
 import { TrilhaMarcos, LegendaTrilha } from './TrilhaMarcos';
 import { MarcoModal } from './MarcoModal';
 import { EmptyState } from '../common/EmptyState';
@@ -69,6 +69,7 @@ export function IniciativaDetalhe({
   const prazo = useMemo(() => marcosNoPrazo(meusMarcos, hoje), [meusMarcos, hoje]);
   const slip = useMemo(() => slipMedio(meusMarcos), [meusMarcos]);
   const proximo = proximoMarco(meusMarcos, iniciativa.id);
+  const proximoId = proximo?.id;
   const prioriz = computePrioriz(iniciativa);
   const pessoaPorId = useMemo(() => new Map(pessoas.map(p => [p.id, p.nome])), [pessoas]);
 
@@ -304,13 +305,14 @@ export function IniciativaDetalhe({
             <tbody>
               {meusMarcos.map((m, idx) => {
                 const estado = estadoDoMarco(m, hojeStr);
+                const forma = formaDoMarco(m, hojeStr, proximoId);
                 const moveu = m.data_plano_original
                   && m.data_plano_atual
                   && m.data_plano_original !== m.data_plano_atual;
                 return (
                   <tr key={m.id}>
                     <td>
-                      <span className="marco-num" data-estado={estado}>{idx + 1}</span>
+                      <span className="marco-num" data-forma={forma} title={ROTULO_FORMA_MARCO[forma]}>{idx + 1}</span>
                     </td>
                     <td>
                       <div style={{ color: 'var(--ink-1)', fontWeight: 'var(--fw-medium)' }}>
@@ -325,7 +327,11 @@ export function IniciativaDetalhe({
                     <td className={`num${moveu ? ' data-riscada' : ''}`} data-rotulo="Plano original">
                       {formatarData(m.data_plano_original)}
                     </td>
-                    <td className="num" data-rotulo="Plano atual">{formatarData(m.data_plano_atual)}</td>
+                    <td className="num" data-rotulo="Plano atual">
+                      {!m.data_plano_atual && !m.data_plano_original && m.status === 'previsto'
+                        ? <button type="button" className="link-ini" onClick={() => setMarcoEditando(m)}>definir data →</button>
+                        : formatarData(m.data_plano_atual)}
+                    </td>
                     <td className="num" data-rotulo="Entrega">{formatarData(m.data_real)}</td>
                     <td data-rotulo="Status">
                       <span className="badge" data-badge={

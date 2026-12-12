@@ -13,7 +13,8 @@ import {
  */
 export type ChaveFaltaDado =
   | 'marco_data' | 'impacto_valor' | 'exposicao_valor' | 'medicao_indicador'
-  | 'capacidade_pessoa' | 'risco_pxi' | 'iniciativa_esforco' | 'iniciativa_objetivo';
+  | 'capacidade_pessoa' | 'risco_pxi' | 'iniciativa_esforco' | 'iniciativa_objetivo'
+  | 'prio_esforco' | 'prio_impacto';
 
 export interface FaltaDado {
   chave: ChaveFaltaDado;
@@ -92,6 +93,29 @@ export function faltamDadosDasIniciativas(e: Pick<EntradaFaltaDados, 'iniciativa
     {
       chave: 'iniciativa_objetivo', rotulo: 'Objetivo vinculado', destino: 'iniciativas',
       feitos: ativas.filter(i => !!i.objetivo_id).length, total: ativas.length,
+    },
+  ];
+}
+
+/**
+ * O que a matriz de Priorização precisa: esforço e impacto (1–5) em cada
+ * iniciativa que concorre ao ranking. Sem eles a iniciativa não tem ponto no
+ * gráfico — por isso aparece aqui, e não como bolha em zero. Canceladas ficam
+ * fora, como no ranking.
+ */
+export function faltamDadosDaPriorizacao(iniciativas: Iniciativa[]): Array<FaltaDado & { ids: string[] }> {
+  const vivas = iniciativas.filter(i => i.status !== 'cancelada');
+  const sem = (campo: 'esforco' | 'impacto2') => vivas.filter(i => i[campo] == null).map(i => i.id);
+  const semEsforco = sem('esforco');
+  const semImpacto = sem('impacto2');
+  return [
+    {
+      chave: 'prio_esforco', rotulo: 'Esforço (1–5)', destino: 'priorizacao',
+      feitos: vivas.length - semEsforco.length, total: vivas.length, ids: semEsforco,
+    },
+    {
+      chave: 'prio_impacto', rotulo: 'Impacto (1–5)', destino: 'priorizacao',
+      feitos: vivas.length - semImpacto.length, total: vivas.length, ids: semImpacto,
     },
   ];
 }

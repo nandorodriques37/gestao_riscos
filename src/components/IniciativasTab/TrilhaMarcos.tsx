@@ -2,7 +2,9 @@ import { useMemo } from 'react';
 import type { Marco } from '../../types';
 import { hojeISO } from '../../lib/portfolioMetrics';
 import { formatarData } from '../../lib/portfolioLabels';
-import { estadoDoMarco, dataEfetiva } from '../../lib/marcos';
+import { formaDoMarco, dataEfetiva } from '../../lib/marcos';
+import { proximoMarco } from './iniciativasUi';
+import { MarcoQuadrado } from './MarcoQuadrado';
 
 interface TrilhaMarcosProps {
   marcos: Marco[];
@@ -10,8 +12,8 @@ interface TrilhaMarcosProps {
 }
 
 /**
- * Trilha de marcos: uma linha do tempo onde o círculo cheio é onde o marco está
- * hoje e o círculo vazado é onde ele foi prometido. A distância entre os dois é
+ * Trilha de marcos: uma linha do tempo onde o quadradinho é onde o marco está
+ * hoje e o quadradinho tracejado é onde ele foi prometido. A distância entre os dois é
  * o atraso — e ela não some quando alguém replaneja, que é justamente o ponto.
  *
  * Regras do skill `dataviz`: marca fina, eixo recessivo, anel de 2px de
@@ -20,6 +22,7 @@ interface TrilhaMarcosProps {
  */
 export function TrilhaMarcos({ marcos, hoje = new Date() }: TrilhaMarcosProps) {
   const hojeStr = hojeISO(hoje);
+  const proximoId = marcos[0]?.iniciativa_id ? proximoMarco(marcos, marcos[0].iniciativa_id)?.id : undefined;
 
   const dados = useMemo(() => {
     const datas: string[] = [];
@@ -79,7 +82,7 @@ export function TrilhaMarcos({ marcos, hoje = new Date() }: TrilhaMarcosProps) {
       {ordenados.map((m, idx) => {
         const efetiva = dataEfetiva(m);
         if (!efetiva) return null;
-        const estado = estadoDoMarco(m, hojeStr);
+        const forma = formaDoMarco(m, hojeStr, proximoId);
         const original = m.data_plano_original;
         const escorregou = original != null && original !== efetiva;
         const x = escalar(efetiva);
@@ -105,7 +108,7 @@ export function TrilhaMarcos({ marcos, hoje = new Date() }: TrilhaMarcosProps) {
             )}
             <div
               className="trilha-marco"
-              data-estado={estado}
+              data-forma={forma}
               style={{ left: `${x}%` }}
               title={`${idx + 1}. ${m.nome || 'Marco sem nome'} — ${formatarData(efetiva)}`}
             >
@@ -125,15 +128,10 @@ export function TrilhaMarcos({ marcos, hoje = new Date() }: TrilhaMarcosProps) {
 export function LegendaTrilha() {
   return (
     <div className="ini-meta" style={{ marginTop: 'var(--sp-3)' }}>
-      <span className="trilha-legenda-item">
-        <span className="marco-num" data-estado="entregue" aria-hidden="true">✓</span> Entregue
-      </span>
-      <span className="trilha-legenda-item">
-        <span className="marco-num" data-estado="previsto" aria-hidden="true">•</span> Previsto
-      </span>
-      <span className="trilha-legenda-item">
-        <span className="marco-num" data-estado="atrasado" aria-hidden="true">!</span> Vencido
-      </span>
+      <span className="trilha-legenda-item"><MarcoQuadrado forma="entregue" /> Entregue</span>
+      <span className="trilha-legenda-item"><MarcoQuadrado forma="em_curso" /> Em curso (o próximo)</span>
+      <span className="trilha-legenda-item"><MarcoQuadrado forma="previsto" /> Não iniciado</span>
+      <span className="trilha-legenda-item"><MarcoQuadrado forma="atrasado" /> Atrasado</span>
       <span className="trilha-legenda-item">
         <span className="trilha-legenda-fantasma" aria-hidden="true" /> Prometido no plano original
       </span>
