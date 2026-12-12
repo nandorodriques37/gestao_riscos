@@ -9,10 +9,10 @@ Regra: um lote por vez, com testes verdes (`npm test`, `npm run typecheck`, `npx
 | **B** | Tela de Tarefas na fila: seções por faixa, "Declarar dono", agrupar por Fila/Pessoa, sinais, atalhos 1·2·3. GUT some da tela, do CSV e do modal. Dono e prazo obrigatórios na criação | médio | **feito** |
 | **C** | Remover o código da GUT (`computeGUT`, `gutTier`, `GutGuide`, faixa herdada) e os testes dela | médio | **feito** |
 | **D** | Tokens Atlas: paleta, Bricolage + Hanken, faixas de grupo, barras de criticidade, tema escuro (`tokens.css`, `base.css`) | médio (toca todo o CSS) | **feito** |
-| **E** | Shell e Direção: rail petróleo, Painel, Objetivos, Iniciativas lista e matriz | médio | parcial: Iniciativas (marcos) e matriz de dispersão pendentes |
+| **E** | Shell e Direção: rail petróleo, Painel, Objetivos, Iniciativas lista e matriz | médio | **feito** |
 | **F** | Riscos em fila de decisão; Pessoas (concentração, capacidade) | médio | **feito** |
 | **G** | Anotações: item vira tarefa; Triagem sai do trilho e vira faixa | médio | **feito** |
-| **H** | Celular (cartões, barra inferior) e tema escuro revisados | baixo | parcial: revisão a 390px pendente |
+| **H** | Celular (cartões, barra inferior) e tema escuro revisados | baixo | **feito** (escuro e Pessoas/Anotações com dados reais por revisar) |
 | **I** | Apagar `tasks.g/u/t` do banco, depois de novo backup e de 1 semana sem leitura | **irreversível** | script pronto (`scripts/apagar-gut.ts`), **não executado**; só com ordem sua |
 
 ## Backup (antes do lote I)

@@ -255,8 +255,15 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
 - **Anotações:** "→ tarefa" no bloco cria tarefa (dono, prazo e fila) e deixa o
   nó `TarefaChip` no documento; a página pode ligar-se a objetivo, iniciativa ou
   risco (`vinculo_tipo`/`vinculo_id`, validado em `validarNota`).
-- **Pendente do redesign:** marcos em quadradinhos nas Iniciativas, matriz de
-  Priorização em dispersão real, restyle de `modal.css`, `kanban.css` e `notas*.css`.
+- **Marcos são quadradinhos** (`MarcoQuadrado`, `formaDoMarco` em `lib/marcos.ts`):
+  cheio entregue, meio em curso (o próximo marco pendente), vazado não iniciado,
+  tracejado cancelado, triângulo laranja atrasado — o atrasado sempre vence.
+  Marco sem data oferece "definir data →". A matriz da Priorização é dispersão
+  real: pontos no mesmo (esforço, impacto) viram uma bolha com contagem
+  (`matrixPoints.ts`); clicar filtra a lista aos itens do ponto.
+- **Pendente do redesign:** revisão visual do escuro e de Pessoas/Anotações com
+  dados reais; lista de Iniciativas a 390px (vão acima do título; nome do
+  objetivo quebra em 3 linhas na faixa).
 
 ### Identidade Pague Menos (redesign de 10/2026 — superada pelo Atlas onde divergir)
 A tese: o app é um **registro de governança** — guarda decisões, cobra donos e
