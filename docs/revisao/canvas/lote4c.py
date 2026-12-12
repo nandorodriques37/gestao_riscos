@@ -9,9 +9,8 @@ def slots(n):
 def ini(nome):
     p=nome.split();return (p[0][0]+(p[1][0] if len(p)>1 else '')).upper()
 def gh(nome,n,right,cor=None,av=True):
-    cor=cor or c['side']
-    avatar=f'<span style="width:30px;height:30px;border-radius:50%;background:{cor};color:#FFFFFF;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none">{ini(nome)}</span>' if av else f'<span style="width:30px;height:30px;border-radius:50%;border:1.5px dashed {cor};color:{cor};display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:none">?</span>'
-    return f'<tr><td colspan="4" style="padding:16px 0 6px;border-bottom:0"></td></tr><tr><th scope="rowgroup" colspan="4" style="padding:10px 14px;background:{c["chip"]};border:1px solid {c["bd"]};border-left:4px solid {cor};border-radius:10px;font-weight:400"><span style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span style="display:flex;align-items:center;gap:12px">{avatar}<b style="font-family:Bricolage Grotesque;font-size:18px;color:{c["tx"] if cor==c["side"] else c["alTx"]}">{nome}</b><span class="num" style="font-size:13px;font-weight:700;color:{c["tx2"]};background:#FFFFFF;border:1px solid {c["bd"]};border-radius:999px;padding:2px 10px">{n} tarefas</span></span>{right}</span></th></tr>'
+    icon=ico(ini(nome),bg=c['side']) if av else ico('?',dashed=True,col=c['al'])
+    return band_row(4,nome,f'{n} tarefas',right,cor or c['side'],icon,alert=not av)
 def pg(nome,n,ag,extra=''):
     right=f'<span style="display:flex;gap:10px;align-items:center;font-size:13px;color:{c["tx2"]}">Agora {slots(ag)} <span style="color:{c["alTx"] if ag==3 else c["tx2"]};font-weight:{700 if ag==3 else 500}">{"cheio" if ag==3 else f"{ag} de 3"}</span>{extra}<span aria-hidden="true" style="color:{c["tx2"]}">▾</span></span>'
     return gh(nome,n,right)

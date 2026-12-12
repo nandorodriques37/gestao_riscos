@@ -4,9 +4,8 @@ OUT='../cv/project/'
 def tbl(cols,rows):
     th=''.join(f'<th style="width:{w}px">{t}</th>' for t,w in cols)
     return f'<table class="lr"><thead><tr>{th}</tr></thead><tbody>{rows}</tbody></table>'
-def grp(t,n,extra='',col=None):
-    col=col or c['tx']
-    return f'<tr><td colspan="9" style="padding-top:20px;border-bottom:1px solid {c["bd"]}"><span style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-family:Bricolage Grotesque;font-size:17px;color:{col}">{t} <span class="num" style="color:{c["tx3"]};font-weight:600">· {n}</span></b>{extra}</span></td></tr>'
+def grp(t,n,extra='',col=None,icon='',accent=None,alert=False,unid=''):
+    return band_row(6,t,f'{n}{unid}',extra,accent,icon,alert)
 def link(t,col=None): return f'<a href="#" style="color:{col or c["ini"]};font-weight:600;font-size:13px;white-space:nowrap">{t}</a>'
 def crit(s):
     if s is None: return f'<span style="font-size:13px;color:{c["tx3"]}"><a href="#" style="color:{c["ini"]}">dar nota P × I</a></span>'
@@ -18,16 +17,16 @@ def pill(t,kind='neutro'):
     return f'<span style="display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;{st}">{t}</span>'
 
 # ================= RISCOS
-rows=grp('Pronto para fechar',13,link('Fechar os 6 críticos →'),c['tx'])
+rows=grp('Pronto para fechar',13,link('Fechar os 6 críticos →'),icon=ico(st('ok')),accent=c['obj'],unid=' riscos')
 for s,a,t,dono in [(25,'S&OP','Visão de rupturas só de curto prazo, pouca visão de impactos crônicos','Derylson'),(25,'Abastecimento CD','Compras usam o passado para analisar compras novas','Joel'),(25,'S&OP','Ausência de previsão de vendas para desdobramento estratégico','João F.'),(20,'Abastecimento CD','Agendas de pedidos recusadas pelos CDs',None),(16,'Abastecimento CD','Desabastecimento nas viradas do BID',"João F.")]:
     rows+=f'<tr><td><b>{t}</b><br><span style="font-size:13px;color:{c["tx3"]}">{a}</span></td><td>{crit(s)}</td><td>{state("ok","ação concluída")}</td><td>{dono or link("definir")}</td><td style="text-align:right">{btn("Declarar mitigado")}</td></tr>'
 rows+=f'<tr><td colspan="5" style="color:{c["tx3"]};font-size:13px">e mais 8 · {link("ver todos")}</td></tr>'
-rows+=grp('Sem tratamento',12,link('Criar plano de ação →'),c['alTx'])
+rows+=grp('Sem tratamento',12,link('Criar plano de ação →'),icon=ico(st('atr')),accent=c['al'],alert=True,unid=' riscos')
 for s,a,t in [(8,'Abastecimento CD','Erros na criação de pedidos: prazo e garantia de venda'),(None,'Central de Pedidos','Falta clareza de papéis e responsabilidades'),(None,'Central de Pedidos','Atraso na migração para o CPED')]:
     rows+=f'<tr><td><b>{t}</b><br><span style="font-size:13px;color:{c["tx3"]}">{a}</span></td><td>{crit(s)}</td><td>{state("atr","nenhuma ação")}</td><td>{link("definir")}</td><td style="text-align:right">{btn("+ Ação")}</td></tr>'
 rows+=f'<tr><td colspan="5" style="color:{c["tx3"]};font-size:13px">e mais 9, todos sem nota P × I · {link("ver todos")}</td></tr>'
-rows+=grp('Em tratamento',20,link('Expandir'))
-rows+=grp('Mitigado',1,link('Expandir'),c['obj'])
+rows+=grp('Em tratamento',20,link('Expandir ▸'),icon=ico(st('and')),accent=c['ini'],unid=' riscos')
+rows+=grp('Mitigado',1,link('Expandir ▸'),icon=ico(st('ok')),accent=c['obj'],unid=' risco')
 tab=tbl([('RISCO · ÁREA',300),('CRITICIDADE',120),('TRATAMENTO',150),('DONO',80),('',150)],rows)
 main=f'''<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px"><div style="display:flex;flex-direction:column;gap:10px">{kicker("RISCO · REGISTRO")}{h1(al("13 riscos")+" já foram tratados e ninguém os fechou")}{lead("O plano de ação deles terminou, mas o risco continua aberto. Seis são críticos. Fechar é uma decisão de quem acompanha: a ameaça caiu de fato?")}</div><div style="display:flex;gap:10px">{seg(["Fila","Registro","Análise"],"Fila")}{btn("+ Novo risco",True)}</div></div>
 <div style="display:grid;grid-template-columns:1fr 300px;gap:20px;align-items:start">
@@ -37,7 +36,7 @@ main=f'''<div style="display:flex;justify-content:space-between;align-items:flex
 </div>
 <div style="display:flex;flex-direction:column;gap:16px">{comece("feche os 3 riscos críticos de S&amp;OP com ação concluída. Cada um leva menos de um minuto.")}{faltam([("Nota P × I","26/46"),("Resposta escolhida","25/46"),("Dono do risco","10/46"),("Exposição em R$","0/46")])}</div>
 </div>'''
-open(OUT+'Proposta-Riscos.dc.html','w').write(page('Proposta — Riscos','Riscos','Sexta, 12 de dezembro',main,1440))
+open(OUT+'Proposta-Riscos.dc.html','w').write(page('Proposta — Riscos','Riscos','Sexta, 12 de dezembro',main,1500))
 
 # ================= TAREFAS
 def filtro(g):
@@ -46,18 +45,18 @@ def origem(k,t=''):
     if k=='risco': return pill(f'{bars(4)} risco crítico','risco')
     if k=='ini': return pill('iniciativa')
     return f'<span style="color:{c["tx3"]};font-size:13px">livre</span>'
-rows=grp('Sem dono',35,link('Distribuir →'),c['alTx'])
+rows=grp('Sem dono',35,link('Distribuir →'),icon=ico('?',dashed=True,col=c['al']),accent=c['al'],alert=True,unid=' tarefas')
 for t,o in [('Reestruturação do algoritmo do Estoque Objetivo (Pysha)','risco'),('Reestruturação do motor de pedidos automáticos','risco'),('Revisão do processo de compra via distribuição de zerados','risco'),('Backup do especialista, assistente e estagiário','risco')]:
     rows+=f'<tr><td style="font-weight:600">{t}</td><td>{origem(o)}</td><td>{link("definir")}</td><td>{state("afazer","A fazer")}</td><td style="text-align:right">{btn("Declarar dono")}</td></tr>'
 rows+=f'<tr><td colspan="5" style="color:{c["tx3"]};font-size:13px">e mais 31, 6 delas de risco crítico · {link("ver todas")}</td></tr>'
-rows+=grp('Agora',3,muted('no máximo 3 por pessoa'))
+rows+=grp('Agora',3,muted('no máximo 3 por pessoa'),icon=ico('1',bg=c['side']),unid=' tarefas')
 for t,d,o in [('Escopo de previsão de demanda de médio e longo prazo','103','livre'),('Fluxo no Databricks para análise de transferências','92','livre'),('Curva ABC no app de gestão de abastecimento','1','livre')]:
     rows+=f'<tr><td style="font-weight:600">{t}</td><td>{origem(o)}</td><td class="num">João F.</td><td>{state("atr",f"Atrasada {d} d")}</td><td style="text-align:right">{btn("Concluir")}</td></tr>'
-rows+=grp('Próximo',6,muted('arraste ou tecle 1 · 2 · 3'))
+rows+=grp('Próximo',6,muted('arraste ou tecle 1 · 2 · 3'),icon=ico('2',bg=c['ini']),accent=c['ini'],unid=' tarefas')
 for t,dono,o in [('Enviar pedido de fechamento Mounjaro','Hugo B.','livre'),('Organizar fechamento de Hypera','Hugo D.','livre'),('Política de alçada de aprovação de compras','João F.','risco2'),('Report semanal de abastecimento de fralda FP','Anyelly','livre')]:
     oo=pill(f'{bars(3)} risco alto','risco') if o=='risco2' else origem(o)
     rows+=f'<tr><td style="font-weight:600">{t}</td><td>{oo}</td><td>{dono}</td><td>{state("afazer","sem prazo")} {link("definir")}</td><td></td></tr>'
-rows+=grp('Depois',14,link('Expandir'))
+rows+=grp('Depois',14,link('Expandir ▸'),icon=ico('3',bg=c['tx3']),accent=c['tx3'],unid=' tarefas')
 tab=tbl([('TAREFA',380),('ORIGEM',150),('DONO',90),('ESTADO',170),('',130)],rows)
 slots=''
 for nome,n in [('João Fernando',3),('Hugo Braga',0),('Hugo Diógenes',0),('Gabriel',0),('Anyelly',0)]:
@@ -74,7 +73,7 @@ main=f'''<div style="display:flex;justify-content:space-between;align-items:flex
 </div>
 <div style="display:flex;flex-direction:column;gap:16px">{comece("dê dono às 10 mitigações de risco crítico. Cada uma entra direto no Agora de quem assumir.")}{agora}{gut}{faltam([("Dono","23/58"),("Prazo","3/58")])}</div>
 </div>'''
-open(OUT+'Proposta-Tarefas.dc.html','w').write(page('Proposta — Tarefas','Tarefas','Sexta, 12 de dezembro',main,1480))
+open(OUT+'Proposta-Tarefas.dc.html','w').write(page('Proposta — Tarefas','Tarefas','Sexta, 12 de dezembro',main,1560))
 
 # ================= PESSOAS
 MAXD=70

@@ -100,3 +100,15 @@ def bars(n):
 def seg(opts,active):
     out=''.join(f'<a href="#" style="padding:6px 14px;border-radius:7px;text-decoration:none;font-size:14px;font-weight:600;{"background:#FFFFFF;color:"+c["tx"]+";box-shadow:0 0 0 1px "+c["bd"] if o==active else "color:"+c["tx2"]}">{o}</a>' for o in opts)
     return f'<div style="display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:{c["track"]}">{out}</div>'
+def band_inner(title,count,right='',accent=None,icon='',alert=False):
+    accent=accent or c['side']
+    return f'<span style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span style="display:flex;align-items:center;gap:12px">{icon}<b style="font-family:Bricolage Grotesque;font-size:18px;color:{c["alTx"] if alert else c["tx"]}">{title}</b><span class="num" style="font-size:13px;font-weight:700;color:{c["tx2"]};background:{c["surf"]};border:1px solid {c["bd"]};border-radius:999px;padding:2px 10px;white-space:nowrap">{count}</span></span>{right}</span>'
+def band_style(accent=None):
+    return f'padding:10px 14px;background:{c["chip"]};border:1px solid {c["bd"]};border-left:4px solid {accent or c["side"]};border-radius:10px;font-weight:400'
+def band_row(cols,title,count,right='',accent=None,icon='',alert=False):
+    return f'<tr><td colspan="{cols}" style="padding:16px 0 6px;border-bottom:0"></td></tr><tr><th scope="rowgroup" colspan="{cols}" style="{band_style(accent)}">{band_inner(title,count,right,accent,icon,alert)}</th></tr>'
+def band_div(title,count,right='',accent=None,icon='',alert=False):
+    return f'<div style="{band_style(accent)};margin-bottom:6px">{band_inner(title,count,right,accent,icon,alert)}</div>'
+def ico(inner,bg=None,dashed=False,col=None):
+    if dashed: return f'<span style="width:30px;height:30px;border-radius:50%;border:1.5px dashed {col};color:{col};display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:none;box-sizing:border-box">{inner}</span>'
+    return f'<span style="width:30px;height:30px;border-radius:50%;background:{bg or "#FFFFFF"};border:1px solid {c["bd"]};display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#FFFFFF;flex:none;box-sizing:border-box">{inner}</span>'

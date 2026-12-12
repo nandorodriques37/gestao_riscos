@@ -82,29 +82,31 @@ def mstats(items):
     return f'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">{out}</div>'
 def mcard(t,sub,right=''):
     return f'<div style="background:{c["surf"]};border:1px solid {c["bd"]};border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px"><b style="font-size:15px;line-height:1.3">{t}</b><span style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px">{sub}{right}</span></div>'
-def msec(t,n,col=None): return f'<div style="display:flex;justify-content:space-between;align-items:baseline;padding-top:4px"><b style="font-family:Bricolage Grotesque;font-size:17px;color:{col or c["tx"]}">{t} <span style="color:{c["tx3"]}">· {n}</span></b></div>'
+def msec(t,n,col=None,icon='',accent=None):
+    alert=col==c['alTx']
+    return band_div(t,str(n),'',accent or (c['al'] if alert else c['side']),icon,alert)
 def mbtn(t): return f'<a href="#" style="display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid {c["bd"]};background:{c["chip"]};color:{c["tx"]};text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap">{t}</a>'
 def mlink(t): return f'<a href="#" style="color:{c["ini"]};font-weight:600">{t}</a>'
 def tarefas_m():
     return (kicker("TAREFAS")+mh1(al("10 mitigações")+" de risco crítico sem dono")+mstats([("58","abertas",False),("3","atrasadas",True),("35","sem dono",True),("55","sem prazo",False)])
-      +msec("Sem dono",35,c["alTx"])
+      +msec("Sem dono",35,c["alTx"],ico("?",dashed=True,col=c["al"]))
       +mcard("Reestruturação do algoritmo do Estoque Objetivo",pill(f'{bars(4)} risco crítico','risco'),mbtn("Declarar dono"))
       +mcard("Reestruturação do motor de pedidos automáticos",pill(f'{bars(4)} risco crítico','risco'),mbtn("Declarar dono"))
-      +msec("Agora",3)
+      +msec("Agora",3,None,ico("1",bg=c["side"]))
       +mcard("Escopo de previsão de demanda de médio e longo prazo",state("atr","Atrasada 103 d"),f'<span style="color:{c["tx2"]}">João F.</span>')
       +mcard("Fluxo no Databricks para transferências",state("atr","Atrasada 92 d"),f'<span style="color:{c["tx2"]}">João F.</span>'))
 open(OUT+'Mobile-Tarefas.dc.html','w').write(mobile('Tarefas',tarefas_m(),'Tarefas'))
 body=(kicker("RISCOS")+mh1(al("13 riscos")+" tratados esperam quem os feche")+mstats([("46","mapeados",False),("13","prontos para fechar",True),("12","sem tratamento",False),("1","mitigado",False)])
-  +msec("Pronto para fechar",13)
+  +msec("Pronto para fechar",13,None,ico(st("ok")),c["obj"])
   +mcard("Visão de rupturas só de curto prazo",crit(25),mbtn("Declarar mitigado"))
   +mcard("Compras usam o passado para analisar compras novas",crit(25),mbtn("Declarar mitigado"))
-  +msec("Sem tratamento",12,c["alTx"])
+  +msec("Sem tratamento",12,c["alTx"],ico(st("atr")))
   +mcard("Erros na criação de pedidos: prazo e garantia",crit(8),mbtn("+ Ação")))
 open(OUT+'Mobile-Riscos.dc.html','w').write(mobile('Riscos',body,'Riscos'))
 def lac(cam,n,t,acao):
     return f'<a href="#" style="display:flex;gap:12px;align-items:center;background:{c["surf"]};border:1px solid {c["bd"]};border-radius:12px;padding:10px 14px;text-decoration:none;color:{c["tx"]}"><span class="num" style="font-family:Bricolage Grotesque;font-size:26px;font-weight:700;color:{c["al"]};width:40px">{n}</span><span style="flex:1;display:flex;flex-direction:column;gap:3px">{layerchip(cam)}<span style="font-size:14px">{t}</span></span><span style="color:{c["tx3"]}">›</span></a>'
 body=(kicker("PAINEL")+mh1(al("94 elos soltos")+" travam a cadeia")+comece("35 tarefas não têm dono. Atribuir fecha 37% dos elos.")
-  +msec("Onde a cadeia quebra",94)
+  +msec("Onde a cadeia quebra",94,None,ico(st("atr")),c["al"])
   +lac('TRABALHO',38,'tarefas sem dono ou atrasadas','')+lac('RISCO',33,'riscos que não sustentam objetivo','')+lac('RISCO',12,'riscos sem tratamento','')+lac('INICIATIVA',9,'iniciativas paradas','')+lac('OBJETIVO',2,'objetivos sem iniciativa ativa',''))
 open(OUT+'Mobile-Painel.dc.html','w').write(mobile('Painel',body,'Painel'))
 # ---- escuro
