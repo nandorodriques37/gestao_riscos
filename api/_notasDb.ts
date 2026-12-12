@@ -20,6 +20,7 @@ import { validarImagem, type NewAttachment } from './_attachmentsDb.js';
 import {
   MIMES_NOTA, HORAS_ATE_VARRER, ehUuid, imagemIdDoSrc, imagensDoDoc, imagensCitadas, lerDoc, profundidadeDoDoc,
 } from '../src/lib/notaImagens.js';
+import { validarVinculo } from '../src/lib/vinculoNota.js';
 import type { Nota, NotaImagem } from '../src/types.js';
 
 /** Limite do título, igual ao do nome de anexo. */
@@ -47,6 +48,10 @@ const notasBase: Tabela<Nota> = makeTable<Nota>({
     { nome: 'fixada', tipo: 'bool', padrao: false },
     { nome: 'autor', tipo: 'text' },
     { nome: 'editado_por', tipo: 'text' },
+    // Ligação opcional a objetivo, iniciativa ou risco. Sem FK: são três tabelas
+    // (`src/lib/vinculoNota.ts`). Coluna aditiva — `ensure` a cria em banco antigo.
+    { nome: 'vinculo_tipo', tipo: 'text' },
+    { nome: 'vinculo_id', tipo: 'uuid' },
   ],
 });
 
@@ -147,6 +152,13 @@ export function validarNota(dados: Record<string, unknown>, atual: Nota | null):
   if ('titulo' in dados && dados.titulo != null) {
     if (typeof dados.titulo !== 'string') return 'Título inválido.';
     if (dados.titulo.length > MAX_TITULO_NOTA) return `Título acima de ${MAX_TITULO_NOTA} caracteres.`;
+  }
+  if ('vinculo_tipo' in dados || 'vinculo_id' in dados) {
+    // O que a página terá depois do PATCH: o campo que não veio fica como está.
+    const tipo = 'vinculo_tipo' in dados ? dados.vinculo_tipo : atual?.vinculo_tipo;
+    const id = 'vinculo_id' in dados ? dados.vinculo_id : atual?.vinculo_id;
+    const erro = validarVinculo(tipo, id);
+    if (erro) return erro;
   }
   if (!('conteudo' in dados) || dados.conteudo == null || dados.conteudo === '') return null;
   if (typeof dados.conteudo !== 'string') return 'Conteúdo da página inválido.';

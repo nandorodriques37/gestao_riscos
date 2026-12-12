@@ -46,17 +46,17 @@ function paginas(): Nota[] {
     {
       id: 'n2', version: 2, updated_at: minutosAntes(120), titulo: 'Reunião regional', fixada: false,
       // Escrita por outra pessoa, editada por último por mim (em caixa alta): é "minha".
-      autor: 'Camila Nunes', editado_por: 'DERYLSON',
+      autor: 'Camila Nunes', editado_por: 'DERYLSON', vinculo_tipo: '', vinculo_id: null,
       conteudo: docDeTexto('Faltas na região sul\nMaterial de apoio'),
     },
     {
       id: 'n1', version: 4, updated_at: minutosAntes(5), titulo: 'Triagem', fixada: true,
-      autor: 'Derylson', editado_por: 'Derylson',
+      autor: 'Derylson', editado_por: 'Derylson', vinculo_tipo: '', vinculo_id: null,
       conteudo: docDeTexto('Meus\nRevisar com a Ana o relatório de vendas;\nLigar para os fornecedores atrasados;'),
     },
     {
       id: 'n3', version: 1, updated_at: new Date(2026, 9, 8, 16, 0).toISOString(), titulo: 'Estoque parado no depósito', fixada: false,
-      autor: 'Rafael Costa', editado_por: 'Rafael Costa',
+      autor: 'Rafael Costa', editado_por: 'Rafael Costa', vinculo_tipo: '', vinculo_id: null,
       conteudo: docDeTexto('Transportadora: remanejar as cargas'),
     },
   ];
@@ -87,7 +87,7 @@ function montar(opcoes: Opcoes = {}) {
   const espias = {
     add: vi.fn(async (data: NotaPatch): Promise<Nota> => ({
       id: 'nova', version: 1, updated_at: AGORA.toISOString(),
-      titulo: '', conteudo: '', fixada: false, autor: '', editado_por: '', ...data,
+      titulo: '', conteudo: '', fixada: false, autor: '', editado_por: '', vinculo_tipo: '', vinculo_id: null, ...data,
     })),
     update: vi.fn(),
     saveNow: vi.fn(opcoes.saveNow ?? (async () => true)),
@@ -263,7 +263,7 @@ it('Nova página cria com o autor, abre a página e põe o cursor no título', a
   const { espias } = montar({ selecionada: 'n1' });
   fireEvent.click(screen.getByRole('button', { name: 'Nova página' }));
   await waitFor(() => expect(espias.add).toHaveBeenCalledWith({
-    titulo: '', conteudo: '', fixada: false, autor: 'Derylson', editado_por: 'Derylson',
+    titulo: '', conteudo: '', fixada: false, autor: 'Derylson', editado_por: 'Derylson', vinculo_tipo: '', vinculo_id: null,
   }));
   await waitFor(() => expect(espias.onSelecionar).toHaveBeenLastCalledWith('nova', undefined));
   const titulo = screen.getByLabelText('Título da página') as HTMLInputElement;
@@ -468,7 +468,7 @@ it('link para uma página que esta tela ainda não leu: relê antes, diz que est
   const chegou = new Promise<void>(r => { liberar = r; });
   const nova: Nota = {
     id: 'n9', version: 1, updated_at: minutosAntes(1), titulo: 'Pauta do comitê de riscos', fixada: false,
-    autor: 'Bia Lima', editado_por: 'Bia Lima', conteudo: docDeTexto('Itens da pauta'),
+    autor: 'Bia Lima', editado_por: 'Bia Lima', vinculo_tipo: '', vinculo_id: null, conteudo: docDeTexto('Itens da pauta'),
   };
   const { espias } = montar({ selecionada: 'n9', releitura: async () => { await chegou; return [...paginas(), nova]; } });
 
@@ -566,7 +566,7 @@ const ID_B = 'bbbbbbbb-2222-4222-8222-222222222222';
 
 function paginaNoServidor(id: string, titulo: string, texto: string, version = 1): Nota {
   return {
-    id, titulo, conteudo: docDeTexto(texto), fixada: false, autor: 'Ana', editado_por: 'Ana',
+    id, titulo, conteudo: docDeTexto(texto), fixada: false, autor: 'Ana', editado_por: 'Ana', vinculo_tipo: '', vinculo_id: null,
     version, updated_at: minutosAntes(30),
   };
 }

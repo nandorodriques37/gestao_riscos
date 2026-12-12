@@ -384,6 +384,9 @@ export interface Nota extends EntidadePortfolio {
   autor: string;
   /** Quem gravou por último. */
   editado_por: string;
+  /** Ligação opcional da página a um objetivo, iniciativa ou risco (`vinculo_id`). `''` = sem ligação. */
+  vinculo_tipo: '' | 'objetivo' | 'iniciativa' | 'risco';
+  vinculo_id: string | null;
 }
 
 /** Metadado de uma imagem de página. Os bytes saem pela rota da imagem. */
