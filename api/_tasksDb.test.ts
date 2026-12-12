@@ -29,6 +29,32 @@ describe('ensureTasksSchema — seed inicial', () => {
   });
 });
 
+describe('nota GUT — o servidor parou de ler e de escrever', () => {
+  it('a tarefa devolvida não carrega g, u, t, e o PATCH ignora esses campos', async () => {
+    const created = await createTask(sql, { tarefa: 'sem nota' });
+    expect(created).not.toHaveProperty('g');
+    expect(created).not.toHaveProperty('u');
+    expect(created).not.toHaveProperty('t');
+
+    // `g` fora da allowlist: sem campo reconhecido, o PATCH não grava nada.
+    await updateTaskById(sql, created.id, { g: 5 } as never);
+    const linha = await sql('select g, u, t from tasks where id = $1', [created.id]);
+    expect(linha[0]).toEqual({ g: null, u: null, t: null });
+  });
+
+  it('as colunas físicas continuam no banco (serão apagadas à parte)', async () => {
+    const cols = await sql(
+      `select column_name from information_schema.columns where table_name = 'tasks' and column_name in ('g','u','t')`,
+    );
+    expect(cols).toHaveLength(3);
+  });
+
+  it('a semeadura não grava a nota antiga', async () => {
+    const comNota = await sql('select count(*)::int as n from tasks where g is not null or u is not null or t is not null');
+    expect(Number(comNota[0].n)).toBe(0);
+  });
+});
+
 describe('updateTaskById — concorrência otimista', () => {
   it('cria uma tarefa com version = 1', async () => {
     const created = await createTask(sql, { tipo: 'Estudo', tarefa: 'teste' });

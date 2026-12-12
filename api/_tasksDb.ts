@@ -29,26 +29,22 @@ export type TaskUpdateOutcome =
 
 /** Campos editáveis da tarefa (na ordem das colunas da tabela). */
 export const TASK_FIELDS = [
-  'tipo', 'tarefa', 'detalhes', 'g', 'u', 't', 'status', 'responsavel', 'obs', 'prazo',
+  'tipo', 'tarefa', 'detalhes', 'status', 'responsavel', 'obs', 'prazo',
   // `dono_id` é gravável; `risco_id` e `iniciativa_id` NÃO são. A diferença é
   // que dono é decisão do quadro — quem toca a entrega —, e vínculo é decisão
   // do plano de ação do risco.
   'dono_id',
-  // Fila de execução (Agora · Próximo · Depois). Substitui a nota GUT.
+  // Fila de execução (Agora · Próximo · Depois). Substitui a nota GUT: as
+  // colunas físicas tasks.g/u/t continuam no banco (serão apagadas à parte),
+  // mas ninguém mais lê nem escreve nelas.
   'fila',
 ] as const;
 
 type TaskField = (typeof TASK_FIELDS)[number];
 
-const NUMERIC_FIELDS = new Set<TaskField>(['g', 'u', 't']);
 const DATE_FIELDS = new Set<TaskField>(['prazo']);
 const UUID_FIELDS = new Set<TaskField>(['dono_id']);
 const FIELD_SET = new Set<string>(TASK_FIELDS);
-
-function toNumberOrNull(v: unknown): number | null {
-  if (v == null || v === '') return null;
-  return typeof v === 'number' ? v : Number(v);
-}
 
 function rowToTask(row: Record<string, unknown>, anexos: TaskAttachment[] = []): StoredTask {
   return {
@@ -56,9 +52,6 @@ function rowToTask(row: Record<string, unknown>, anexos: TaskAttachment[] = []):
     tipo: (row.tipo as string) ?? '',
     tarefa: (row.tarefa as string) ?? '',
     detalhes: (row.detalhes as string) ?? '',
-    g: toNumberOrNull(row.g),
-    u: toNumberOrNull(row.u),
-    t: toNumberOrNull(row.t),
     status: (row.status as string) ?? '',
     responsavel: (row.responsavel as string) ?? '',
     obs: (row.obs as string) ?? '',
@@ -89,7 +82,7 @@ async function rowWithAnexos(sql: Sql, row: Record<string, unknown>): Promise<St
 
 function fieldValue(rec: Partial<Task>, field: TaskField): unknown {
   const v = rec[field];
-  if (NUMERIC_FIELDS.has(field) || DATE_FIELDS.has(field) || UUID_FIELDS.has(field)) {
+  if (DATE_FIELDS.has(field) || UUID_FIELDS.has(field)) {
     return v == null || v === '' ? null : v;
   }
   if (field === 'fila') return FILAS.has(String(v)) ? v : 'depois';
