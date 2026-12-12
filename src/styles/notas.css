@@ -41,7 +41,6 @@
   background: var(--bg-surface);
   border: 1px solid var(--line);
   border-radius: var(--r-card);
-  box-shadow: var(--elev-1);
 }
 
 .notas-filtros {
@@ -229,7 +228,6 @@
   background: var(--bg-surface);
   border: 1px solid var(--line);
   border-radius: var(--r-card);
-  box-shadow: var(--elev-1);
 }
 
 /* Degraus do zoom de leitura (`lib/zoomNota.ts`). Atributo, não style: a
@@ -453,15 +451,15 @@
 .nota-status[data-estado='salvo'] { --c: var(--success); }
 
 .nota-status[data-estado='conflito'] {
-  --c: var(--tier-alto);
-  color: var(--badge-atencao);
+  --c: var(--camada-trabalho);
+  color: var(--camada-trabalho-texto);
 }
 
 .nota-status[data-estado='erro'],
 .nota-status[data-estado='recusada'],
 .nota-status[data-estado='excluida'] {
-  --c: var(--brand-red);
-  color: var(--coral-texto);
+  --c: var(--alerta);
+  color: var(--alerta-texto);
 }
 
 /* Faixas do cabeçalho: conflito (âmbar, atenção) e erro ao salvar — rede,
@@ -469,7 +467,7 @@
    tinta diferente. */
 .nota-conflito,
 .nota-erro {
-  --c: var(--tier-alto);
+  --c: var(--camada-trabalho);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -485,7 +483,7 @@
 }
 
 .nota-erro {
-  --c: var(--brand-red);
+  --c: var(--alerta);
   background: var(--danger-soft);
 }
 
@@ -515,7 +513,6 @@
   background: var(--bg-surface);
   border: 1px solid var(--line);
   border-radius: var(--r-card);
-  box-shadow: var(--elev-1);
 }
 
 .notas-abrindo-texto {

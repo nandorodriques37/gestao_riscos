@@ -25,7 +25,7 @@
   letter-spacing: var(--tracking-rotulo);
 }
 
-.fila-grupo { background: var(--bg-surface); border: 1px solid var(--line-hairline); border-radius: var(--r-card); box-shadow: var(--elev-1); overflow: hidden; }
+.fila-grupo { background: var(--bg-surface); border: 1px solid var(--line-hairline); border-radius: var(--r-card); overflow: hidden; }
 .fila-lista { list-style: none; margin: 0; padding: 0; }
 .fila-linha { padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line-hairline); }
 .fila-risco { display: grid; gap: var(--sp-1); min-width: 0; }
@@ -34,7 +34,7 @@
 .fila-celula { color: var(--ink-1); font-size: var(--fs-sm); min-width: 0; }
 .fila-acao { display: flex; justify-content: flex-end; min-width: 8rem; }
 .fila-data { color: var(--ink-3); font-size: var(--fs-xs); }
-.fila-erro { grid-column: 1 / -1; color: var(--coral-texto); font-size: var(--fs-sm); }
+.fila-erro { grid-column: 1 / -1; color: var(--alerta-texto); font-size: var(--fs-sm); }
 .fila-mais { padding: var(--sp-3) var(--sp-4); color: var(--ink-3); font-size: var(--fs-sm); border-top: 1px solid var(--line-hairline); }
 .fila-aviso { padding: var(--sp-3) var(--sp-4); border-radius: var(--r-control); background: var(--brand-soft); color: var(--brand-text); font-size: var(--fs-sm); }
 .fila-encerrados { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
@@ -51,19 +51,19 @@
 .fila-crit-barras i[data-on='true'] { background: var(--c); }
 .fila-crit-nota { color: var(--ink-3); }
 
-/* Faixa de grupo (versão mínima; o visual final é da revisão de estilo). */
+/* Faixa de grupo. Quebra no celular: o título nunca vira coluna de letras. */
 .faixa-grupo {
-  display: flex; align-items: center; gap: var(--sp-3);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3);
   padding: var(--sp-3) var(--sp-4);
   border-left: var(--sp-1) solid var(--faixa-cor, var(--brand));
   background: var(--bg-sunken);
 }
-.faixa-grupo-titulo { font-weight: var(--fw-bold); color: var(--ink-1); }
+.faixa-grupo-titulo { font-family: var(--font-display); font-weight: var(--fw-bold); color: var(--ink-1); min-width: 0; flex: 1 1 auto; }
 .faixa-grupo-contagem { color: var(--ink-3); font-size: var(--fs-sm); }
 .faixa-grupo-direita { margin-left: auto; display: inline-flex; gap: var(--sp-2); }
 
 /* Painel "Faltam dados" (versão mínima). */
-.faltam-dados { background: var(--bg-surface); border: 1px solid var(--line-hairline); border-radius: var(--r-card); box-shadow: var(--elev-1); padding: var(--sp-4); display: grid; gap: var(--sp-3); }
+.faltam-dados { background: var(--bg-surface); border: 1px solid var(--line-hairline); border-radius: var(--r-card); padding: var(--sp-4); display: grid; gap: var(--sp-3); }
 .faltam-dados-titulo { font-weight: var(--fw-bold); color: var(--ink-1); }
 .faltam-dados-ajuda { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
 .faltam-dados-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
@@ -90,7 +90,7 @@
 .pessoas-principal { min-width: 0; display: grid; gap: var(--sp-3); }
 .pessoas-sem-trabalho { color: var(--ink-3); font-size: var(--fs-sm); }
 
-.concentracao { background: var(--bg-surface); border: 1px solid var(--line-hairline); border-radius: var(--r-card); box-shadow: var(--elev-1); padding: var(--sp-4); display: grid; gap: var(--sp-3); }
+.concentracao { background: var(--bg-surface); border: 1px solid var(--line-hairline); border-radius: var(--r-card); padding: var(--sp-4); display: grid; gap: var(--sp-3); }
 .concentracao-titulo { font-weight: var(--fw-bold); color: var(--ink-1); }
 .concentracao-sub { font-weight: var(--fw-regular); color: var(--ink-3); }
 .concentracao-barra { display: flex; gap: var(--viz-gap); height: var(--viz-bar-h); }
@@ -121,4 +121,4 @@
 }
 
 /* Faixa "o plano antigo espera destino", no topo de Tarefas (FaixaTriagem). */
-.faixa-triagem { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line-hairline); border-radius: var(--r-card); background: var(--bg-surface); box-shadow: var(--elev-1); font-size: var(--fs-sm); color: var(--ink-1); }
+.faixa-triagem { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line-hairline); border-radius: var(--r-card); background: var(--bg-surface); font-size: var(--fs-sm); color: var(--ink-1); }

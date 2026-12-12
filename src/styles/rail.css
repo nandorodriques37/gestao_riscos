@@ -382,12 +382,12 @@
 .nav-bottom-item[data-ativo='true']::before {
   content: '';
   position: absolute;
-  top: 0;
+  top: var(--sp-1);
   left: 50%;
   transform: translateX(-50%);
   width: 24px;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
+  height: 4px;
+  border-radius: var(--r-full);
   background: var(--brand-core);
 }
 
@@ -541,11 +541,16 @@
 
   .app-header-inner {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--sp-3);
   }
 
   .header-secao {
     display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-family: var(--font-display);
     font-size: var(--fs-lg);
     font-weight: var(--fw-bold);

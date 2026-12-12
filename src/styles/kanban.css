@@ -5,8 +5,7 @@
    coluna é uma pilha de três zonas — cabeçalho e rodapé fixos, corpo rolável no
    meio. É o que mantém o "+ Adicionar tarefa" sempre à mão numa coluna longa.
 
-   O card em repouso leva hairline e a sombra curta do cartão (--elev-1), como
-   todo cartão do app; sobe a --elev-2 só quando de fato flutua: a cópia levantada
+   O card em repouso leva só hairline, como todo cartão do app (sem sombra); sobe a --elev-2 só quando de fato flutua: a cópia levantada
    durante o arraste e o menu Mover.
    ========================================================================= */
 
@@ -65,9 +64,9 @@
   white-space: nowrap;
 }
 
-/* Coluna "Sem dono" no quadro por responsável: elo partido, em coral. */
+/* Coluna "Sem dono" no quadro por responsável: elo partido, em laranja de alerta. */
 .kanban-column-label[data-sem-dono] {
-  color: var(--coral-texto);
+  color: var(--alerta-texto);
 }
 
 /* Apoio sob o nome: atrasadas, risco crítico e vagas do Agora. Quebra para a própria
@@ -76,7 +75,7 @@
   flex-basis: 100%;
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
-  color: var(--coral-texto);
+  color: var(--alerta-texto);
 }
 
 .kanban-column-count {
@@ -169,7 +168,6 @@
   background: var(--bg-surface);
   border: 1px solid var(--line-border);
   border-radius: var(--r-card);
-  box-shadow: var(--elev-1);
   cursor: pointer;
   text-align: left;
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
@@ -458,14 +456,14 @@
 }
 
 .prazo-cell[data-atrasada='true'] {
-  color: var(--tier-critico);
-  font-weight: var(--fw-medium);
+  color: var(--alerta-texto);
+  font-weight: var(--fw-semibold);
 }
 
 .prazo-atraso {
   padding: 0 4px;
   border-radius: var(--r-xs);
-  background: color-mix(in oklab, var(--tier-critico) 14%, transparent);
+  background: var(--alerta-fundo);
   font-size: var(--fs-2xs);
 }
 

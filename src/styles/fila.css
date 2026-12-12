@@ -131,12 +131,12 @@
 /* ---------- Validação campo a campo (criação de tarefa) ---------- */
 .campo-erro {
   margin-top: var(--sp-1);
-  color: var(--coral-texto);
+  color: var(--alerta-texto);
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
 }
 
 .modal-input[aria-invalid='true'],
 .modal-textarea[aria-invalid='true'] {
-  border-color: var(--coral-texto);
+  border-color: var(--alerta-texto);
 }
