@@ -11,7 +11,7 @@
 // Como o resto de `lib/`, nada aqui conhece rótulo, cor nem aba: devolve
 // chaves e ids, e a tela traduz.
 import type { Iniciativa, Kr, Medicao, Objetivo } from '../types';
-import { diasEntre, fracaoDoCaminho, hojeISO } from './portfolioMetrics';
+import { diasEntre, fracaoDoCaminho, hojeISO, leiturasPorKr } from './portfolioMetrics';
 
 /** Sem leitura por mais que isto, o KR ganha o selo de leitura vencida. */
 export const DIAS_LEITURA_VENCIDA = 45;
@@ -64,32 +64,8 @@ export interface RitmoKr {
 /* Leituras                                                            */
 /* ------------------------------------------------------------------ */
 
-/**
- * Séries por KR, num passo só. Leitura com `kr_id` vai para o KR dela; leitura
- * sem `kr_id` (de antes dos KRs, ou gravada pela tela que ainda só conhece o
- * objetivo) vai para o PRIMEIRO KR do objetivo — o que nasceu do indicador.
- * `krs` chega na ordem do servidor (`position`), então o primeiro da lista é o
- * KR 1.
- */
-export function leiturasPorKr(krs: Kr[], medicoes: Medicao[]): Map<string, Leitura[]> {
-  const series = new Map<string, Leitura[]>();
-  const primeiroDoObjetivo = new Map<string, string>();
-  const existe = new Set<string>();
-  for (const k of krs) {
-    series.set(k.id, []);
-    existe.add(k.id);
-    if (k.objetivo_id && !primeiroDoObjetivo.has(k.objetivo_id)) primeiroDoObjetivo.set(k.objetivo_id, k.id);
-  }
-  for (const m of medicoes) {
-    if (m.data == null || m.valor == null) continue;
-    const alvo = m.kr_id
-      ? (existe.has(m.kr_id) ? m.kr_id : null)
-      : (m.objetivo_id ? primeiroDoObjetivo.get(m.objetivo_id) ?? null : null);
-    if (alvo) series.get(alvo)!.push({ data: m.data, valor: m.valor });
-  }
-  for (const s of series.values()) s.sort((a, b) => a.data.localeCompare(b.data));
-  return series;
-}
+/** Mora em `portfolioMetrics` (o objetivo também lê); aqui só para quem importa o Plano. */
+export { leiturasPorKr };
 
 /* ------------------------------------------------------------------ */
 /* Ritmo                                                               */

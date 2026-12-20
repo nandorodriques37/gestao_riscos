@@ -12,6 +12,7 @@ describe('faltamDadosDoPainel', () => {
   it('conta o que já tem o campo, sem transformar a falta em zero silencioso', () => {
     const itens = faltamDadosDoPainel({
       objetivos: [obj({ id: 'o1', indicador: 'Ruptura' }), obj({ id: 'o2' })],
+      krs: [],
       medicoes: [],
       iniciativas: [ini({ id: 'a', impacto_rs: 10 }), ini({ id: 'b' }), ini({ id: 'c', status: 'concluida' })],
       marcos: [marco({ id: '1', data_plano_atual: '2026-01-01' }), marco({ id: '2' }), marco({ id: '3', status: 'cancelado' })],

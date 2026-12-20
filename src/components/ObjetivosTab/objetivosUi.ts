@@ -4,15 +4,29 @@
 // de KPI e o rodapé chamem a mesma função cada um por conta própria e
 // divirjam no dia em que um deles esquecer um argumento.
 import type {
-  AcaoRisco, Iniciativa, Medicao, Objetivo, Pessoa, StatusObjetivo, StoredRiskRecord,
+  AcaoRisco, Iniciativa, Kr, Medicao, Objetivo, Pessoa, StatusObjetivo, StoredRiskRecord,
 } from '../../types';
 import type { BadgeKind } from '../../lib/calculations';
 import {
-  ameacasDoObjetivo, ameacasSomadas, impactoDoObjetivo, iniciativaAtiva, progressoObjetivo, saudeObjetivos,
+  ameacasDoObjetivo, ameacasSomadas, impactoDoObjetivo, iniciativaAtiva, leiturasPorKr, progressoPeloKr,
+  saudeObjetivos, hojeISO,
   type AmeacasDoObjetivo, type ContagemAmeacas, type ImpactoDoObjetivo, type ProgressoObjetivo,
 } from '../../lib/portfolioMetrics';
 import { formatarData, formatarNumero } from '../../lib/portfolioLabels';
 import { OBJETIVO_BALDE } from '../../lib/portfolioUi';
+import { iniciativaAberta, ritmoDoKr, type RitmoKr } from '../../lib/planoKr';
+
+/** Um KR na linha do objetivo: a régua dele, o ritmo e quem o move. */
+export interface KrDaLinha {
+  kr: Kr;
+  /** 1, 2 ou 3 — a posição dentro do objetivo. */
+  n: number;
+  ritmo: RitmoKr;
+  /** Iniciativas ABERTAS do objetivo que declaram mover este KR. */
+  movem: Iniciativa[];
+  /** ' %', ' dias'… — com o espaço. */
+  sufixo: string;
+}
 
 export interface LinhaObjetivo {
   objetivo: Objetivo;
@@ -24,8 +38,11 @@ export interface LinhaObjetivo {
   orfao: boolean;
   /** Nome do dono; null = ninguém responde. */
   dono: string | null;
+  /** Os KRs do objetivo, na ordem. O primeiro é o número da linha. */
+  krs: KrDaLinha[];
+  /** O KR 1: é ele que a linha, a tendência e o sparkline mostram. */
   progresso: ProgressoObjetivo;
-  /** Sem baseline ou meta não há caminho — diferente de "ninguém mediu". */
+  /** Sem KR, ou o KR 1 sem partida ou meta: não há caminho — diferente de "ninguém mediu". */
   semMeta: boolean;
   /** Pronto para declarar atingido: a série cobriu o caminho e ainda está ativo. */
   pronto: boolean;
@@ -53,9 +70,12 @@ interface Entrada {
   objetivos: Objetivo[];
   iniciativas: Iniciativa[];
   medicoes: Medicao[];
+  krs: Kr[];
   acoes: AcaoRisco[];
   riscos: StoredRiskRecord[];
   pessoas: Pessoa[];
+  /** 'YYYY-MM-DD'; padrão, hoje. O ritmo do KR depende do dia. */
+  hoje?: string;
 }
 
 /** Uma linha por objetivo, indexada por id. */
@@ -69,6 +89,8 @@ export function montarLinhas(e: Entrada): Map<string, LinhaObjetivo> {
     porObjetivo.set(i.objetivo_id, lista);
   }
 
+  const series = leiturasPorKr(e.krs, e.medicoes);
+  const hoje = e.hoje ?? hojeISO();
   const linhas = new Map<string, LinhaObjetivo>();
   for (const o of e.objetivos) {
     const daqui = porObjetivo.get(o.id) ?? [];
@@ -76,17 +98,27 @@ export function montarLinhas(e: Entrada): Map<string, LinhaObjetivo> {
     const emCurso = daqui.filter(iniciativaAtiva);
     const foraDaConta = daqui.filter(i => i.status !== 'concluida' && !iniciativaAtiva(i));
     const balde = ehBalde(o);
-    const progresso = progressoObjetivo(o, e.medicoes);
+    const progresso = progressoPeloKr(o.id, e.krs, series);
+    const krs: KrDaLinha[] = e.krs.filter(k => k.objetivo_id === o.id).map((kr, n) => ({
+      kr,
+      n: n + 1,
+      ritmo: ritmoDoKr(kr, series.get(kr.id) ?? [], hoje),
+      movem: daqui.filter(i => i.kr_id === kr.id && iniciativaAberta(i)),
+      sufixo: kr.unidade ? ` ${kr.unidade}` : '',
+    }));
+    const kr1 = krs[0]?.kr ?? null;
     linhas.set(o.id, {
       objetivo: o,
       nome: o.descricao || 'Objetivo sem descrição',
       balde,
       orfao: !balde && o.status === 'ativo' && emCurso.length === 0,
       dono: o.dono_id ? nomePessoa.get(o.dono_id) ?? 'Dono removido' : null,
+      krs,
       progresso,
-      semMeta: o.baseline == null || o.meta == null || o.baseline === o.meta,
-      pronto: progresso.pct === 1 && o.status === 'ativo',
-      sufixo: o.unidade ? ` ${o.unidade}` : '',
+      semMeta: !kr1 || kr1.baseline == null || kr1.meta == null || kr1.baseline === kr1.meta,
+      // Mesma régua de `saudeObjetivos`: TODOS os KRs cobriram o caminho.
+      pronto: o.status === 'ativo' && krs.length > 0 && krs.every(k => k.ritmo.pct === 1),
+      sufixo: krs[0]?.sufixo ?? '',
       impacto: impactoDoObjetivo(o.id, e.iniciativas),
       ameacas: ameacasDoObjetivo(o.id, e.iniciativas, e.acoes, e.riscos),
       entregues,
@@ -126,9 +158,9 @@ export interface TotaisObjetivos {
 }
 
 /** Os totais da faixa de KPI e do rodapé da lista — a mesma conta nos dois lugares. */
-export function somarTotais(linhas: LinhaObjetivo[], medicoes: Medicao[]): TotaisObjetivos {
+export function somarTotais(linhas: LinhaObjetivo[], medicoes: Medicao[], krs: Kr[]): TotaisObjetivos {
   const ativos = linhas.filter(l => !l.balde && l.objetivo.status === 'ativo');
-  const saude = saudeObjetivos(ativos.map(l => l.objetivo), medicoes);
+  const saude = saudeObjetivos(ativos.map(l => l.objetivo), medicoes, krs);
   const soma = (f: (l: LinhaObjetivo) => number) => linhas.reduce((s, l) => s + f(l), 0);
   return {
     n: linhas.length,

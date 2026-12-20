@@ -4,7 +4,7 @@ import type { Objetivo, Pessoa } from '../../types';
 import { HORIZONTES, STATUS_OBJETIVO } from '../../types';
 import { ROTULO_HORIZONTE, ROTULO_STATUS_OBJETIVO } from '../../lib/portfolioLabels';
 import { ModalShell } from '../common/ModalShell';
-import { CampoTexto, CampoArea, CampoNumero, CampoSelect, CampoRef } from '../common/Campo';
+import { CampoTexto, CampoArea, CampoSelect, CampoRef } from '../common/Campo';
 
 interface ObjetivoModalProps {
   /** Ausente = criação. */
@@ -16,9 +16,10 @@ interface ObjetivoModalProps {
   erro?: string | null;
 }
 
+// Indicador, unidade, partida e meta saíram daqui: o número do objetivo mora
+// nos KRs (`KrModal`). As colunas antigas ficam no banco, congeladas.
 const NOVO = {
-  descricao: '', horizonte: '' as Objetivo['horizonte'], indicador: '', unidade: '',
-  baseline: null as number | null, meta: null as number | null,
+  descricao: '', horizonte: '' as Objetivo['horizonte'],
   prazo: '', dono_id: null as string | null, status: 'ativo' as Objetivo['status'],
 };
 
@@ -31,8 +32,6 @@ export function ObjetivoModal({ objetivo, pessoas, onSalvar, onExcluir, onClose,
   const [d, setD] = useState(() => (objetivo
     ? {
         descricao: objetivo.descricao, horizonte: objetivo.horizonte,
-        indicador: objetivo.indicador, unidade: objetivo.unidade,
-        baseline: objetivo.baseline, meta: objetivo.meta,
         prazo: objetivo.prazo ?? '', dono_id: objetivo.dono_id, status: objetivo.status,
       }
     : NOVO));
@@ -89,7 +88,7 @@ export function ObjetivoModal({ objetivo, pessoas, onSalvar, onExcluir, onClose,
         linhas={2}
       />
 
-      <div className="form-grid-3">
+      <div className="form-grid-2">
         <CampoSelect
           label="Horizonte"
           valor={d.horizonte}
@@ -97,6 +96,12 @@ export function ObjetivoModal({ objetivo, pessoas, onSalvar, onExcluir, onClose,
           opcoes={HORIZONTES}
           rotulo={v => ROTULO_HORIZONTE[v]}
           vazio="Sem horizonte"
+        />
+        <CampoTexto
+          label="Prazo"
+          tipo="date"
+          valor={d.prazo}
+          onChange={v => set('prazo', v)}
         />
         <CampoRef
           label="Dono"
@@ -113,44 +118,10 @@ export function ObjetivoModal({ objetivo, pessoas, onSalvar, onExcluir, onClose,
           rotulo={v => ROTULO_STATUS_OBJETIVO[v]}
         />
       </div>
-
-      <div className="modal-section-title">Indicador principal</div>
-
-      <div className="form-grid-2">
-        <CampoTexto
-          label="Indicador"
-          valor={d.indicador}
-          onChange={v => set('indicador', v)}
-          placeholder="Ruptura de gôndola, cobertura de estoque, acuracidade da previsão…"
-        />
-        <CampoTexto
-          label="Unidade"
-          valor={d.unidade}
-          onChange={v => set('unidade', v)}
-          placeholder="%, R$, dias"
-        />
-      </div>
-
-      <div className="form-grid-3">
-        <CampoNumero
-          label="Baseline"
-          valor={d.baseline}
-          onChange={v => set('baseline', v)}
-          ajuda="Onde o indicador está hoje."
-        />
-        <CampoNumero
-          label="Meta"
-          valor={d.meta}
-          onChange={v => set('meta', v)}
-          ajuda="Onde precisa chegar."
-        />
-        <CampoTexto
-          label="Prazo"
-          tipo="date"
-          valor={d.prazo}
-          onChange={v => set('prazo', v)}
-        />
-      </div>
+      <p className="campo-ajuda">
+        O número que diz se o objetivo anda é o resultado-chave (KR): de um a três por objetivo,
+        definidos no Plano depois de salvar.
+      </p>
     </ModalShell>
     {dialogoDescarte}
     </>

@@ -5,7 +5,7 @@
 // Datas viajam como 'YYYY-MM-DD' e são comparadas em UTC. Comparar por objeto
 // `Date` local traria horário de verão para dentro de contagem de dias.
 import type {
-  AcaoRisco, FonteIniciativa, Iniciativa, Marco, Medicao, Objetivo, Pessoa,
+  AcaoRisco, FonteIniciativa, Iniciativa, Kr, Marco, Medicao, Objetivo, Pessoa,
   RiskRecord, StatusIniciativa, VetorIniciativa,
 } from '../types';
 import { STATUS_INICIATIVA } from '../types';
@@ -950,13 +950,17 @@ export function progressoObjetivo(
     .filter(m => m.objetivo_id === objetivo.id && m.data != null && m.valor != null)
     .map(m => ({ data: m.data as string, valor: m.valor as number }))
     .sort((a, b) => a.data.localeCompare(b.data));
+  return progressoDeSerie(serie, objetivo.baseline, objetivo.meta);
+}
 
+/** O mesmo progresso, sobre uma série já montada (a de um KR, por exemplo). */
+export function progressoDeSerie(
+  serie: { data: string; valor: number }[], baseline: number | null, meta: number | null,
+): ProgressoObjetivo {
   const ultima = serie.length > 0 ? serie[serie.length - 1] : null;
   const penultima = serie.length > 1 ? serie[serie.length - 2] : null;
   const atual = ultima?.valor ?? null;
   const anterior = penultima?.valor ?? null;
-
-  const { baseline, meta } = objetivo;
   const pct = fracaoDoCaminho(atual, baseline, meta);
 
   let tendencia: ProgressoObjetivo['tendencia'] = null;
@@ -971,6 +975,45 @@ export function progressoObjetivo(
   }
 
   return { atual, data: ultima?.data ?? null, pct, anterior, tendencia, serie };
+}
+
+/**
+ * Séries por KR, num passo só. Leitura com `kr_id` vai para o KR dela; leitura
+ * sem `kr_id` (de antes dos KRs) vai para o PRIMEIRO KR do objetivo — o que
+ * nasceu do indicador. `krs` chega na ordem do servidor (`position`), então o
+ * primeiro da lista é o KR 1.
+ */
+export function leiturasPorKr(
+  krs: Kr[], medicoes: Medicao[],
+): Map<string, { data: string; valor: number }[]> {
+  const series = new Map<string, { data: string; valor: number }[]>();
+  const primeiroDoObjetivo = new Map<string, string>();
+  for (const k of krs) {
+    series.set(k.id, []);
+    if (k.objetivo_id && !primeiroDoObjetivo.has(k.objetivo_id)) primeiroDoObjetivo.set(k.objetivo_id, k.id);
+  }
+  for (const m of medicoes) {
+    if (m.data == null || m.valor == null) continue;
+    const alvo = m.kr_id
+      ? (series.has(m.kr_id) ? m.kr_id : null)
+      : (m.objetivo_id ? primeiroDoObjetivo.get(m.objetivo_id) ?? null : null);
+    if (alvo) series.get(alvo)!.push({ data: m.data, valor: m.valor });
+  }
+  for (const s of series.values()) s.sort((a, b) => a.data.localeCompare(b.data));
+  return series;
+}
+
+/**
+ * Onde o OBJETIVO está: é o KR 1 dele (o primeiro na ordem). É a linha da
+ * lista, a tendência e o "pronto para atingir" de um objetivo só; os demais
+ * KRs aparecem no detalhe, cada um com o seu ritmo. Sem KR, não há número.
+ */
+export function progressoPeloKr(
+  objetivoId: string, krs: Kr[], series: Map<string, { data: string; valor: number }[]>,
+): ProgressoObjetivo {
+  const kr1 = krs.find(k => k.objetivo_id === objetivoId);
+  if (!kr1) return progressoDeSerie([], null, null);
+  return progressoDeSerie(series.get(kr1.id) ?? [], kr1.baseline, kr1.meta);
 }
 
 /* ------------------------------------------------------------------ */
@@ -998,23 +1041,30 @@ export interface SaudeObjetivos {
    * muda status sozinho.
    */
   prontosParaAtingir: Objetivo[];
-  /** Ativos sem indicador — objetivo sem número vira opinião no fim do trimestre. */
+  /** Ativos sem KR — objetivo sem número vira opinião no fim do trimestre. */
   semIndicador: number;
-  /** Ativos com indicador e nenhuma leitura: não dá para dizer se anda. */
+  /** Ativos com KR e nenhuma leitura em nenhum deles: não dá para dizer se anda. */
   semMedicao: number;
 }
 
-export function saudeObjetivos(objetivos: Objetivo[], medicoes: Medicao[]): SaudeObjetivos {
+/**
+ * Sobre os KRs: o objetivo tem número quando tem KR, foi medido quando algum
+ * KR tem leitura, e está pronto para declarar atingido quando TODOS os KRs
+ * cobriram o caminho — um KR na meta e outro parado não é objetivo alcançado.
+ */
+export function saudeObjetivos(objetivos: Objetivo[], medicoes: Medicao[], krs: Kr[]): SaudeObjetivos {
   const ativos = objetivos.filter(o => o.status === 'ativo');
+  const series = leiturasPorKr(krs, medicoes);
   const prontosParaAtingir: Objetivo[] = [];
   let semIndicador = 0;
   let semMedicao = 0;
 
   for (const o of ativos) {
-    const p = progressoObjetivo(o, medicoes);
-    if (!o.indicador.trim()) semIndicador++;
-    else if (p.serie.length === 0) semMedicao++;
-    if (p.pct === 1) prontosParaAtingir.push(o);
+    const dele = krs.filter(k => k.objetivo_id === o.id);
+    if (dele.length === 0) { semIndicador++; continue; }
+    const progressos = dele.map(k => progressoDeSerie(series.get(k.id) ?? [], k.baseline, k.meta));
+    if (progressos.every(p => p.serie.length === 0)) semMedicao++;
+    if (progressos.every(p => p.pct === 1)) prontosParaAtingir.push(o);
   }
 
   return {

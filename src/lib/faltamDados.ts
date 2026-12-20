@@ -1,4 +1,4 @@
-import type { Iniciativa, Marco, Medicao, Objetivo, Pessoa, RiskRecord, Tab } from '../types';
+import type { Iniciativa, Kr, Marco, Medicao, Objetivo, Pessoa, RiskRecord, Tab } from '../types';
 import {
   exposicaoResidual, iniciativaAtiva, riscosMapeados, saudeObjetivos,
 } from './portfolioMetrics';
@@ -27,6 +27,7 @@ export interface FaltaDado {
 
 export interface EntradaFaltaDados {
   objetivos: Objetivo[];
+  krs: Kr[];
   medicoes: Medicao[];
   iniciativas: Iniciativa[];
   marcos: Marco[];
@@ -38,7 +39,7 @@ export interface EntradaFaltaDados {
 export function faltamDadosDoPainel(e: EntradaFaltaDados): FaltaDado[] {
   const ativas = e.iniciativas.filter(iniciativaAtiva);
   const marcosVivos = e.marcos.filter(m => m.status !== 'cancelado');
-  const so = saudeObjetivos(e.objetivos, e.medicoes);
+  const so = saudeObjetivos(e.objetivos, e.medicoes, e.krs);
   // Mesma régua do tile "Exposição ainda aberta" do Painel (`exposicaoResidual`):
   // o número do painel e o desta linha precisam ser a mesma conta.
   const exp = exposicaoResidual(e.riscos as Parameters<typeof exposicaoResidual>[0]);
@@ -59,7 +60,7 @@ export function faltamDadosDoPainel(e: EntradaFaltaDados): FaltaDado[] {
       feitos: exp.riscos - exp.semValor, total: exp.riscos,
     },
     {
-      chave: 'medicao_indicador', rotulo: 'Medição de indicador', destino: 'objetivos',
+      chave: 'medicao_indicador', rotulo: 'Objetivos com KR medido', destino: 'objetivos',
       feitos: so.ativos - so.semIndicador - so.semMedicao, total: so.ativos,
     },
     {

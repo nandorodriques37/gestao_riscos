@@ -61,7 +61,7 @@ export const GRUPOS: Grupo[] = [
     titulo: 'Direção',
     itens: [
       { id: 'painel', label: 'Painel', icone: ICONES.painel },
-      { id: 'objetivos', label: 'Objetivos', icone: ICONES.objetivos },
+      { id: 'objetivos', label: 'Plano', icone: ICONES.objetivos },
       { id: 'iniciativas', label: 'Iniciativas', icone: ICONES.iniciativas },
       { id: 'priorizacao', label: 'Priorização', icone: ICONES.priorizacao },
     ],

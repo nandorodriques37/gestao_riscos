@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Objetivo, StoredRiskRecord, Tab } from '../../types';
+import type { Iniciativa, Kr, Objetivo, StoredRiskRecord, Tab } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { useSessionState } from '../../hooks/useSessionState';
 import {
@@ -7,17 +7,23 @@ import {
   type CriterioObjetivos,
 } from '../../lib/ordemObjetivos';
 import { formatarMoeda, formatarMoedaCheia, formatarPct, plural } from '../../lib/portfolioLabels';
-import { julgar } from '../../lib/portfolioUi';
+import { CONFIANCAS_KR, contarConfianca, revisaoDoPlano, ritmosDoPlano, type PinoRevisao } from '../../lib/planoKr';
+import { PINOS, REGRA_CONFIANCA, ROTULO_CONFIANCA, tituloDoPlano } from '../../lib/planoUi';
 import { EmptyState } from '../common/EmptyState';
 import { FaltamDados } from '../common/FaltamDados';
 import { Kpi, KpiRow, type KpiProps } from '../common/Kpi';
+import { Insight } from '../common/Insight';
 import { Composicao, type Fatia } from '../common/Composicao';
 import { useConfirmacao } from '../common/Confirmacao';
 import { ObjetivoModal } from './ObjetivoModal';
 import { MedicaoModal } from './MedicaoModal';
 import { ListaObjetivos } from './ListaObjetivos';
 import { ObjetivoDetalhe } from './ObjetivoDetalhe';
-import { ehBalde, montarLinhas, somarTotais, type LinhaObjetivo } from './objetivosUi';
+import { KrModal } from './KrModal';
+import { VinculoKrModal, type AlvoVinculo } from './VinculoKrModal';
+import { RevisaoPlano } from './RevisaoPlano';
+import type { AcoesKr } from './KrsDoObjetivo';
+import { ehBalde, montarLinhas, numeroIndicador, somarTotais, type LinhaObjetivo } from './objetivosUi';
 
 interface ObjetivosTabProps {
   idsDoRecorte?: Set<string> | null;
@@ -31,11 +37,19 @@ interface ObjetivosTabProps {
 }
 
 type EstadoOrdem = 'ocioso' | 'salvando' | 'salvo';
+type VistaPlano = 'arvore' | 'revisao';
 
 const CRITERIOS_VALIDOS = new Set<string>(CRITERIOS_OBJETIVOS.map(c => c.id));
 
 /**
- * A aba Objetivos: a lista virou gráfico.
+ * A aba Plano (antes Objetivos): objetivo → KR → iniciativa.
+ *
+ * Duas vistas sobre os mesmos dados. A Árvore é a lista de objetivos, em que
+ * cada um abre nos seus KRs, com o ritmo de cada KR e quem o move. A Revisão é
+ * a pauta: os pinos de `revisaoDoPlano`, por tipo, com o verbo de quem
+ * resolve. A faixa de confiança e o título contam os KRs pela mesma regra.
+ *
+ * A lista virou gráfico.
  *
  * Cada objetivo é uma linha que responde, de relance, às três perguntas da
  * cadeia — o número andou, quanto as entregas renderam, o que ainda ameaça —
@@ -52,9 +66,13 @@ export function ObjetivosTab({
   const {
     portfolio, loading, error, clearError, createEntidade, patchEntidade, deleteEntidade, reordenarObjetivos,
   } = pf;
-  const { objetivos, medicoes, iniciativas, acoes_risco, pessoas } = portfolio;
+  const { objetivos, medicoes, iniciativas, acoes_risco, pessoas, krs } = portfolio;
   const [editando, setEditando] = useState<Objetivo | null>(null);
-  const [medindo, setMedindo] = useState<Objetivo | null>(null);
+  const [medindo, setMedindo] = useState<{ objetivo: Objetivo; kr: Kr } | null>(null);
+  const [krEditando, setKrEditando] = useState<{ objetivo: Objetivo; kr?: Kr } | null>(null);
+  const [vinculando, setVinculando] = useState<AlvoVinculo | null>(null);
+  const [vistaSalva, setVista] = useSessionState<VistaPlano>('plano.vista', 'arvore');
+  const vista: VistaPlano = vistaSalva === 'revisao' ? 'revisao' : 'arvore';
   const [criando, setCriando] = useState(false);
   const [mostrarEncerrados, setMostrarEncerrados] = useState(false);
   const [confirmar, dialogoConfirmacao] = useConfirmacao();
@@ -106,8 +124,14 @@ export function ObjetivosTab({
   }, [chaveRecorte, setAbertos]);
 
   const linhas = useMemo(
-    () => montarLinhas({ objetivos, iniciativas, medicoes, acoes: acoes_risco, riscos, pessoas }),
-    [objetivos, iniciativas, medicoes, acoes_risco, riscos, pessoas],
+    () => montarLinhas({ objetivos, iniciativas, medicoes, krs, acoes: acoes_risco, riscos, pessoas }),
+    [objetivos, iniciativas, medicoes, krs, acoes_risco, riscos, pessoas],
+  );
+  const ritmos = useMemo(() => ritmosDoPlano(objetivos, krs, medicoes), [objetivos, krs, medicoes]);
+  const confianca = useMemo(() => contarConfianca(ritmos.values()), [ritmos]);
+  const pinos = useMemo(
+    () => revisaoDoPlano({ objetivos, krs, medicoes, iniciativas }),
+    [objetivos, krs, medicoes, iniciativas],
   );
 
   /** A ordem manual em vigor: a do servidor, ou a que está indo para lá. */
@@ -143,7 +167,7 @@ export function ObjetivosTab({
   // não direção, e não entra na ordem.
   const baldes = visiveis.filter(ehBalde).flatMap(linhaDe);
   const todasVisiveis = [...naVista, ...baldes];
-  const totais = somarTotais(todasVisiveis, medicoes);
+  const totais = somarTotais(todasVisiveis, medicoes, krs);
 
   const encerrados = objetivos.filter(o => o.status === 'abandonado').length;
   const ativosNoPortfolio = objetivos.filter(o => o.status === 'ativo' && !ehBalde(o)).length;
@@ -262,7 +286,7 @@ export function ObjetivosTab({
   async function declararAtingido(o: Objetivo) {
     if (!(await confirmar({
       titulo: `Declarar "${o.descricao}" como atingido?`,
-      consequencia: 'A série já cobriu todo o caminho entre baseline e meta. Ele sai da conta de '
+      consequencia: 'Todos os KRs já cobriram o caminho entre o ponto de partida e a meta. Ele sai da conta de '
         + 'objetivos ativos e passa a contar como alcançado — e quem declara responde por isso.',
       rotuloConfirmar: 'Declarar atingido',
       rotuloManter: 'Ainda não',
@@ -281,11 +305,17 @@ export function ObjetivosTab({
       return;
     }
     const nMedicoes = medicoes.filter(m => m.objetivo_id === o.id).length;
+    const nKrs = krs.filter(k => k.objetivo_id === o.id).length;
+    const vaoJunto = [
+      nKrs > 0 ? plural(nKrs, 'KR', 'KRs') : null,
+      nMedicoes > 0 ? plural(nMedicoes, 'leitura', 'leituras') : null,
+    ].filter(Boolean);
+    const verbo = vaoJunto.length === 1 && (nKrs === 1 || (nKrs === 0 && nMedicoes === 1)) ? 'vai' : 'vão';
     if (!(await confirmar({
       titulo: `Excluir o objetivo "${o.descricao}"?`,
-      consequencia: nMedicoes > 0
-        ? `Ele some do portfólio. ${plural(nMedicoes, 'A medição registrada vai', 'As ' + nMedicoes + ' medições registradas vão')} junto — a tendência se perde.`
-        : 'Ele some do portfólio. Não tem medição registrada.',
+      consequencia: vaoJunto.length > 0
+        ? `Ele some do portfólio. ${vaoJunto.join(' e ')} ${verbo} junto — a tendência se perde.`
+        : 'Ele some do portfólio. Não tem KR nem leitura registrada.',
       rotuloConfirmar: 'Excluir objetivo',
     }))) return;
     const ok = await deleteEntidade('objetivos', o.id);
@@ -293,6 +323,119 @@ export function ObjetivosTab({
   }
 
   const porId = (id: string) => objetivos.find(o => o.id === id) ?? null;
+
+  /* ---------------- Ações do KR ---------------- */
+
+  const krsDe = (objetivoId: string | null) => krs.filter(k => k.objetivo_id === objetivoId);
+  /** "KR 2": a posição do KR dentro do objetivo, na ordem do servidor. */
+  function rotuloDoKr(kr: Kr): string {
+    return `KR ${krsDe(kr.objetivo_id).findIndex(k => k.id === kr.id) + 1}`;
+  }
+
+  async function salvarKr(dados: Record<string, unknown>): Promise<boolean> {
+    if (!krEditando) return false;
+    const { objetivo, kr } = krEditando;
+    return kr
+      ? patchEntidade('krs', kr.id, dados, kr.version)
+      : createEntidade('krs', { ...dados, objetivo_id: objetivo.id });
+  }
+
+  /** Leituras do KR: as ligadas a ele e, se for o primeiro, as soltas do objetivo. */
+  function leiturasDoKr(kr: Kr): number {
+    const primeiro = krsDe(kr.objetivo_id)[0]?.id === kr.id;
+    return medicoes.filter(m => m.kr_id === kr.id
+      || (primeiro && !m.kr_id && m.objetivo_id === kr.objetivo_id)).length;
+  }
+
+  async function excluirKr(kr: Kr) {
+    // Só as ligadas ao KR vão junto (cascade). As soltas do objetivo passam
+    // a contar para o novo primeiro KR — não somem.
+    const nLeituras = medicoes.filter(m => m.kr_id === kr.id).length;
+    const soltas = leiturasDoKr(kr) - nLeituras;
+    const nMovem = iniciativas.filter(i => i.kr_id === kr.id).length;
+    const partes = [
+      nLeituras > 0 ? (nLeituras === 1 ? 'A leitura registrada vai junto.' : `As ${nLeituras} leituras registradas vão junto.`) : null,
+      nMovem > 0 ? `${plural(nMovem, 'iniciativa deixa', 'iniciativas deixam')} de mover um KR.` : null,
+      soltas > 0 ? `${plural(soltas, 'leitura antiga sem KR passa', 'leituras antigas sem KR passam')} a contar para o próximo KR.` : null,
+    ].filter(Boolean);
+    if (!(await confirmar({
+      titulo: `Excluir ${rotuloDoKr(kr)} "${kr.titulo}"?`,
+      consequencia: partes.length > 0 ? partes.join(' ') : 'Não tem leitura nem iniciativa ligada.',
+      rotuloConfirmar: 'Excluir KR',
+    }))) return;
+    const ok = await deleteEntidade('krs', kr.id);
+    if (ok) {
+      setKrEditando(null);
+      // O cascade apagou leituras e soltou iniciativas no servidor: relê o pacote.
+      await pf.refresh();
+    }
+  }
+
+  async function vincular(i: Iniciativa, kr: Kr): Promise<boolean> {
+    // O servidor recusa KR de outro objetivo: os dois campos viajam juntos.
+    return patchEntidade('iniciativas', i.id, { kr_id: kr.id, objetivo_id: kr.objetivo_id }, i.version);
+  }
+
+  async function desvincular(i: Iniciativa, kr: Kr) {
+    if (!(await confirmar({
+      titulo: `Desvincular "${i.nome}" de ${rotuloDoKr(kr)}?`,
+      consequencia: 'A iniciativa continua no mesmo objetivo, mas deixa de mover este KR — e entra na revisão como vínculo fraco.',
+      rotuloConfirmar: 'Desvincular',
+      rotuloManter: 'Manter',
+      perigo: false,
+    }))) return;
+    await patchEntidade('iniciativas', i.id, { kr_id: null }, i.version);
+  }
+
+  function acoesKrDe(o: Objetivo): AcoesKr {
+    return {
+      onNovoKr: () => setKrEditando({ objetivo: o }),
+      onEditarKr: kr => setKrEditando({ objetivo: o, kr }),
+      onMedir: kr => setMedindo({ objetivo: o, kr }),
+      onVincular: kr => setVinculando({ tipo: 'kr', kr, rotulo: rotuloDoKr(kr) }),
+      onDesvincular: (i, kr) => { void desvincular(i, kr); },
+      onAbrirIniciativa,
+      onDeclarar: () => { void declararAtingido(o); },
+    };
+  }
+
+  /** Da linha recolhida: sem KR, define o primeiro; com KR, mede o KR 1. */
+  function medirPelaLinha(id: string) {
+    const o = porId(id);
+    if (!o) return;
+    const primeiro = krsDe(id)[0];
+    if (primeiro) setMedindo({ objetivo: o, kr: primeiro });
+    else setKrEditando({ objetivo: o });
+  }
+
+  /* ---------------- Pinos da revisão ---------------- */
+
+  function agirNoPino(p: PinoRevisao) {
+    const o = p.objetivo_id ? porId(p.objetivo_id) : null;
+    const kr = p.camada === 'kr' ? krs.find(k => k.id === p.id) : undefined;
+    const ini = p.camada === 'iniciativa' ? iniciativas.find(i => i.id === p.id) : undefined;
+    switch (p.motivo) {
+      case 'sem_kr': if (o) setKrEditando({ objetivo: o }); return;
+      case 'kr_incompleto': if (o && kr) setKrEditando({ objetivo: o, kr }); return;
+      case 'kr_sem_iniciativa': if (kr) setVinculando({ tipo: 'kr', kr, rotulo: rotuloDoKr(kr) }); return;
+      case 'objetivo_sem_iniciativa': if (o) onCriarIniciativa(o.id); return;
+      case 'nao_move_kr':
+      case 'kr_de_outro_objetivo': if (ini) setVinculando({ tipo: 'iniciativa', iniciativa: ini }); return;
+      case 'sem_leitura':
+      case 'leitura_vencida': if (o && kr) setMedindo({ objetivo: o, kr }); return;
+      case 'fim_vencido':
+      case 'fim_antes_do_inicio':
+      case 'aprovada_sem_comecar': onAbrirIniciativa(p.id); return;
+      case 'sem_dono': if (o) setEditando(o); return;
+    }
+  }
+
+  function abrirPino(p: PinoRevisao) {
+    if (p.camada === 'iniciativa') { onAbrirIniciativa(p.id); return; }
+    if (!p.objetivo_id) return;
+    setVista('arvore');
+    abrirEIr(p.objetivo_id);
+  }
 
   /* ---------------- KPIs ---------------- */
 
@@ -344,20 +487,32 @@ export function ObjetivosTab({
         title: 'Só conta o mitigado confirmado. Tratamento entregue e ainda não fechado continua ameaçando.',
       };
 
-  const pendentesDeNumero = totais.prontos + totais.semNumero;
-  const kpiIndicadores: Omit<KpiProps, 'label'> = totais.ativos === 0
-    ? { valor: '—', sub: 'Nenhum objetivo ativo à vista', acento: 'null' }
-    : {
-        valor: `${totais.melhorando} de ${totais.ativos}`,
-        sub: `${plural(totais.prontos, 'pronto', 'prontos')} para atingir · ${totais.semNumero} sem número`,
-        acento: pendentesDeNumero > 0 ? 'medio' : 'null',
-      };
+  /* ---------------- Confiança dos KRs ---------------- */
 
-  // Melhorar é o estado saudável; só escreve o juízo quando há indicador à vista.
-  const juizIndicadores = totais.ativos === 0 ? {}
-    : totais.melhorando === totais.ativos ? julgar('ok', 'Melhorando')
-      : totais.melhorando > 0 ? julgar('atencao', 'Parcial')
-        : julgar('atencao', 'Sem avanço');
+  const totalKrs = CONFIANCAS_KR.reduce((soma, c) => soma + confianca[c], 0);
+  const fatiasConfianca: Fatia[] = CONFIANCAS_KR.map(c => ({
+    chave: c, serie: `conf_${c}`, label: ROTULO_CONFIANCA[c], valor: confianca[c],
+  }));
+  const titulo = tituloDoPlano(confianca, ativosNoPortfolio);
+
+  // O KR mais atrás do ritmo — é por ele que a reunião começa.
+  const krMaisAtras = [...naVista]
+    .flatMap(l => l.krs.map(k => ({ l, k })))
+    .filter(({ k }) => k.ritmo.confianca === 'risco')
+    .sort((a, b) => (a.k.ritmo.pct ?? 0) - (a.k.ritmo.esperado ?? 0) - ((b.k.ritmo.pct ?? 0) - (b.k.ritmo.esperado ?? 0)))[0];
+  const primeiroTipo = pinos[0]?.tipo;
+  const insight: ReactNode = krMaisAtras && krMaisAtras.k.ritmo.atual != null && krMaisAtras.k.ritmo.valorEsperado != null ? (
+    <>
+      {krMaisAtras.k.kr.titulo} ({krMaisAtras.l.nome}) está em
+      {' '}<b>{numeroIndicador(krMaisAtras.k.ritmo.atual)}{krMaisAtras.k.sufixo}</b>; o ritmo pedia
+      {' '}<b>{numeroIndicador(Math.round(krMaisAtras.k.ritmo.valorEsperado * 10) / 10)}{krMaisAtras.k.sufixo}</b> hoje.
+    </>
+  ) : primeiroTipo ? (
+    <>
+      <b>{plural(pinos.length, 'pino', 'pinos')}</b> na revisão. A pauta abre por {PINOS[primeiroTipo].rotulo.toLowerCase()}:
+      {' '}<b>{pinos.filter(p => p.tipo === primeiroTipo).length}</b>.
+    </>
+  ) : null;
 
   /* ---------------- Composição do impacto ---------------- */
 
@@ -417,19 +572,12 @@ export function ObjetivosTab({
 
       <div className="page-bar">
         <div>
-          <span className="page-kicker">Direção · Objetivos</span>
-          <div className="page-title">
-            {totais.ativos === 0 ? 'Objetivos' : (
-              <>
-                {totais.melhorando} de {totais.ativos} {totais.ativos === 1 ? 'indicador' : 'indicadores'} melhorando
-                {entregueDeclarado && `, ${formatarMoeda(totais.entregue)} entregues`}
-              </>
-            )}
-          </div>
+          <span className="page-kicker">Direção · Plano</span>
+          <div className="page-title">{titulo ?? 'Plano'}</div>
           <div className="page-subtitle">
             {plural(ativosNoPortfolio, 'objetivo ativo', 'objetivos ativos')} ·
             {' '}{plural(atingidos, 'atingido', 'atingidos')} ·
-            {' '}o que cada um já rendeu, o que está em jogo e o que ainda ameaça
+            {' '}objetivo → KR → iniciativa: o número andou, quem o move e o que falta fechar
           </div>
         </div>
         <div className="actions-row">
@@ -442,12 +590,25 @@ export function ObjetivosTab({
         </div>
       </div>
 
+      {ativosNoPortfolio > 0 && (
+        <section className="card plano-confianca" aria-labelledby="plano-confianca-titulo">
+          <div className="section-title" id="plano-confianca-titulo">
+            Confiança {totalKrs === 1 ? 'do KR' : `dos ${totalKrs} KRs`}
+          </div>
+          <div className="bento-sub">{REGRA_CONFIANCA}</div>
+          <Composicao
+            fatias={fatiasConfianca}
+            vazio="Nenhum objetivo ativo tem KR ainda. Defina o primeiro pelo detalhe do objetivo ou pela Revisão."
+          />
+          {insight && <Insight>{insight}</Insight>}
+        </section>
+      )}
+
       {objetivos.length > 0 && (
-        <KpiRow colunas={4}>
+        <KpiRow colunas={3}>
           <Kpi label="Impacto entregue" acento="baixo" {...kpiEntregue} />
           <Kpi label="Em jogo" acento="brand" {...kpiEmJogo} />
           <Kpi label="Riscos neutralizados" acento="baixo" {...kpiRiscos} />
-          <Kpi label="Indicadores melhorando" {...kpiIndicadores} {...juizIndicadores} />
         </KpiRow>
       )}
 
@@ -462,7 +623,7 @@ export function ObjetivosTab({
               onAbrir: () => onIrPara('iniciativas'),
             },
             {
-              rotulo: 'Objetivos com indicador medido',
+              rotulo: 'Objetivos com KR medido',
               feitos: totais.ativos - totais.semNumero,
               total: totais.ativos,
             },
@@ -492,6 +653,37 @@ export function ObjetivosTab({
         </div>
       ) : (
         <>
+          <div className="plano-vistas view-toggle" role="group" aria-label="Vista do plano">
+            <button
+              type="button"
+              className={vista === 'arvore' ? 'active' : ''}
+              aria-pressed={vista === 'arvore'}
+              onClick={() => setVista('arvore')}
+            >
+              Árvore
+            </button>
+            <button
+              type="button"
+              className={vista === 'revisao' ? 'active' : ''}
+              aria-pressed={vista === 'revisao'}
+              onClick={() => setVista('revisao')}
+            >
+              Revisão{pinos.length > 0 && <span className="plano-vistas-n tabular"> · {pinos.length}</span>}
+            </button>
+          </div>
+
+          {vista === 'revisao' ? (
+            <RevisaoPlano
+              pinos={pinos}
+              objetivos={objetivos}
+              krs={krs}
+              iniciativas={iniciativas}
+              rotuloDoKr={rotuloDoKr}
+              onAgir={agirNoPino}
+              onAbrir={abrirPino}
+            />
+          ) : (
+          <>
           <section className="card objetivos-impacto" aria-labelledby="objetivos-impacto-titulo">
             <div className="section-title" id="objetivos-impacto-titulo">De onde vem o impacto</div>
             {comprometido > 0 && (entregueDeclarado ? (
@@ -573,16 +765,14 @@ export function ObjetivosTab({
               onMover={mover}
               onSoltar={soltar}
               totais={totais}
-              onEditar={id => setEditando(porId(id))}
-              onMedir={id => setMedindo(porId(id))}
+              onMedir={medirPelaLinha}
               onDeclararValor={() => onIrPara('iniciativas')}
               detalhe={l => (
                 <ObjetivoDetalhe
                   id={`objetivo-detalhe-${l.objetivo.id}`}
                   linha={l}
                   onEditar={() => setEditando(l.objetivo)}
-                  onMedir={() => setMedindo(l.objetivo)}
-                  onDeclarar={() => { void declararAtingido(l.objetivo); }}
+                  acoesKr={acoesKrDe(l.objetivo)}
                   onCriarIniciativa={() => onCriarIniciativa(l.objetivo.id)}
                   onAbrirIniciativa={onAbrirIniciativa}
                   onAbrirRisco={onAbrirRisco}
@@ -590,6 +780,8 @@ export function ObjetivosTab({
               )}
             />
           </div>
+          </>
+          )}
         </>
       )}
 
@@ -627,8 +819,11 @@ export function ObjetivosTab({
 
       {medindo && (
         <MedicaoModal
-          key={medindo.id}
-          objetivo={medindo}
+          key={medindo.kr.id}
+          objetivo={medindo.objetivo}
+          kr={medindo.kr}
+          krs={krs}
+          rotulo={rotuloDoKr(medindo.kr)}
           medicoes={medicoes}
           pf={pf}
           onClose={() => setMedindo(null)}
@@ -643,6 +838,31 @@ export function ObjetivosTab({
           erro={error} onSalvar={dados => patchEntidade('objetivos', editando.id, dados, editando.version)}
           onExcluir={() => { void excluir(editando); }}
           onClose={() => setEditando(null)}
+        />
+      )}
+
+      {krEditando && (
+        <KrModal
+          key={krEditando.kr?.id ?? `novo-${krEditando.objetivo.id}`}
+          kr={krEditando.kr}
+          objetivoNome={krEditando.objetivo.descricao}
+          rotulo={krEditando.kr ? rotuloDoKr(krEditando.kr) : `KR ${krsDe(krEditando.objetivo.id).length + 1}`}
+          erro={error}
+          onSalvar={salvarKr}
+          onExcluir={krEditando.kr ? () => { void excluirKr(krEditando.kr!); } : undefined}
+          onClose={() => setKrEditando(null)}
+        />
+      )}
+
+      {vinculando && (
+        <VinculoKrModal
+          alvo={vinculando}
+          objetivos={objetivos}
+          krs={krs}
+          iniciativas={iniciativas}
+          erro={error}
+          onVincular={vincular}
+          onClose={() => setVinculando(null)}
         />
       )}
     </div>

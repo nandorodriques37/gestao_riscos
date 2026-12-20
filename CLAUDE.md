@@ -148,6 +148,24 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     fim antes do início, aprovada com início passado), dono. Escopo:
     objetivos ativos e seus KRs; iniciativas abertas (backlog conta) de
     qualquer objetivo. Devolve chave e id; o texto é da tela (Lote 3).
+- **Aba Plano (Lote 3, 12/2026) — é a antiga Objetivos:** o id da aba
+  continua `objetivos`; o rótulo no trilho é "Plano". Título por
+  `tituloDoPlano` e faixa "Confiança dos N KRs" (`Composicao`, séries
+  `conf_*` — `risco` já era a série da camada) contam pela MESMA
+  `contarConfianca(ritmosDoPlano(...))`. Duas vistas (`plano.vista`):
+  **Árvore** — a lista de objetivos de antes; a linha mostra o KR 1
+  (`KrBarra` + pílula; sem KR, "Definir KR") e o detalhe abre com
+  `KrsDoObjetivo` (régua, ritmo, o que move, leitura, vínculo) acima de
+  Impacto e Riscos — e **Revisão** (`RevisaoPlano`), os pinos de
+  `revisaoDoPlano` por tipo, com o texto e o verbo de `planoUi.ts`
+  (`acaoDoPino`). O objetivo **não edita mais o indicador**: indicador,
+  unidade, baseline e meta saíram do `ObjetivoModal` e as colunas ficam
+  congeladas. Progresso e tendência da linha são do KR 1
+  (`progressoPeloKr`); **pronto para atingir = todo KR com 100%**; "sem
+  número" = sem KR (`semIndicador`) ou com KR e sem leitura. Leitura é
+  sempre de um KR (`MedicaoModal` grava `kr_id`). Vincular manda `kr_id` e
+  `objetivo_id` juntos; excluir KR confirma com as leituras que vão junto
+  e relê o pacote (cascade no servidor).
 - **Aba Objetivos (reformulada 09/2026):** a lista É o gráfico — uma linha por
   objetivo com indicador (hoje → meta), impacto (entregue + em jogo, numa
   escala COMPARTILHADA entre as linhas), riscos neutralizados e tendência;
