@@ -62,12 +62,17 @@ const SITUACAO_KEY = 'riskMatrix.tasks.situacao.v1';
 // escolheu "Lista" de quem só nunca mudou — e a Semana virou o padrão de quem
 // tem ficha.
 const VIEW_KEY = 'riskMatrix.tasks.view.v2';
+const VIEW_KEY_V1 = 'riskMatrix.tasks.view.v1';
 
 function lerVistaEscolhida(): TaskView | null {
   try {
     const raw = localStorage.getItem(VIEW_KEY);
     const v: unknown = raw ? JSON.parse(raw) : null;
-    return typeof v === 'string' && (TASK_VIEWS as readonly string[]).includes(v) ? v as TaskView : null;
+    if (typeof v === 'string' && (TASK_VIEWS as readonly string[]).includes(v)) return v as TaskView;
+    // A v1 era gravada a cada montagem com "lista" (o padrão de então), mas
+    // "kanban" nela só chegava por clique: essa escolha atravessa a troca.
+    const antigo = localStorage.getItem(VIEW_KEY_V1);
+    return antigo && JSON.parse(antigo) === 'kanban' ? 'kanban' : null;
   } catch {
     return null;
   }

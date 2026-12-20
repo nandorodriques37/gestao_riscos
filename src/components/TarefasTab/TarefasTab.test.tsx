@@ -488,6 +488,19 @@ describe('Minha semana', () => {
     expect(screen.queryByRole('button', { name: 'Semana' })).toBeNull();
   });
 
+  it('quem tinha escolhido Quadro na v1 continua no Quadro', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    localStorage.setItem('riskMatrix.tasks.view.v1', '"kanban"');
+    render(<Quadro autor="João Fernando" />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Quadro' }).getAttribute('aria-pressed')).toBe('true'));
+  });
+
+  it('"lista" na v1 não conta como escolha: quem tem ficha abre na Semana', async () => {
+    localStorage.setItem('riskMatrix.tasks.view.v1', '"lista"');
+    render(<Quadro autor="João Fernando" />);
+    await screen.findByText('Sua semana: 3 tarefas, 1 atrasada');
+  });
+
   it('quem escolhe Lista fica na Lista', async () => {
     render(<Quadro autor="João Fernando" />);
     await screen.findByText('Sua semana: 3 tarefas, 1 atrasada');
