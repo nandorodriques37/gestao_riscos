@@ -8,7 +8,7 @@ import { PrazoCell } from './PrazoCell';
 import type { Pessoa } from '../../types';
 import { GrupoCabecalho, type GrupoLista } from './GrupoCabecalho';
 import { NovaTarefaEmLinha } from './NovaTarefaEmLinha';
-import { DeclararDono, FilaSelect, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
+import { DeclararDono, FilaSelect, ParadoNaFila, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
 
 interface TarefaCardListProps {
   rows: EnrichedTaskRow[];
@@ -129,6 +129,7 @@ function TarefaCard({ row, onOpen, onToggleConcluida, onFila, onDono, pessoas }:
 
         <div className="tarefa-card-meta">
           <FilaSelect row={row} onFila={onFila} />
+          <ParadoNaFila row={row} />
           <PrazoCell prazo={t.prazo} atrasada={atrasada} rotina={!!vinculo?.rotina} venceEm={venceEmDias} />
           <AnexosBadge quantidade={t.anexos?.length ?? 0} />
           <span className="tarefa-card-dono">

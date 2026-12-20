@@ -161,6 +161,12 @@ export interface StoredTask extends Task {
   risco_id: string | null;
   /** Preenchido quando a mitigação é executada dentro de uma iniciativa. */
   iniciativa_id: string | null;
+  /**
+   * Desde quando está na fila atual (instante ISO). Só leitura: o servidor
+   * grava ao criar e quando a fila muda. Nas linhas de antes da coluna é a
+   * última gravação — uma estimativa por baixo.
+   */
+  fila_desde?: string | null;
   /** 'rotina' = controle contínuo: não tem prazo e nunca está atrasado. */
   triagem: string;
   indicador_sucesso: string;

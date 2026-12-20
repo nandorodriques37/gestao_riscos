@@ -4,7 +4,7 @@ import { AnexosBadge } from './AnexosBadge';
 import { VinculoChip } from './VinculoChip';
 import { PrazoCell } from './PrazoCell';
 import { DefinirPrazo, type AoDefinirPrazo } from './DefinirPrazo';
-import { DeclararDono, FilaSelect, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
+import { DeclararDono, FilaSelect, ParadoNaFila, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
 import { GlifoEstadoTarefa } from '../common/EstadoTarefa';
 import { estadoDaLinha } from './estadoDaLinha';
 import type { Pessoa } from '../../types';
@@ -117,6 +117,7 @@ export const TarefasTableRow = memo(function TarefasTableRow({
       </td>
       <td>
         <FilaSelect row={row} onFila={onFila} />
+        <ParadoNaFila row={row} />
       </td>
       <td>
         {!t.prazo && !rotina && !encerrada

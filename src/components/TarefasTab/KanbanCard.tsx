@@ -8,7 +8,7 @@ import { AnexosBadge } from './AnexosBadge';
 import { VinculoChip } from './VinculoChip';
 import { PrazoCell } from './PrazoCell';
 import { useSemAgora } from './semAgora';
-import { DeclararDono, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
+import { DeclararDono, ParadoNaFila, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
 import { DICA_ATALHOS_FILA, filaDaTecla, ROTULO_FILA } from '../../lib/filaRotulos';
 import type { Pessoa, TaskStatus } from '../../types';
 
@@ -68,6 +68,7 @@ export function KanbanCardFace({
           <span className="fila-chip" data-fila={row.fila}>{ROTULO_FILA[row.fila]}</span>
         )}
         <SinaisChips row={row} />
+        <ParadoNaFila row={row} />
         {(t.prazo || vinculo?.rotina) && (
           <PrazoCell prazo={t.prazo} atrasada={atrasada} rotina={!!vinculo?.rotina} venceEm={venceEmDias} />
         )}

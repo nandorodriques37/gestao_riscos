@@ -16,6 +16,9 @@ import { CriarEmLinhaContext, type CriarEmLinha, type PresetRapido } from './cri
 import { AlternarVista } from './TarefasFilterBar';
 import type { GrupoLista } from './GrupoCabecalho';
 import { EscolherAgoraContext } from './escolherAgora';
+import { CheckinContext, type Checkin } from './checkin';
+import { CheckinPrazoModal } from './CheckinPrazoModal';
+import { checkinVencido, pendentesDoCheckin, registrarCheckin, ultimoCheckin } from '../../lib/checkinPrazo';
 import { LIMITE_AGORA, contagemNoAgora, ehFila, podeIrParaAgora, type Fila } from '../../lib/filaTarefas';
 import { SemAgoraContext } from './semAgora';
 import { normTaskStatus } from '../../lib/taskCalculations';
@@ -517,6 +520,14 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     pessoas: pf.portfolio.pessoas.filter(p => p.ativo),
   };
 
+  // Check-in de prazo: a lista congela ao abrir — o polling não troca a
+  // tarefa da vez no meio do roteiro.
+  const [checkin, setCheckin] = useState<{ donoId: string; linhas: EnrichedTaskRow[] } | null>(null);
+  const contexoCheckin: Checkin = {
+    pendentes: donoId => pendentesDoCheckin(rows, donoId).length,
+    abrir: donoId => setCheckin({ donoId, linhas: pendentesDoCheckin(rows, donoId) }),
+  };
+
   async function tentarDeNovo() {
     const falha = ultimaFalha.current;
     clearError();
@@ -748,6 +759,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
 
 
   const emSemana = view === 'semana' && autorId != null;
+  const meuCheckin = autorId ? pendentesDoCheckin(rows, autorId).length : 0;
   const semanaRows = useMemo(() => semana.flatMap(g => g.linhas), [semana]);
   const tituloDaVista = emSemana ? tituloDaSemana(semana) : titulo;
 
@@ -764,6 +776,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     <SemAgoraContext.Provider value={motivoSemAgora}>
     <EscolherAgoraContext.Provider value={setEscolhendoAgora}>
     <CriarEmLinhaContext.Provider value={criarEmLinha}>
+    <CheckinContext.Provider value={contexoCheckin}>
     <div className="tab-page tarefas-page" ref={paginaRef}>
 
       {showLoading ? (
@@ -791,6 +804,16 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               {dialogoConfirmacao}
               <div className="filter-row semana-barra">
                 <AlternarVista view={view} onViewChange={setView} semanaDisponivel />
+                {meuCheckin > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost semana-checkin"
+                    data-vencido={checkinVencido(ultimoCheckin(autorId)) || undefined}
+                    onClick={() => contexoCheckin.abrir(autorId)}
+                  >
+                    Check-in de prazo · <span className="tabular">{meuCheckin}</span>
+                  </button>
+                )}
                 <div className="filter-count">
                   Agora, atrasadas e o que vence em 7 dias · só as suas
                 </div>
@@ -942,7 +965,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
 
       {/* Avisos fixos na base: a recusa do servidor (alerta) vence o desfazer.
           Com um modal aberto, quem fala é o modal. */}
-      {!editingTask && !criando && (error ? (
+      {!editingTask && !criando && !checkin && (error ? (
         <div className="undo-snackbar" data-alerta role="alert">
           <span>{error}</span>
           <button type="button" className="undo-snackbar-action" onClick={() => void tentarDeNovo()}>Tentar novamente</button>
@@ -994,6 +1017,21 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
         />
       )}
 
+      {checkin && (
+        <CheckinPrazoModal
+          key={checkin.donoId}
+          pessoa={pf.portfolio.pessoas.find(p => p.id === checkin.donoId)?.nome ?? checkin.linhas[0]?.dono ?? ''}
+          linhas={checkin.linhas}
+          pessoas={pf.portfolio.pessoas.filter(p => p.ativo && p.id !== checkin.donoId)}
+          onConcluir={id => gravarJa(id, { status: 'Concluída' })}
+          onReplanejar={(id, prazo) => gravarJa(id, { prazo })}
+          onPassar={(id, dono_id) => gravarJa(id, { dono_id })}
+          erroDoServidor={error}
+          onTerminar={() => registrarCheckin(checkin.donoId)}
+          onClose={() => { setCheckin(null); clearError(); }}
+        />
+      )}
+
       {escolhendoAgora != null && linhasDoAgora.length > 0 && (
         <EscolherAgoraModal
           key={escolhendoAgora}
@@ -1004,6 +1042,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
         />
       )}
     </div>
+    </CheckinContext.Provider>
     </CriarEmLinhaContext.Provider>
     </EscolherAgoraContext.Provider>
     </SemAgoraContext.Provider>

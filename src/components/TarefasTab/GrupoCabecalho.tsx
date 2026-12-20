@@ -6,6 +6,7 @@ import { initials } from '../../lib/taskRows';
 import { plural } from '../../lib/portfolioLabels';
 import { FaixaGrupo, type CorFaixa } from '../common/FaixaGrupo';
 import { useEscolherAgora } from './escolherAgora';
+import { useCheckin } from './checkin';
 
 /** Grupo da Lista: por pessoa, por fila, por frente, ou seção da semana. */
 export type GrupoLista = GrupoDono | GrupoFila | GrupoFrente | GrupoSemana;
@@ -58,6 +59,10 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
   const escolherAgora = useEscolherAgora();
   // Acima do limite, o cabeçalho oferece o conserto: escolher as 3 que ficam.
   const podeEscolher = agora?.excedido && !semDono && escolherAgora != null;
+  // Check-in de prazo: só no grupo de uma pessoa, e só com o que decidir.
+  const checkin = useCheckin();
+  const porPessoa = !porFila && !porFrente && !semana && !semDono;
+  const nCheckin = porPessoa && checkin ? checkin.pendentes(grupo.id) : 0;
   const temPrazoAberto = linhas.some(r => (
     r.normSt !== 'Concluída' && r.normSt !== 'Cancelada' && r.task.triagem !== 'rotina' && Boolean(r.task.prazo)
   ));
@@ -116,6 +121,16 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
         <span className="grupo-direita">
           {inativa && <span className="badge" data-badge="neutro">inativa</span>}
           {agora && <VagasDoAgora vagas={agora} />}
+          {nCheckin > 0 && checkin && (
+            <button
+              type="button"
+              className="grupo-checkin"
+              onClick={() => checkin.abrir(grupo.id)}
+              aria-label={`Check-in de prazo de ${nome}: ${nCheckin} ${nCheckin === 1 ? 'tarefa' : 'tarefas'}`}
+            >
+              Check-in <span className="tabular">{nCheckin}</span>
+            </button>
+          )}
           {podeEscolher && (
             <button
               type="button"

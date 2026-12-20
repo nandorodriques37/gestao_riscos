@@ -534,3 +534,38 @@ describe('criação em linha', () => {
     expect(screen.queryByRole('button', { name: 'Nova tarefa em Sem dono' })).toBeNull();
   });
 });
+
+describe('check-in de prazo e tempo parado', () => {
+  it('na semana: uma por vez, +1 semana grava o prazo e o fim resume', async () => {
+    servidor = [
+      ...servidor,
+      tarefa({ id: 's2', tarefa: 'Relatório vencido', dono_id: 'p1', fila: 'depois', prazo: diasDaqui(-5) }),
+      tarefa({ id: 's5', tarefa: 'Sem data ainda', dono_id: 'p1', fila: 'proximo', prazo: null }),
+    ];
+    render(<Quadro autor="João Fernando" />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Check-in de prazo · 2$/ }));
+    const modal = await screen.findByRole('dialog', { name: 'Check-in de João Fernando' });
+    expect(within(modal).getByText('Relatório vencido')).toBeTruthy();
+    expect(within(modal).getByText('venceu há 5 dias')).toBeTruthy();
+    fireEvent.click(within(modal).getByRole('button', { name: /^\+1 semana/ }));
+    await waitFor(() => expect(servidor.find(t => t.id === 's2')?.prazo).toBe(diasDaqui(7)));
+    expect(await within(modal).findByText('Sem data ainda')).toBeTruthy();
+    fireEvent.click(within(modal).getByRole('button', { name: 'Manter como está' }));
+    expect(await within(modal).findByText('1 replanejada, 1 mantida.')).toBeTruthy();
+    expect(localStorage.getItem('riskMatrix.tasks.checkin.v1')).toContain('p1');
+  });
+
+  it('na Lista por responsável, o grupo da pessoa oferece o check-in com a contagem', async () => {
+    servidor = [...servidor, tarefa({ id: 's5', tarefa: 'Sem data', dono_id: 'p2', prazo: null })];
+    await abrir();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
+    expect((await screen.findAllByRole('button', { name: 'Check-in de prazo de Hugo Braga: 1 tarefa' })).length).toBeGreaterThan(0);
+  });
+
+  it('parada no Agora há mais de uma semana mostra há quantos dias', async () => {
+    const velho = new Date(Date.now() - 12 * 86_400_000).toISOString();
+    servidor = [...servidor, tarefa({ id: 'pa', tarefa: 'Parada', dono_id: 'p1', fila: 'agora', prazo: '2099-01-01', fila_desde: velho })];
+    await abrir();
+    expect(tabela().getByText('há 12 dias no Agora')).toBeTruthy();
+  });
+});

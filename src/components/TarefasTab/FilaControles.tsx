@@ -93,3 +93,17 @@ export function SinaisChips({ row }: { row: EnrichedTaskRow }) {
     </span>
   );
 }
+
+/**
+ * "há 12 dias" sob a fila, quando a tarefa passou do normal dela
+ * (`tempoParado`). Curto na célula; a frase inteira no nome acessível.
+ */
+export function ParadoNaFila({ row }: { row: EnrichedTaskRow }) {
+  if (!row.parado) return null;
+  return (
+    <span className="fila-parado tabular" title={`Está ${row.parado.texto} sem mudar de fila`}>
+      <span aria-hidden="true">há {row.parado.dias} dias</span>
+      <span className="sr-only">{row.parado.texto}</span>
+    </span>
+  );
+}

@@ -371,6 +371,23 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     ficha de quem usa o app ou pede o dono. Não aparece em Encerradas, Sem
     dono, Atrasadas da semana nem no Agora cheio. O prazo continua
     obrigatório. Depois de criar, o título limpa e o prazo fica.
+- **Fase 3 de Tarefas, Lote C (12/2026):**
+  - **Tempo parado** (`lib/tempoParado.ts`): `tasks.fila_desde` (só leitura
+    no cliente, fora de `TASK_FIELDS`) nasce `now()` e o PATCH o zera só
+    quando a fila MUDA (`case when fila is distinct from …` — à direita do
+    SET é o valor de antes). Linha de antes da coluna recebeu `updated_at`:
+    a conta sai por baixo, nunca inventa tempo. A linha, o cartão e o card do
+    Quadro mostram "há N dias" sob a fila a partir de 7 dias no Agora e 14 no
+    Próximo (`LIMITE_PARADO`); Depois, encerrada e rotina não contam. Não é
+    sinal de `sinaisDaTarefa`: não mexe na ordem da faixa.
+  - **Check-in de prazo** (`lib/checkinPrazo.ts`, `CheckinPrazoModal`): por
+    dono, as atrasadas (da mais velha) e as sem prazo, fora rotina, uma por
+    vez: Concluir · +1 semana · +2 semanas (contadas de HOJE) · Passar para ·
+    Manter. Sem motivo. A lista congela ao abrir; recusa do servidor fica na
+    tarefa da vez, com a mensagem dele. Entra pelo botão da Semana e pelo
+    cabeçalho da pessoa na Lista (`CheckinContext`). O último check-in fica no
+    navegador (`riskMatrix.tasks.checkin.v1`); passados 7 dias, o botão da
+    Semana fica em alerta.
 - **Agora não se oferece quando vai ser recusado:** `SemAgoraContext`
   (`TarefasTab/semAgora.ts`) diz por que a tarefa não pode ir ao Agora ("cheio,
   9 de 3", "pede dono"), contando no quadro inteiro; o select da linha e o menu

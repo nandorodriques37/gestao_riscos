@@ -226,3 +226,92 @@
 .modal-textarea[aria-invalid='true'] {
   border-color: var(--alerta-texto);
 }
+
+/* "há 12 dias" sob a fila: passou do normal dela (`tempoParado`). Âmbar de
+   trabalho, não laranja — é demora, não atraso de prazo. */
+.fila-parado {
+  display: block;
+  margin-top: 2px;
+  color: var(--camada-trabalho-texto);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+
+.tarefa-card-meta .fila-parado {
+  display: inline;
+  margin-top: 0;
+}
+
+.kanban-card-badges .fila-parado {
+  display: inline;
+  margin-top: 0;
+}
+
+/* ---------- Check-in de prazo ---------- */
+.grupo-checkin {
+  position: relative; /* acima do ::after esticado do nome da faixa */
+  z-index: 1;
+  min-height: var(--tap-min);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-full);
+  background: var(--bg-surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.grupo-checkin:hover {
+  border-color: var(--brand);
+  color: var(--brand-text);
+}
+
+/* Passou uma semana desde o último: o botão pede a vez. */
+.semana-checkin[data-vencido] {
+  border-color: var(--alerta);
+  color: var(--alerta-texto);
+}
+
+.checkin-tarefa {
+  margin-bottom: var(--sp-4);
+}
+
+.checkin-titulo {
+  margin: 0 0 var(--sp-2);
+  color: var(--ink-1);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+}
+
+.checkin-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+
+.checkin-acoes,
+.checkin-passar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+.checkin-data {
+  margin-left: var(--sp-1);
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+
+.checkin-resumo {
+  margin: 0;
+  color: var(--ink-1);
+}

@@ -91,6 +91,13 @@ export async function ensureColunasDeVinculo(sql: Sql): Promise<void> {
   for (const [nome, tipo] of colunas) {
     await sql(`alter table tasks add column if not exists ${nome} ${tipo}`);
   }
+  // Desde quando a tarefa está na fila atual ("há 12 dias no Agora"). Nasce
+  // sem padrão para a linha antiga receber `updated_at` — a última gravação,
+  // que é depois da última troca de fila: a conta sai por baixo, nunca
+  // inventa tempo parado. Só então vira `now()` para as linhas novas.
+  await sql('alter table tasks add column if not exists fila_desde timestamptz');
+  await sql('update tasks set fila_desde = updated_at where fila_desde is null');
+  await sql('alter table tasks alter column fila_desde set default now()');
   await sql('create index if not exists tasks_risco_idx on tasks (risco_id)');
   await sql('create index if not exists tasks_iniciativa_idx on tasks (iniciativa_id)');
 }
