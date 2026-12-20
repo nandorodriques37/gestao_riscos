@@ -321,9 +321,12 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     "Declarar dono") e, na mitigação, risco crítico + chip do risco. Tipo e
     pílula de status saíram do cartão. Fila e "Declarar dono" têm teto de
     largura: o `<select>` mede a opção mais longa. Abaixo de 760px o título da
-    aba cai a `--fs-xl` e o apoio dos KPIs some só da vista. De 761 a 1100px
-    a tabela é fluida (`width: 100%`, a coluna Tarefa solta a largura gravada,
-    que viaja por `--col-w`) e os KPIs de uma linha ficam 2×2.
+    aba cai a `--fs-xl` e o apoio dos KPIs some só da vista. A tabela é
+    fluida em toda largura (`width: 100%`, `table-layout: fixed`): a coluna
+    Tarefa fica com o que sobra e não tem alça de redimensionar; as outras
+    guardam a largura em `--col-w`. Com larguras somadas ela passava da área
+    útil (tablet, e 1200px com o rail aberto) e o `overflow: clip` cortava o
+    Responsável. De 761 a 1100px os KPIs de uma linha ficam 2×2.
 - **Recortes da aba Tarefas** (`src/lib/recorteTarefas.ts`): a aba abre em
   **Abertas** (segmentado Abertas · Encerradas · Todas, `riskMatrix.tasks.situacao.v1`;
   as pílulas de status saíram). O grupo "Encerradas" abre recolhido. Os KPIs

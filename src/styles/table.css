@@ -1069,19 +1069,18 @@ tr[data-encerrada] .tarefa-titulo {
   width: var(--col-w);
 }
 
-/* Tablet (761–1100): tabela fluida. A soma das larguras (920px) passava da
-   área útil (~700px a 820) e o Responsável saía da tela, rolando de lado. Aqui a
-   tabela ocupa a largura do contêiner e a coluna Tarefa fica com o que
-   sobra; as outras mantêm a largura gravada. */
-@media (min-width: 761px) and (max-width: 1100px) {
-  .tarefas-table-wrap .risk-table {
-    width: 100%;
-    table-layout: fixed;
-  }
+/* Tabela fluida em toda largura: ocupa o contêiner e a coluna Tarefa fica com
+   o que sobra; as outras mantêm a largura gravada. Somando larguras fixas
+   (920px) ela passava da área útil — no tablet e a 1200px com o rail aberto —,
+   e com `overflow: clip` (que o cabeçalho fixo exige) o Responsável era
+   cortado sem barra de rolagem. */
+.tarefas-table-wrap .risk-table {
+  width: 100%;
+  table-layout: fixed;
+}
 
-  .tarefas-table-wrap .risk-table thead th[data-col='tarefa'] {
-    width: auto;
-  }
+.tarefas-table-wrap .risk-table thead th[data-col='tarefa'] {
+  width: auto;
 }
 
 @media (min-width: 1101px) {

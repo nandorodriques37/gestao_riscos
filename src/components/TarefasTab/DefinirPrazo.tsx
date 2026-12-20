@@ -2,7 +2,8 @@ import { useId, useState } from 'react';
 import { ATALHOS_PRAZO, ROTULO_ATALHO, dataDoAtalho } from '../../lib/prazoAtalhos';
 
 /** Quem grava o prazo diz se deu certo: a célula só fecha quando o servidor aceita. */
-export type AoDefinirPrazo = (idx: number, prazo: string) => void | Promise<unknown>;
+/** `false` = o servidor recusou (o campo continua aberto). */
+export type AoDefinirPrazo = (idx: number, prazo: string) => Promise<boolean>;
 
 interface DefinirPrazoProps {
   idx: number;
@@ -38,11 +39,14 @@ export function DefinirPrazo({ idx, titulo, onPrazo }: DefinirPrazoProps) {
   async function gravar(prazo: string) {
     if (!prazo || gravando) return;
     setGravando(true);
+    let ok = false;
     try {
-      await onPrazo(idx, prazo);
+      ok = await onPrazo(idx, prazo);
     } finally {
       setGravando(false);
-      setAberto(false);
+      // Recusada, o campo fica aberto com a data: dá para tentar de novo ali
+      // mesmo, sem procurar a linha outra vez.
+      if (ok) setAberto(false);
     }
   }
 

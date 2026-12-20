@@ -108,21 +108,25 @@ export function TarefasTable({
                   key={col.id}
                   className={sortable ? 'sortable' : ''}
                   data-col={col.id}
-                  // Por variável e não `width` direto: no tablet a coluna Tarefa
-                  // solta a largura gravada e a tabela cabe na tela (table.css).
+                  // Por variável e não `width` direto: a coluna Tarefa solta a
+                  // largura gravada e a tabela cabe na tela (table.css).
                   style={{ '--col-w': `${width}px` } as CSSProperties}
-                  title={sortable ? 'Clique para ordenar · arraste a borda para redimensionar' : 'Arraste a borda direita para redimensionar'}
+                  title={col.id === 'tarefa' ? undefined : sortable ? 'Clique para ordenar · arraste a borda para redimensionar' : 'Arraste a borda direita para redimensionar'}
                   aria-sort={ariaSort}
                   tabIndex={sortable ? 0 : undefined}
                   onClick={sortable ? () => onSort(col.sortKey as NonNullable<TaskSortKey>) : undefined}
                   onKeyDown={sortable ? onActivateKey(() => onSort(col.sortKey as NonNullable<TaskSortKey>)) : undefined}
                 >
                   {col.label}{arrow}
-                  <div
-                    className="col-grip"
-                    onMouseDown={e => startColResize(e, col.id, width, onColWidthChange)}
-                    onClick={e => e.stopPropagation()}
-                  />
+                  {/* A Tarefa fica com o que sobra (table.css): arrastar a
+                      borda dela não teria efeito. */}
+                  {col.id !== 'tarefa' && (
+                    <div
+                      className="col-grip"
+                      onMouseDown={e => startColResize(e, col.id, width, onColWidthChange)}
+                      onClick={e => e.stopPropagation()}
+                    />
+                  )}
                 </th>
               );
             })}

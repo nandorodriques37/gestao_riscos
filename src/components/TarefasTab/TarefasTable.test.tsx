@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Pessoa, StoredRiskRecord, StoredTask } from '../../types';
@@ -33,6 +33,7 @@ const ROWS = buildTaskRows([
 ], { riscos: [], iniciativas: [], pessoas: PESSOAS, hoje: '2026-11-23' });
 
 const nada = () => {};
+const gravou = () => Promise.resolve(true);
 
 interface TabelaProps {
   agrupada?: boolean;
@@ -40,13 +41,13 @@ interface TabelaProps {
   rows?: typeof ROWS;
   onFila?: (idx: number, fila: Fila) => void | Promise<unknown>;
   onDono?: (idx: number, pessoaId: string) => void | Promise<unknown>;
-  onPrazo?: (idx: number, prazo: string) => void | Promise<unknown>;
+  onPrazo?: (idx: number, prazo: string) => Promise<boolean>;
   onOpenEdit?: (idx: number) => void;
   busca?: string;
 }
 
 function Tabela({
-  agrupada = false, porFila = false, rows = ROWS, onFila = nada, onDono = nada, onPrazo = nada, onOpenEdit = nada, busca = '',
+  agrupada = false, porFila = false, rows = ROWS, onFila = nada, onDono = nada, onPrazo = gravou, onOpenEdit = nada, busca = '',
 }: TabelaProps) {
   const [fechados, setFechados] = useState<string[]>([]);
   const grupos = agrupada ? agruparPorDono(rows, PESSOAS, rows) : porFila ? agruparListaPorFila(rows) : null;
@@ -163,7 +164,7 @@ describe('coluna Fila', () => {
       <TarefasTable
         rows={rows} colWidths={{}} onColWidthChange={nada} sortKey="fila" sortDir="asc" onSort={nada}
         onOpenEdit={onOpen} onToggleConcluida={nada} density="compact"
-        onFila={nada} onDono={nada} onPrazo={nada} pessoas={PESSOAS}
+        onFila={nada} onDono={nada} onPrazo={gravou} pessoas={PESSOAS}
       />,
     );
     fireEvent.click(tabela().getByRole('combobox', { name: 'Fila de: X' }));
@@ -324,7 +325,7 @@ describe('definir prazo na linha', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 16, 10)); // quarta
     try {
-      const onPrazo = vi.fn();
+      const onPrazo = vi.fn().mockResolvedValue(true);
       const onOpenEdit = vi.fn();
       const rows = linhasDe([tarefa({ id: 'a', tarefa: 'Sem data', dono_id: 'p1' })]);
       render(<Tabela rows={rows} onPrazo={onPrazo} onOpenEdit={onOpenEdit} />);
@@ -339,8 +340,19 @@ describe('definir prazo na linha', () => {
     }
   });
 
+  it('recusado, o campo continua aberto para tentar de novo', async () => {
+    const onPrazo = vi.fn().mockResolvedValue(false);
+    const rows = linhasDe([tarefa({ id: 'a', tarefa: 'Sem data', dono_id: 'p1' })]);
+    render(<Tabela rows={rows} onPrazo={onPrazo} />);
+    fireEvent.click(tabela().getByRole('button', { name: 'Definir prazo de: Sem data' }));
+    fireEvent.click(within(tabela().getByRole('group', { name: 'Prazo de: Sem data' })).getByRole('button', { name: 'Hoje' }));
+    await waitFor(() => expect(onPrazo).toHaveBeenCalled());
+    await waitFor(() => expect((tabela().getByLabelText('Prazo de Sem data') as HTMLInputElement).disabled).toBe(false));
+    expect(tabela().getByRole('group', { name: 'Prazo de: Sem data' })).toBeTruthy();
+  });
+
   it('digitar a data só grava com o ano inteiro', () => {
-    const onPrazo = vi.fn();
+    const onPrazo = vi.fn().mockResolvedValue(true);
     const rows = linhasDe([tarefa({ id: 'a', tarefa: 'Sem data', dono_id: 'p1' })]);
     render(<Tabela rows={rows} onPrazo={onPrazo} />);
     fireEvent.click(tabela().getByRole('button', { name: 'Definir prazo de: Sem data' }));
