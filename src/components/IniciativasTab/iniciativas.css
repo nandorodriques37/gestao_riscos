@@ -102,3 +102,29 @@
   .ini-back-bar { gap: var(--sp-2); }
 }
 @media (max-width: 380px) { .ini-filters { grid-template-columns: 1fr; } }
+
+/* KR que move e fim planejado, na linha. O fraco é link: escolher resolve. */
+.ini-row-kr { max-width: 100%; overflow: hidden; color: var(--ink-2); font-size: var(--fs-2xs); text-overflow: ellipsis; white-space: nowrap; }
+.ini-row-kr[data-fraco] { color: var(--ink-3); font-style: italic; }
+.ini-row-cell small.ini-fim-vencido { color: var(--alerta-texto); font-weight: var(--fw-semibold); }
+.ini-replanejar { margin-left: auto; }
+
+/* Replanejar em lote: uma linha por iniciativa, marcos recuados embaixo. */
+.replanejar-mesmo { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-3); }
+.replanejar-mesmo-linha { display: flex; gap: var(--sp-2); max-width: 360px; }
+.replanejar-lista { display: flex; flex-direction: column; margin: 0 0 var(--sp-4); padding: 0; list-style: none; border-top: 1px solid var(--line-hairline); }
+.replanejar-item { padding: var(--sp-3) 0; border-bottom: 1px solid var(--line-hairline); }
+.replanejar-item[data-desmarcada] { opacity: .6; }
+.replanejar-cabeca, .replanejar-marco { display: grid; grid-template-columns: minmax(0, 1fr) 120px 170px; align-items: center; gap: var(--sp-3); }
+.replanejar-check { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; cursor: pointer; }
+.replanejar-nome { min-width: 0; color: var(--ink-1); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
+.replanejar-antes { color: var(--ink-3); font-size: var(--fs-sm); white-space: nowrap; }
+.replanejar-marcos { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-2) 0 0; padding: 0 0 0 var(--sp-6); list-style: none; }
+.replanejar-marco-nome { min-width: 0; color: var(--ink-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.replanejar-resumo { margin-right: auto; color: var(--ink-3); font-size: var(--fs-sm); }
+
+@media (max-width: 760px) {
+  .replanejar-cabeca, .replanejar-marco { grid-template-columns: minmax(0, 1fr) auto; }
+  .replanejar-data { grid-column: 1 / -1; }
+  .replanejar-marcos { padding-left: var(--sp-4); }
+}

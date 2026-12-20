@@ -141,3 +141,18 @@ export const criarIniciativaDaAcaoApi = (pedido: {
 export async function reordenarObjetivosApi(ordem: string[]): Promise<Objetivo[]> {
   return operacao<Objetivo[]>('reordenar-objetivos', { ordem });
 }
+
+export interface PedidoReplanejar {
+  chave: string;
+  motivo: string;
+  iniciativas: { id: string; version: number; fim_plano_atual: string }[];
+  marcos: { id: string; version: number; data_plano_atual: string }[];
+}
+
+/**
+ * Replanejar em lote: tudo numa transação no servidor. Versão vencida em
+ * qualquer item devolve 409 e nada é gravado.
+ */
+export function replanejarApi(pedido: PedidoReplanejar) {
+  return operacao<{ iniciativas: import('../types').Iniciativa[]; marcos: import('../types').Marco[] }>('replanejar', pedido);
+}

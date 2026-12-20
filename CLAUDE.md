@@ -166,6 +166,27 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   sempre de um KR (`MedicaoModal` grava `kr_id`). Vincular manda `kr_id` e
   `objetivo_id` juntos; excluir KR confirma com as leituras que vão junto
   e relê o pacote (cascade no servidor).
+- **Aba Iniciativas (Lote 4 do Plano, 12/2026):** visões Todas · Minhas ·
+  Fim vencido · Paradas · Sem KR · Este trimestre (`naVisao`, a mesma regra
+  conta e filtra; Paradas = `zumbis`; visão gravada que não existe mais volta
+  a Todas). A linha diz **que KR move** ("Move KR n · título") ou oferece
+  "Não move KR · escolher →", que abre o `VinculoKrModal` do Plano. Situação
+  mostra o fim planejado e, vencido, "▲ fim … · venceu há N dias". O modal
+  ganhou "KR que move" (só KRs do objetivo; trocar de objetivo solta o KR).
+  **Iniciativa também tem `motivo_replanejamento`** (auditado): mover
+  `fim_plano_atual` de uma data já gravada exige motivo, como no marco (regra 3
+  de `validarIniciativa`); a primeira data e regravar a mesma não pedem. A
+  regra 2 (aprovada ou além exige marco) só vale na criação e quando o status
+  MUDA — senão travava o replanejamento de iniciativa antiga sem marco.
+  **Replanejar em lote** (`ReplanejarModal`, botão com as iniciativas de fim
+  vencido do recorte): um motivo para o lote, novo fim por iniciativa (ou
+  "Mesmo fim para as marcadas"), nova data por marco pendente; campo em branco
+  não muda. Vai inteiro por `POST /api/portfolio/replanejar`
+  (`api/_replanejar.ts`): uma transação idempotente (`executarUmaVez`), `for
+  update`, versão vencida desfaz tudo (409), marco entregue ou cancelado é
+  recusado, e o original (`fim_plano_original`, `data_plano_original`) é
+  preenchido com a data vigente quando estava vazio — nunca sobrescrito. Cada
+  linha passa por `validarEntidade` e `registrarAlteracao`.
 - **Aba Objetivos (reformulada 09/2026):** a lista É o gráfico — uma linha por
   objetivo com indicador (hoje → meta), impacto (entregue + em jogo, numa
   escala COMPARTILHADA entre as linhas), riscos neutralizados e tendência;
@@ -453,8 +474,8 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   o título e o KPI nunca contam a mesma coisa por duas contas.
 - **Triagem usa `.page-bar` e `<KpiRow>`** como as outras abas; os KPIs continuam
   clicando para filtrar (`.kpi-strip button.kpi-card`, em `triagem.css`).
-- **Visões salvas de Iniciativas** mostram a contagem (`Em risco 5`); filtro e
-  contagem usam a MESMA regra (`naVisao`).
+- **Visões salvas de Iniciativas** mostram a contagem (`Fim vencido 19`); filtro e
+  contagem usam a MESMA regra (`naVisao`). As visões são as do Lote 4.
 - **Paleta de comando** (`common/PaletaComando.tsx`, Ctrl/⌘+K): o listener mora
   no `App`, indexa os destinos de `NavRail/secoes.tsx`, os registros das
   camadas e as páginas de Anotações (tipo "Página", para a nota "Triagem" não
@@ -614,8 +635,8 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   mínima e ajustável. A completude é uma régua sob o título (`.qualidade-bar`)
   com os campos mais vazios e o botão que recorta a lista só ao que falta
   preencher — não um quinto KPI. Iniciativas não virou tabela (a tela tem
-  teste próprio): as linhas adensaram, quatro **visões salvas** (Minhas, Em
-  risco, Sem dono, Este trimestre), `/` foca a busca, os selects dobram atrás
+  teste próprio): as linhas adensaram, as **visões salvas** do Lote 4
+  (Todas, Minhas, Fim vencido, Paradas, Sem KR, Este trimestre), `/` foca a busca, os selects dobram atrás
   de "Filtros", cada linha tem o stepper de marcos e a prioridade é `6,5 /10`
   sem pill — prioridade não é severidade. Tarefas tem quatro KPIs. Em Pessoas
   a linha inteira abre a ficha.

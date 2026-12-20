@@ -18,7 +18,7 @@ export async function ensureOperacoes(sql: Sql) {
 }
 
 /** A resposta fica na mesma transação que a escrita: repetir após perda de rede é seguro. */
-async function executarUmaVez<T>(sql: Sql, chave: string, pedido: unknown, run: (tx: Sql) => Promise<T>): Promise<T> {
+export async function executarUmaVez<T>(sql: Sql, chave: string, pedido: unknown, run: (tx: Sql) => Promise<T>): Promise<T> {
   if (!chave || chave.length > 150) throw new ErroOperacao('Identificador da operação inválido.');
   if (!sql.transaction) throw new Error('Executor sem suporte a transação.');
   const assinatura = createHash('sha256').update(JSON.stringify(pedido)).digest('hex');

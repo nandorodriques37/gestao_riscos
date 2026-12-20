@@ -110,6 +110,8 @@ export const iniciativas: Tabela<Iniciativa> = makeTable<Iniciativa>({
     { nome: 'fim_plano_original', tipo: 'date' },
     { nome: 'fim_plano_atual', tipo: 'date' },
     { nome: 'fim_real', tipo: 'date' },
+    // Por que o fim mudou. Exigido ao mover um fim já planejado, como no marco.
+    { nome: 'motivo_replanejamento', tipo: 'text' },
     { nome: 'status', tipo: 'text' },
     { nome: 'resultado', tipo: 'text' },
     { nome: 'obs', tipo: 'text' },
@@ -263,12 +265,29 @@ export async function validarIniciativa(
     return 'Iniciativa precisa estar ligada a um objetivo.';
   }
 
-  // 2 — aprovada ou além exige ao menos um marco.
+  // 2 — aprovada ou além exige ao menos um marco. Vale para quem MUDA o
+  // status (ou cria já nele), como diz a mensagem: cobrar em toda gravação
+  // travava o replanejamento e qualquer edição da iniciativa antiga que nasceu
+  // sem marco, sem que ninguém estivesse mudando o status.
   const status = String(efetivo(patch, registro, 'status') ?? '');
-  if (STATUS_EXIGE_MARCO.has(status)) {
+  const mudaStatus = !atual || ('status' in patch && String(patch.status ?? '') !== String(atual.status ?? ''));
+  if (mudaStatus && STATUS_EXIGE_MARCO.has(status)) {
     const total = atual ? await contarMarcos(sql, atual.id) : 0;
     if (total === 0) {
       return `Iniciativa em "${status}" precisa de pelo menos um marco. Cadastre o primeiro marco antes de mudar o status.`;
+    }
+  }
+
+  // 3 — mover um fim já planejado é replanejar, e replanejar exige motivo,
+  // como no marco. O motivo tem de vir NESTE patch: o da vez anterior não
+  // explica a mudança de agora. Preencher o fim pela primeira vez não conta.
+  if (atual && 'fim_plano_atual' in patch) {
+    const nova = String(patch.fim_plano_atual ?? '');
+    const antes = vazio(atual.fim_plano_atual)
+      ? (vazio(nova) ? '' : String(atual.fim_plano_original ?? ''))
+      : String(atual.fim_plano_atual);
+    if (antes !== '' && nova !== antes && vazio(patch.motivo_replanejamento)) {
+      return 'Mudar o fim planejado exige preencher o motivo do replanejamento.';
     }
   }
   return null;

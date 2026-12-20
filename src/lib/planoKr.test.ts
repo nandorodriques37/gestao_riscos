@@ -23,7 +23,7 @@ const medicao = (m: Partial<Medicao> = {}): Medicao => ({
 const iniciativa = (i: Partial<Iniciativa> = {}): Iniciativa => ({
   id: id(), objetivo_id: null, kr_id: null, nome: 'I', descricao: '', vetor: '', fonte: '', dono_id: null,
   recurso: '', esforco: null, impacto2: null, gravidade: null, esforco_dias: null, impacto_rs: null,
-  confianca_impacto: '', inicio: null, fim_plano_original: null, fim_plano_atual: null, fim_real: null,
+  confianca_impacto: '', inicio: null, fim_plano_original: null, fim_plano_atual: null, fim_real: null, motivo_replanejamento: '',
   status: 'em_execucao', resultado: '', obs: '', ...base, ...i,
 });
 

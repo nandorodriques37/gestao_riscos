@@ -1,6 +1,6 @@
 import { useSessionState } from '../../hooks/useSessionState';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Iniciativa, Marco, StoredRiskRecord } from '../../types';
+import type { Iniciativa, Kr, Marco, StoredRiskRecord } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { computePrioriz, round2 } from '../../lib/calculations';
 import { portfolioPorOrigem, iniciativaAtiva, saudeIniciativas, zumbis, hojeISO } from '../../lib/portfolioMetrics';
@@ -12,6 +12,9 @@ import {
   formatarMoeda, formatarData, plural,
 } from '../../lib/portfolioLabels';
 import { proximoMarco, dataPlanoMarco, comecePorAqui } from './iniciativasUi';
+import { fimDaIniciativa, iniciativaAberta } from '../../lib/planoKr';
+import { ReplanejarModal } from './ReplanejarModal';
+import { VinculoKrModal } from '../ObjetivosTab/VinculoKrModal';
 import { MarcoQuadrado } from './MarcoQuadrado';
 import { MarcoModal } from './MarcoModal';
 import './iniciativas.css';
@@ -46,18 +49,36 @@ const AGRUPAMENTOS: { chave: Agrupamento; label: string }[] = [
 ];
 
 /**
- * Visões salvas: os quatro recortes que alguém faz toda semana, a um clique.
- * Os selects de objetivo, responsável e situação continuam existindo, mas
- * dobrados atrás de "Filtros" — a barra com busca, quatro selects, três
- * alternadores e "Limpar" sempre à vista era a coisa mais pesada da tela.
+ * Visões salvas: os recortes que alguém faz toda semana, a um clique. "Todas"
+ * é a ausência de visão. Os selects de objetivo, responsável e situação
+ * continuam existindo, dobrados atrás de "Filtros" — "Sem dono" mora lá.
  */
-type Visao = '' | 'minhas' | 'em_risco' | 'sem_dono' | 'trimestre';
+type Visao = '' | 'minhas' | 'fim_vencido' | 'paradas' | 'sem_kr' | 'trimestre';
 const VISOES: { chave: Exclude<Visao, ''>; label: string; title: string }[] = [
   { chave: 'minhas', label: 'Minhas', title: 'As iniciativas de que você é responsável' },
-  { chave: 'em_risco', label: 'Em risco', title: 'Ativas sem marco, ou com marco vencido' },
-  { chave: 'sem_dono', label: 'Sem dono', title: 'Ninguém responde por elas' },
+  { chave: 'fim_vencido', label: 'Fim vencido', title: 'Abertas com o fim planejado já no passado' },
+  { chave: 'paradas', label: 'Paradas', title: 'Ativas sem nenhuma mudança há muito tempo — a mesma régua do Painel' },
+  { chave: 'sem_kr', label: 'Sem KR', title: 'Abertas que não movem nenhum KR do próprio objetivo' },
   { chave: 'trimestre', label: 'Este trimestre', title: 'Com fim planejado dentro do trimestre corrente' },
 ];
+const VISOES_VALIDAS = new Set<string>(VISOES.map(v => v.chave));
+
+/** Abertas que não movem KR do próprio objetivo — a régua do pino "Vínculo fraco". */
+function semKr(i: Iniciativa, krPorId: Map<string, Kr>): boolean {
+  if (!iniciativaAberta(i)) return false;
+  const kr = i.kr_id ? krPorId.get(i.kr_id) : undefined;
+  return !kr || kr.objetivo_id !== i.objetivo_id;
+}
+
+/** Aberta com o fim que vale já no passado. */
+function fimVencido(i: Iniciativa, hoje: string): boolean {
+  const fim = fimDaIniciativa(i);
+  return iniciativaAberta(i) && fim != null && fim < hoje;
+}
+
+function diasDesde(de: string, ate: string): number {
+  return Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
+}
 
 /** Primeiro e último dia do trimestre da data, no formato das datas do app. */
 function trimestreDe(iso: string): { ini: string; fim: string } {
@@ -73,8 +94,8 @@ function trimestreDe(iso: string): { ini: string; fim: string } {
 export function IniciativasTab({
   riscos, pf, selecionada, onSelecionar, onAbrirRisco, novoObjetivoId, onNovaIniciativaFechada, idsDoRecorte,
 }: IniciativasTabProps) {
-  const { portfolio, loading, error, clearError, createEntidade, patchEntidade, deleteEntidade } = pf;
-  const { objetivos, iniciativas, marcos, acoes_risco, pessoas } = portfolio;
+  const { portfolio, loading, error, clearError, createEntidade, patchEntidade, deleteEntidade, replanejar } = pf;
+  const { objetivos, iniciativas, marcos, acoes_risco, pessoas, krs } = portfolio;
 
   const [agrupamento, setAgrupamento] = useSessionState<Agrupamento>('iniciativas.grupo', 'objetivo');
   const [busca, setBusca] = useSessionState('iniciativas.busca', '');
@@ -84,7 +105,9 @@ export function IniciativasTab({
   const [ordem, setOrdem] = useSessionState('iniciativas.ordem', 'prioridade');
   const [recolhidos, setRecolhidos] = useSessionState<string[]>('iniciativas.recolhidos', []);
   const [posicao, setPosicao] = useSessionState('iniciativas.posicao', 0);
-  const [visao, setVisao] = useSessionState<Visao>('iniciativas.visao', '');
+  const [visaoSalva, setVisao] = useSessionState<Visao>('iniciativas.visao', '');
+  // Visão de antes da troca (Em risco, Sem dono) vira Todas, não um filtro invisível.
+  const visao: Visao = VISOES_VALIDAS.has(visaoSalva) ? visaoSalva : '';
   const [filtrosAbertos, setFiltrosAbertos] = useSessionState('iniciativas.filtros', false);
   const ultimoAberto = useRef<string | null>(null);
   const tituloRef = useRef<HTMLHeadingElement>(null);
@@ -120,12 +143,21 @@ export function IniciativasTab({
   function limparFiltros() { setBusca(''); setSituacao('todas'); setObjetivoFiltro(''); setDonoFiltro(''); setVisao(''); }
   const [criando, setCriando] = useState(false);
   const [editando, setEditando] = useState<Iniciativa | null>(null);
+  const [replanejando, setReplanejando] = useState(false);
+  const [escolhendoKr, setEscolhendoKr] = useState<Iniciativa | null>(null);
   /** Marco que abriu o modal pelo "definir data →" da linha. */
   const [marcoSemData, setMarcoSemData] = useState<Marco | null>(null);
   const [confirmar, dialogoConfirmacao] = useConfirmacao();
 
 
   const objetivoPorId = useMemo(() => new Map(objetivos.map(o => [o.id, o])), [objetivos]);
+  const krPorId = useMemo(() => new Map(krs.map(k => [k.id, k])), [krs]);
+  /** "KR 2": a posição do KR dentro do objetivo, na ordem do servidor. */
+  const numeroDoKr = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const k of krs) m.set(k.id, krs.filter(x => x.objetivo_id === k.objetivo_id).indexOf(k) + 1);
+    return m;
+  }, [krs]);
   const pessoaPorId = useMemo(() => new Map(pessoas.map(p => [p.id, p.nome])), [pessoas]);
   const origem = useMemo(() => portfolioPorOrigem(iniciativas), [iniciativas]);
   const saude = useMemo(() => saudeIniciativas(iniciativas, marcos), [iniciativas, marcos]);
@@ -134,6 +166,7 @@ export function IniciativasTab({
   // Parada é a mesma régua do Painel (`zumbis`): o título não pode contar uma
   // coisa que o KPI de lá chama de outra.
   const paradas = useMemo(() => zumbis(iniciativas, marcos, new Date()), [iniciativas, marcos]);
+  const idsParadas = useMemo(() => new Set(paradas.map(z => z.iniciativa.id)), [paradas]);
   const proximos = useMemo(() => new Map(iniciativas.map(i => [i.id, proximoMarco(marcos, i.id)])), [iniciativas, marcos]);
 
   /** Marcos de cada iniciativa, na ordem do plano — é o que o stepper desenha. */
@@ -172,11 +205,12 @@ export function IniciativasTab({
   /** A mesma regra serve ao filtro e à contagem do chip: duas cópias divergiriam. */
   const naVisao = useCallback((i: Iniciativa, chave: Exclude<Visao, ''>) => {
     if (chave === 'minhas') return i.dono_id === minhaPessoa;
-    if (chave === 'em_risco') return atencao.has(i.id);
-    if (chave === 'sem_dono') return !i.dono_id;
-    const fim = i.fim_plano_atual ?? i.fim_plano_original;
+    if (chave === 'fim_vencido') return fimVencido(i, hojeStr);
+    if (chave === 'paradas') return idsParadas.has(i.id);
+    if (chave === 'sem_kr') return semKr(i, krPorId);
+    const fim = fimDaIniciativa(i);
     return !!fim && fim >= trimestre.ini && fim <= trimestre.fim;
-  }, [minhaPessoa, atencao, trimestre.ini, trimestre.fim]);
+  }, [minhaPessoa, hojeStr, idsParadas, krPorId, trimestre.ini, trimestre.fim]);
   const contagemVisoes = useMemo(
     () => Object.fromEntries(VISOES.map(v => [v.chave, iniciativas.filter(i => naVisao(i, v.chave)).length])) as Record<Exclude<Visao, ''>, number>,
     [iniciativas, naVisao],
@@ -262,6 +296,10 @@ export function IniciativasTab({
   );
 
   const atual = selecionada ? iniciativas.find(i => i.id === selecionada) ?? null : null;
+
+  // O lote é o que a lista mostra e venceu: replanejar o que não está à vista
+  // seria mexer no que ninguém olhou.
+  const doLote = useMemo(() => filtradas.filter(i => fimVencido(i, hojeStr)), [filtradas, hojeStr]);
 
   // A seleção pertence à URL; voltar para a lista não seleciona outro item.
 
@@ -381,6 +419,13 @@ export function IniciativasTab({
         <section className="ini-portfolio" aria-label="Portfólio de iniciativas">
           <div className="card ini-toolbar">
             <div className="ini-visoes" role="group" aria-label="Visões salvas">
+              <button
+                className={`filter-pill${visao === '' ? ' active' : ''}`}
+                aria-pressed={visao === ''}
+                onClick={() => setVisao('')}
+              >
+                Todas<b className="ini-visao-n tabular">{iniciativas.length}</b>
+              </button>
               {VISOES.map(v => {
                 const semAutor = v.chave === 'minhas' && !minhaPessoa;
                 return (
@@ -416,6 +461,14 @@ export function IniciativasTab({
               <label className="ini-ordem">Ordenar por<select value={ordem} onChange={e => setOrdem(e.target.value)}><option value="prioridade">Maior prioridade</option><option value="prazo">Próximo prazo</option><option value="nome">Nome</option></select></label>
               <span role="status">{filtradas.length} de {iniciativas.length} iniciativas</span>
               <button className="btn btn-ghost" onClick={limparFiltros}>Limpar filtros</button>
+              <button
+                className="btn btn-ghost ini-replanejar"
+                disabled={doLote.length === 0}
+                title={doLote.length === 0 ? 'Nenhuma iniciativa aberta com fim vencido nesta lista.' : 'Novo fim e novas datas de marco, com um motivo só.'}
+                onClick={() => setReplanejando(true)}
+              >
+                Replanejar em lote{doLote.length > 0 ? ` · ${doLote.length}` : ''}
+              </button>
             </div>
           </div>
           {grupos.length === 0 ? <div className="card"><EmptyState message="Nenhuma iniciativa com esses filtros" action={{ label: 'Limpar filtros', onClick: limparFiltros }} /></div> : grupos.map(g => {
@@ -450,9 +503,21 @@ export function IniciativasTab({
                   const cobertos = riscosPorIni.get(i.id)?.size ?? 0;
                   const obj = i.objetivo_id ? objetivoPorId.get(i.objetivo_id)?.descricao : null;
                   return <div className="ini-portfolio-row" key={i.id}>
-                    <div className="ini-row-title"><button id={`iniciativa-${i.id}`} className="ini-open" onClick={() => abrir(i.id)}>{i.nome || 'Iniciativa sem nome'}</button><span>{obj && obj !== OBJETIVO_BALDE ? obj : 'Sem objetivo vinculado'}</span><small>{ROTULO_FONTE[i.fonte]} · {plural(cobertos, 'risco vinculado', 'riscos vinculados')}</small>{(!obj || obj === OBJETIVO_BALDE) && <button className="link-ini ini-assign" onClick={() => setEditando(i)}>Vincular objetivo</button>}</div>
+                    <div className="ini-row-title"><button id={`iniciativa-${i.id}`} className="ini-open" onClick={() => abrir(i.id)}>{i.nome || 'Iniciativa sem nome'}</button><span>{obj && obj !== OBJETIVO_BALDE ? obj : 'Sem objetivo vinculado'}</span>{(() => {
+                      if (!iniciativaAberta(i) && !i.kr_id) return null;
+                      const kr = i.kr_id ? krPorId.get(i.kr_id) : undefined;
+                      return kr && kr.objetivo_id === i.objetivo_id
+                        ? <span className="ini-row-kr" title={kr.titulo}>Move KR {numeroDoKr.get(kr.id)} · {kr.titulo || 'sem título'}</span>
+                        : <button type="button" className="link-ini ini-row-kr" data-fraco="" onClick={() => setEscolhendoKr(i)}>Não move KR · escolher →</button>;
+                    })()}<small>{ROTULO_FONTE[i.fonte]} · {plural(cobertos, 'risco vinculado', 'riscos vinculados')}</small>{(!obj || obj === OBJETIVO_BALDE) && <button className="link-ini ini-assign" onClick={() => setEditando(i)}>Vincular objetivo</button>}</div>
                     <div className="ini-row-cell" data-label="Responsável">{i.dono_id ? pessoaPorId.get(i.dono_id) ?? 'Responsável removido' : 'Sem responsável'}</div>
-                    <div className="ini-row-cell" data-label="Situação"><span className="badge" data-badge={BADGE_STATUS_INICIATIVA[i.status]}>{ROTULO_STATUS_INICIATIVA[i.status]}</span></div>
+                    <div className="ini-row-cell" data-label="Situação"><span className="badge" data-badge={BADGE_STATUS_INICIATIVA[i.status]}>{ROTULO_STATUS_INICIATIVA[i.status]}</span>{(() => {
+                      const fim = fimDaIniciativa(i);
+                      if (!fim) return null;
+                      if (!fimVencido(i, hojeStr)) return <small>fim {formatarData(fim)}</small>;
+                      const dias = diasDesde(fim, hojeStr);
+                      return <small className="ini-fim-vencido"><span aria-hidden="true">▲</span> fim {formatarData(fim)} · {dias === 1 ? 'venceu ontem' : `venceu há ${dias} dias`}</small>;
+                    })()}</div>
                     <div className="ini-row-cell" data-label="Próximo marco">
                       {/* O stepper diz quantos marcos já passaram; o nome ao lado diz
                           qual é o próximo. Cor nunca sozinha: o title carrega a conta. */}
@@ -532,9 +597,33 @@ export function IniciativasTab({
         />
       )}
 
+      {replanejando && (
+        <ReplanejarModal
+          iniciativas={doLote}
+          marcos={marcos}
+          hoje={hojeStr}
+          erro={error}
+          onReplanejar={replanejar}
+          onClose={() => setReplanejando(false)}
+        />
+      )}
+
+      {escolhendoKr && (
+        <VinculoKrModal
+          alvo={{ tipo: 'iniciativa', iniciativa: escolhendoKr }}
+          objetivos={objetivos}
+          krs={krs}
+          iniciativas={iniciativas}
+          erro={error}
+          onVincular={(ini, kr) => patchEntidade('iniciativas', ini.id, { kr_id: kr.id, objetivo_id: kr.objetivo_id }, ini.version)}
+          onClose={() => setEscolhendoKr(null)}
+        />
+      )}
+
       {(criando || novoObjetivoId) && (
         <IniciativaModal
           objetivos={objetivos}
+          krs={krs}
           pessoas={pessoas}
           qtdMarcos={0}
           objetivoInicial={novoObjetivoId} erro={error}
@@ -548,6 +637,7 @@ export function IniciativasTab({
           key={editando.id}
           iniciativa={editando}
           objetivos={objetivos}
+          krs={krs}
           pessoas={pessoas}
           qtdMarcos={marcosDe.get(editando.id)?.length ?? 0}
           erro={error} onSalvar={dados => patchEntidade('iniciativas', editando.id, dados, editando.version)}

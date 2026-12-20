@@ -48,7 +48,7 @@ function iniciativa(i: Partial<Iniciativa> = {}): Iniciativa {
     vetor: 'evitar_perda', fonte: 'risco', dono_id: null, recurso: '',
     esforco: null, impacto2: null, gravidade: null,
     esforco_dias: null, impacto_rs: null, confianca_impacto: '',
-    inicio: null, fim_plano_original: null, fim_plano_atual: null, fim_real: null,
+    inicio: null, fim_plano_original: null, fim_plano_atual: null, fim_real: null, motivo_replanejamento: '',
     status: 'em_execucao', resultado: '', obs: '',
     version: 1, updated_at: '2026-01-01T00:00:00.000Z', ...i,
   };

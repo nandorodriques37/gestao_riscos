@@ -19,7 +19,7 @@ const pessoa = (nome: string, o: Partial<Pessoa> = {}): Pessoa => ({
 const iniciativa = (dono: Pessoa | null, status: Iniciativa['status'] = 'em_execucao'): Iniciativa => ({
   id: `i${++seq}`, objetivo_id: 'o1', kr_id: null, nome: `Ini ${seq}`, descricao: '', vetor: 'evitar_perda', fonte: 'risco',
   dono_id: dono?.id ?? null, recurso: '', esforco: null, impacto2: null, gravidade: null, esforco_dias: null,
-  impacto_rs: null, confianca_impacto: '', inicio: null, fim_plano_original: null, fim_plano_atual: null, fim_real: null,
+  impacto_rs: null, confianca_impacto: '', inicio: null, fim_plano_original: null, fim_plano_atual: null, fim_real: null, motivo_replanejamento: '',
   status, resultado: '', obs: '', version: 1, updated_at: '',
 });
 const tarefa = (dono: Pessoa, fila: StoredTask['fila'], status = 'A fazer'): StoredTask => ({

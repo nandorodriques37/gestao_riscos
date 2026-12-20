@@ -313,6 +313,8 @@ export interface Iniciativa extends EntidadePortfolio {
   fim_plano_original: string | null;
   fim_plano_atual: string | null;
   fim_real: string | null;
+  /** Por que o fim mudou. O servidor exige ao mover um fim já planejado. */
+  motivo_replanejamento: string;
   status: StatusIniciativa;
   resultado: string;
   obs: string;
