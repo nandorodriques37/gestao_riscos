@@ -5,7 +5,8 @@ import { VinculoChip } from './VinculoChip';
 import { PrazoCell } from './PrazoCell';
 import { DefinirPrazo, type AoDefinirPrazo } from './DefinirPrazo';
 import { DeclararDono, FilaSelect, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
-import { GlifoEstadoTarefa, type EstadoDaTarefa } from '../common/EstadoTarefa';
+import { GlifoEstadoTarefa } from '../common/EstadoTarefa';
+import { estadoDaLinha } from './estadoDaLinha';
 import type { Pessoa } from '../../types';
 import { memo, useMemo } from 'react';
 import { trechoDaBusca } from '../../lib/trechoBusca';
@@ -25,18 +26,6 @@ interface TarefasTableRowProps {
   pessoas: readonly Pessoa[];
   /** Busca vigente: quando o termo não está no título, a linha mostra de onde veio. */
   busca?: string;
-}
-
-/**
- * Estado da linha pela FORMA do glifo. Atrasada vence o resto (é o que se cobra
- * primeiro); cancelada não tem forma própria e fica no círculo vazio, com a
- * palavra no nome acessível e no `title`.
- */
-function estadoDaLinha(row: EnrichedTaskRow): EstadoDaTarefa {
-  if (row.normSt === 'Concluída') return 'concluida';
-  if (row.atrasada && row.normSt !== 'Cancelada') return 'atrasada';
-  if (row.normSt === 'Em andamento') return 'em_andamento';
-  return 'a_fazer';
 }
 
 /**

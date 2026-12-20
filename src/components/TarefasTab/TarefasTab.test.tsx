@@ -355,3 +355,26 @@ describe('modal da mitigação', () => {
     expect(abrirRisco).toHaveBeenCalledWith('rc');
   });
 });
+
+describe('cartão do celular', () => {
+  const cartoes = () => within(document.querySelector('.tarefa-card-list') as HTMLElement);
+
+  it('estado é o glifo do botão, sem pílula de status; o título abre a tarefa', async () => {
+    await abrir();
+    const concluir = cartoes().getByRole('button', { name: 'Concluir tarefa: Plano de excessos' });
+    expect(concluir.getAttribute('data-estado')).toBe('a_fazer');
+    expect(document.querySelector('.tarefa-card [data-badge="neutro"], .tarefa-card [data-badge="ok"]')).toBeNull();
+    // O cartão não é botão: tem select e botões dentro.
+    expect(document.querySelector('.tarefa-card[role="button"]')).toBeNull();
+
+    fireEvent.click(cartoes().getByRole('button', { name: 'Editar tarefa: Plano de excessos' }));
+    expect(await screen.findByRole('dialog', { name: 'Editar tarefa' })).toBeTruthy();
+  });
+
+  it('a mitigação mostra o risco na terceira linha', async () => {
+    await abrir();
+    const cartao = document.querySelector('.tarefa-card[data-tarefa-id="b"]') as HTMLElement;
+    expect(cartao.querySelector('.tarefa-card-risco .vinculo-chip')).not.toBeNull();
+    expect(within(cartao).getByRole('combobox', { name: 'Declarar dono de: Mitigar ruptura' })).toBeTruthy();
+  });
+});

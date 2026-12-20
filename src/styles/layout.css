@@ -566,6 +566,37 @@
   white-space: nowrap;
 }
 
+/* Quatro tiles de uma linha mantêm a fileira até o rail recolher (1101px);
+   abaixo disso, 2×2 — o auto-ajuste fazia 3 + 1, com um tile sozinho. */
+@media (min-width: 1101px) {
+  .kpi-strip[data-linha][data-colunas='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1100px) {
+  .kpi-strip[data-linha][data-colunas='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* No celular o apoio não cabe nem cortado ("prazo v…"): fica o número e o
+   rótulo, e o apoio continua no nome acessível do tile. */
+@media (max-width: 760px) {
+  .kpi-strip[data-linha] .kpi-value-sub {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .kpi-strip[data-linha] .kpi-card {
+    padding-inline: var(--sp-3);
+  }
+}
+
 /* ---------- Barra de qualidade do cadastro ----------
    A melhor métrica do Registro estava enterrada como quinto KPI. Vira uma
    régua fina sob o título: quanto está preenchido, quais campos estão mais

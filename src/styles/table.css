@@ -458,10 +458,110 @@ tbody tr:last-child td {
   text-decoration: line-through;
 }
 
-/* O botão de concluir cresce no dedo (--tap-min) e não pode empurrar o tipo
-   para fora da linha. */
-.risk-card-top .done-btn {
+/* Cartão de tarefa (≈100px): o glifo de estado numa coluna, e ao lado o
+   título em até duas linhas, a meta numa linha (fila, prazo, sinais, dono) e o
+   chip do risco. Era 196px — tipo, pílula de status e dono em linhas próprias
+   punham três cartões numa tela de celular. */
+.tarefa-card-list .tarefa-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--sp-2);
+  row-gap: 0;
+  padding-block: var(--sp-2);
+}
+
+.tarefa-card .done-btn {
+  margin-top: -2px;
+}
+
+.tarefa-card-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.tarefa-card-titulo {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-1);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tarefa-card-titulo[data-concluida] {
+  color: var(--ink-3);
+  font-weight: var(--fw-medium);
+  text-decoration: line-through;
+}
+
+/* Uma linha só enquanto couber; o dono vai para a direita e cede o nome antes
+   de quebrar. */
+.tarefa-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+  font-size: var(--fs-xs);
+}
+
+/* O <select> mede a opção mais longa ("Agora — cheio, 9 de 3", o nome mais
+   comprido do cadastro): sem teto, os dois sozinhos quebravam a linha. */
+.tarefa-card-meta .fila-select {
+  width: 92px;
+}
+
+.tarefa-card-meta .declarar-dono {
+  max-width: 120px;
+}
+
+/* Risco crítico e o chip do risco dividem a terceira linha: os dois falam do
+   risco, e o chip cede com reticências. */
+.tarefa-card-risco {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.tarefa-card-risco .tier-chip {
   flex: none;
+}
+
+.tarefa-card-risco .vinculo-chip {
+  min-width: 0;
+}
+
+.tarefa-card-dono {
+  display: inline-flex;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.tarefa-card-dono .owner-cell {
+  min-width: 0;
+}
+
+.tarefa-card-dono .owner-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tarefa-card-corpo .vinculo-chip {
+  margin-top: 0;
 }
 
 /* ---------- Tabela de descrição (aba Gráficos) ---------- */
@@ -952,8 +1052,36 @@ tr[data-encerrada] .tarefa-titulo {
   --tarefas-fixo-topo: calc(var(--header-h) + var(--sp-2) + var(--filtros-h, 0px));
 }
 
+/* Celular: o título afirma o achado, mas a 28px ele ocupava três linhas antes
+   do primeiro número. A 21px cabe em duas, e o primeiro cartão sobe. */
+@media (max-width: 760px) {
+  .tarefas-page .page-title {
+    font-size: var(--fs-xl);
+    line-height: 1.2;
+  }
+}
+
 .tarefas-table-wrap {
   max-height: none;
+}
+
+.tarefas-table-wrap .risk-table thead th {
+  width: var(--col-w);
+}
+
+/* Tablet (761–1100): tabela fluida. A soma das larguras (920px) passava da
+   área útil (~700px a 820) e o Responsável saía da tela, rolando de lado. Aqui a
+   tabela ocupa a largura do contêiner e a coluna Tarefa fica com o que
+   sobra; as outras mantêm a largura gravada. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .tarefas-table-wrap .risk-table {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  .tarefas-table-wrap .risk-table thead th[data-col='tarefa'] {
+    width: auto;
+  }
 }
 
 @media (min-width: 1101px) {

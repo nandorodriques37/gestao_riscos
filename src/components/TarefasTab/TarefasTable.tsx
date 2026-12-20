@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { ColWidths, Density, Pessoa, TaskSortKey } from '../../types';
 import type { EnrichedTaskRow } from '../../lib/taskRows';
 import { TASK_COLUMNS } from './columns';
@@ -106,7 +107,10 @@ export function TarefasTable({
                 <th
                   key={col.id}
                   className={sortable ? 'sortable' : ''}
-                  style={{ width }}
+                  data-col={col.id}
+                  // Por variável e não `width` direto: no tablet a coluna Tarefa
+                  // solta a largura gravada e a tabela cabe na tela (table.css).
+                  style={{ '--col-w': `${width}px` } as CSSProperties}
                   title={sortable ? 'Clique para ordenar · arraste a borda para redimensionar' : 'Arraste a borda direita para redimensionar'}
                   aria-sort={ariaSort}
                   tabIndex={sortable ? 0 : undefined}

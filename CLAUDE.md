@@ -314,6 +314,16 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     `memo` com handlers estáveis (`hooks/useEstavel.ts`) e, quando o termo não
     está no título, o trecho que casou no lugar do detalhe ("Observações:
     …ajustar **lead** time…", `lib/trechoBusca.ts`).
+  - **Celular e tablet (Fase 2, Lote D):** o cartão (`TarefaCard`) tem
+    ~110px: glifo de estado (`estadoDaLinha`, o mesmo da linha), título em
+    duas linhas como botão "Editar tarefa: X" (o cartão não é mais
+    `role="button"`), meta numa linha (fila, prazo, anexo, dono à direita ou
+    "Declarar dono") e, na mitigação, risco crítico + chip do risco. Tipo e
+    pílula de status saíram do cartão. Fila e "Declarar dono" têm teto de
+    largura: o `<select>` mede a opção mais longa. Abaixo de 760px o título da
+    aba cai a `--fs-xl` e o apoio dos KPIs some só da vista. De 761 a 1100px
+    a tabela é fluida (`width: 100%`, a coluna Tarefa solta a largura gravada,
+    que viaja por `--col-w`) e os KPIs de uma linha ficam 2×2.
 - **Recortes da aba Tarefas** (`src/lib/recorteTarefas.ts`): a aba abre em
   **Abertas** (segmentado Abertas · Encerradas · Todas, `riskMatrix.tasks.situacao.v1`;
   as pílulas de status saíram). O grupo "Encerradas" abre recolhido. Os KPIs
