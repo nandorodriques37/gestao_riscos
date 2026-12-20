@@ -56,3 +56,26 @@ it('sem mudar o fim, o motivo não vai (não apaga o da vez anterior)', async ()
   await waitFor(() => expect(onSalvar).toHaveBeenCalled());
   expect(onSalvar.mock.calls[0][0]).not.toHaveProperty('motivo_replanejamento');
 });
+
+it('iniciativa em execução sem marco continua editável enquanto o status não muda', async () => {
+  const onSalvar = vi.fn(async (_dados: Record<string, unknown>) => true);
+  const emExecucao = { ...ini, status: 'em_execucao' } as Iniciativa;
+  render(<IniciativaModal iniciativa={emExecucao} objetivos={objetivos} krs={krs} pessoas={[]} qtdMarcos={0} onSalvar={onSalvar} onClose={vi.fn()} />);
+  const salvar = screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement;
+  fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Rever pedidos de compra' } });
+  expect(salvar.disabled).toBe(false);
+  fireEvent.click(salvar);
+  await waitFor(() => expect(onSalvar).toHaveBeenCalled());
+});
+
+it('replanejar com o original vazio guarda o fim que vigorava como original', async () => {
+  const onSalvar = vi.fn(async (_dados: Record<string, unknown>) => true);
+  const semOriginal = { ...ini, fim_plano_original: null, fim_plano_atual: '2026-09-30' } as unknown as Iniciativa;
+  render(<IniciativaModal iniciativa={semOriginal} objetivos={objetivos} krs={krs} pessoas={[]} qtdMarcos={1} onSalvar={onSalvar} onClose={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Fim planejado (atual)'), { target: { value: '2026-12-31' } });
+  fireEvent.change(screen.getByLabelText('Motivo do replanejamento'), { target: { value: 'Fornecedor atrasou' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({
+    fim_plano_atual: '2026-12-31', fim_plano_original: '2026-09-30',
+  })));
+});

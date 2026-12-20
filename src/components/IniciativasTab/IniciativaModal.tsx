@@ -78,7 +78,10 @@ export function IniciativaModal({
       : (d.fim_plano_atual ? iniciativa.fim_plano_original ?? '' : '');
   const replanejando = fimAntes !== '' && d.fim_plano_atual !== fimAntes;
   const faltaMotivo = replanejando && d.motivo_replanejamento.trim() === '';
-  const semMarco = EXIGE_MARCO.has(d.status) && qtdMarcos === 0;
+  // A mesma régua do servidor (regra 2): só cobra o marco de quem cria já
+  // nesse status ou MUDA para ele. A iniciativa antiga que nasceu sem marco
+  // continua editável enquanto ninguém mexe no status.
+  const semMarco = EXIGE_MARCO.has(d.status) && qtdMarcos === 0 && (!iniciativa || d.status !== iniciativa.status);
 
   async function salvar() {
     if (busy.current) return;
@@ -91,7 +94,9 @@ export function IniciativaModal({
       // O motivo só viaja quando o fim muda: mandar vazio apagaria o da vez anterior.
       ...(replanejando ? { motivo_replanejamento: motivo.trim() } : {}),
       inicio: d.inicio || null,
-      fim_plano_original: d.fim_plano_original || null,
+      // Replanejar guarda o plano original, como o lote: com o original vazio,
+      // a data que vigorava vira o original, senão o atraso perde a régua.
+      fim_plano_original: d.fim_plano_original || (replanejando ? fimAntes : '') || null,
       fim_plano_atual: d.fim_plano_atual || null,
       fim_real: d.fim_real || null,
     });

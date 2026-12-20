@@ -181,7 +181,11 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   **Replanejar em lote** (`ReplanejarModal`, botão com as iniciativas de fim
   vencido do recorte): um motivo para o lote, novo fim por iniciativa (ou
   "Mesmo fim para as marcadas"), nova data por marco pendente; campo em branco
-  não muda. Vai inteiro por `POST /api/portfolio/replanejar`
+  não muda. O modal **congela lista e versões ao abrir** (as props vêm do
+  polling: lidas no envio, a edição de outra pessoa passaria sem 409); depois
+  de um 409, fechar e reabrir relê. O modal da iniciativa faz o mesmo que o
+  lote com o original (vazio recebe o fim que vigorava) e só cobra marco de
+  quem cria ou muda o status, como a regra 2. Vai inteiro por `POST /api/portfolio/replanejar`
   (`api/_replanejar.ts`): uma transação idempotente (`executarUmaVez`), `for
   update`, versão vencida desfaz tudo (409), marco entregue ou cancelado é
   recusado, e o original (`fim_plano_original`, `data_plano_original`) é
@@ -352,9 +356,12 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
   Marco sem data oferece "definir data →". A matriz da Priorização é dispersão
   real: pontos no mesmo (esforço, impacto) viram uma bolha com contagem
   (`matrixPoints.ts`); clicar filtra a lista aos itens do ponto.
-- **Pendente do redesign:** revisão visual do escuro e de Pessoas/Anotações com
-  dados reais; lista de Iniciativas a 390px (vão acima do título; nome do
-  objetivo quebra em 3 linhas na faixa).
+- **Revisão do redesign (Lote 5, 12/2026):** escuro e claro conferidos a 1440 e
+  390px nas oito abas com dados reais. Na lista de Iniciativas a ≤760px a seta
+  do cartão é `position: absolute` (na célula própria abria ~60px vazios acima
+  do título) e a faixa do grupo não quebra: o nome cede, a contagem desce e o
+  recolher fica à direita. No escuro a escala de criticidade/priorização sobe
+  em CLAREZA (baixo escuro, crítico claro) — é de propósito, não falta de cor.
 
 ### Identidade Pague Menos (redesign de 10/2026 — superada pelo Atlas onde divergir)
 A tese: o app é um **registro de governança** — guarda decisões, cobra donos e

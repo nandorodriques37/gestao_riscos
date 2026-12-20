@@ -36,7 +36,12 @@ function pendentesDe(marcos: Marco[], iniciativaId: string): Marco[] {
  * a data que vigorava como original quando ela ainda não existia — o atraso
  * continua medido contra o plano de antes.
  */
-export function ReplanejarModal({ iniciativas, marcos, hoje, onReplanejar, onClose, erro }: ReplanejarModalProps) {
+export function ReplanejarModal({ iniciativas: iniciativasVivas, marcos: marcosVivos, hoje, onReplanejar, onClose, erro }: ReplanejarModalProps) {
+  // Retrato da abertura: lista e versões congeladas. As props vêm do polling;
+  // lidas no envio, a versão nova de quem editou no meio passaria como a
+  // nossa e o 409 nunca dispararia, e a iniciativa que outro replanejou
+  // sumiria da grade levando a data digitada.
+  const [{ iniciativas, marcos }] = useState(() => ({ iniciativas: iniciativasVivas, marcos: marcosVivos }));
   const [marcadas, setMarcadas] = useState(() => new Set(iniciativas.map(i => i.id)));
   const [fins, setFins] = useState<Record<string, string>>({});
   const [datas, setDatas] = useState<Record<string, string>>({});

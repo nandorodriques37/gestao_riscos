@@ -97,7 +97,17 @@
   .ini-toolbar.card { position: relative; top: auto; overflow-x: auto; }
   .ini-portfolio-row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--sp-4); }
   .ini-row-title { grid-column: 1 / -1; padding-right: 28px; }
-  .ini-row-arrow { grid-column: 2; }
+  /* A seta sai da grade: na célula própria ela abria uma linha vazia de
+     ~60px acima do título em todo cartão. O recuo do título lhe dá lugar. */
+  .ini-portfolio-row { position: relative; }
+  .ini-row-arrow { position: absolute; top: var(--sp-2); right: var(--sp-2); }
+  /* Faixa do grupo numa linha só: o nome cede (e quebra), a contagem desce
+     para baixo dele e o botão de recolher fica à direita, não numa linha
+     própria embaixo do título. */
+  .ini-portfolio-group > .faixa-grupo { flex-wrap: nowrap; align-items: flex-start; }
+  .ini-portfolio-group > .faixa-grupo .faixa-grupo-esq { flex: 1 1 0; flex-wrap: wrap; row-gap: var(--sp-1); }
+  .ini-portfolio-group > .faixa-grupo .faixa-grupo-titulo { flex: 1 1 calc(100% - 30px - var(--sp-3)); font-size: var(--fs-lg); }
+  .ini-portfolio-group > .faixa-grupo .faixa-grupo-contagem { margin-left: calc(30px + var(--sp-3)); }
   .ini-next { grid-template-columns: 1fr; }
   .ini-back-bar { gap: var(--sp-2); }
 }
