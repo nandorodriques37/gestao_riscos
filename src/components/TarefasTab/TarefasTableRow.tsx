@@ -42,6 +42,7 @@ export function TarefasTableRow({
       role="button"
       aria-label={`Editar tarefa: ${t.tarefa || 'sem título'}`}
       data-tier={sinais.includes('risco_critico') ? 'critico' : undefined}
+      data-tarefa-id={t.id}
     >
       {/* Acento à esquerda só quando a linha mitiga risco crítico — a cor é
           sinal, não decoração. A zebra saiu junto com a da aba Registro:
@@ -70,9 +71,11 @@ export function TarefasTableRow({
         <PrazoCell prazo={t.prazo} atrasada={atrasada} rotina={!!vinculo?.rotina} venceEm={venceEmDias} />
       </td>
       {!semResponsavel && (
-        <td title={dono}>
+        <td title={semDonoAberta && dono ? `Sem dono declarado — o texto antigo dizia "${dono}"` : dono}>
           <div className="owner-cell">
-            {dono ? (
+            {/* Aberta sem dono_id: só "Declarar dono". O nome do texto antigo
+                ao lado espremia o select e sobrava um avatar sem nome. */}
+            {dono && !semDonoAberta ? (
               <>
                 <span className="owner-avatar" aria-hidden="true">{initials(dono)}</span>
                 <span className="owner-name">{dono}</span>

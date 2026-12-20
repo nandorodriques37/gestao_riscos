@@ -43,6 +43,11 @@ export interface VagasAgora {
   /** Quantas ainda cabem (nunca negativo). */
   vagas: number;
   cheio: boolean;
+  /**
+   * Passou do limite. O servidor recusa a 4ª pela API, mas carga que entrou
+   * por fora dela chegou a 9 de 3 — e "cheio" escondia esse número.
+   */
+  excedido: boolean;
 }
 
 export function vagasDoAgora(ocupadas: number): VagasAgora {
@@ -50,6 +55,7 @@ export function vagasDoAgora(ocupadas: number): VagasAgora {
     ocupadas, limite: LIMITE_AGORA,
     vagas: Math.max(0, LIMITE_AGORA - ocupadas),
     cheio: ocupadas >= LIMITE_AGORA,
+    excedido: ocupadas > LIMITE_AGORA,
   };
 }
 

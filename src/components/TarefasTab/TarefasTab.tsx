@@ -1,20 +1,20 @@
 import { useSessionState } from '../../hooks/useSessionState';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Density, Pessoa, StoredRiskRecord, Task, TaskStatus, TaskSortKey } from '../../types';
-import { TASK_STATUSES } from '../../types';
 import type { UseTasks } from '../../hooks/useTasks';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { buildTaskRows, type EnrichedTaskRow } from '../../lib/taskRows';
 import { chaveDoNome } from '../../lib/nomes';
 import { SEM_DONO, agruparPorDono, grupoDaLinha, opcoesDeDono, pessoaDoAutor } from '../../lib/agrupamentoDono';
 import { agruparListaPorFila, compararPorFila } from '../../lib/agrupamentoFila';
-import { ehFila, type Fila } from '../../lib/filaTarefas';
+import { LIMITE_AGORA, contagemNoAgora, ehFila, podeIrParaAgora, type Fila } from '../../lib/filaTarefas';
+import { SemAgoraContext } from './semAgora';
 import { normTaskStatus } from '../../lib/taskCalculations';
 import { TAREFA_EM_BRANCO } from '../../lib/tarefaNova';
 import { tituloDeTarefas } from '../../lib/tarefasTitulo';
 import { downloadTasksCSV } from '../../lib/taskCsv';
 import {
-  KANBAN_GROUP_BYS, LIST_GROUP_BYS, TASK_VIEWS, readColWidths, readDensity, readEnumPref, readStatusFilter,
+  KANBAN_GROUP_BYS, LIST_GROUP_BYS, TASK_VIEWS, readColWidths, readDensity, readEnumPref,
   writeDensity, writePref,
   type KanbanGroupBy, type ListGroupBy, type TaskView,
 } from '../../lib/uiPrefs';
@@ -23,7 +23,10 @@ import { useConfirmacao } from '../common/Confirmacao';
 import { plural } from '../../lib/portfolioLabels';
 import { saudeTrabalho, semDonoEmRiscoCritico } from '../../lib/portfolioMetrics';
 import { computeScore } from '../../lib/calculations';
-import { julgar } from '../../lib/portfolioUi';
+import {
+  SITUACOES, mesmoTipo, naSituacao, noRecorteKpi, tiposDoRecorte,
+  type RecorteKpi, type Situacao,
+} from '../../lib/recorteTarefas';
 import { TarefasFilterBar } from './TarefasFilterBar';
 import { FaixaTriagem } from '../TriagemTab/FaixaTriagem';
 import { TarefasTable } from './TarefasTable';
@@ -32,7 +35,9 @@ import { TarefaEditModal } from './TarefaEditModal';
 
 const POLL_INTERVAL = 15000;
 const COL_WIDTHS_KEY = 'riskMatrix.tasks.colWidths.v1';
-const STATUS_FILTER_KEY = 'riskMatrix.tasks.statusFilter.v1';
+// Substitui `statusFilter.v1` (pílulas de status, padrão "todos"): a aba passou
+// a abrir nas abertas. Chave nova para ninguém herdar o padrão antigo.
+const SITUACAO_KEY = 'riskMatrix.tasks.situacao.v1';
 const VIEW_KEY = 'riskMatrix.tasks.view.v1';
 const GROUP_BY_KEY = 'riskMatrix.tasks.groupBy.v1';
 // v2: o padrão da Lista passou a ser agrupar por fila. Chave nova para quem
@@ -53,6 +58,41 @@ const VINCULO_KEY = 'riskMatrix.tasks.vinculo.v1';
  */
 export type FiltroVinculo = 'todas' | 'risco' | 'livres';
 const FILTROS_VINCULO: readonly FiltroVinculo[] = ['todas', 'risco', 'livres'];
+
+/** Quanto o "Concluída · Desfazer" fica na tela. */
+const DURACAO_AVISO = 6000;
+
+interface AvisoConclusao {
+  id: string;
+  nome: string;
+  anterior: TaskStatus;
+}
+
+/**
+ * A linha (ou cartão) cuja gravação o servidor recusou pisca em alerta. Pelo
+ * DOM e não por estado: a marca dura segundos, e re-renderizar a lista inteira
+ * para pôr e tirar um atributo seria o preço errado.
+ */
+function destacarRecusa(id: string) {
+  requestAnimationFrame(() => {
+    document.querySelectorAll(`[data-tarefa-id="${id.replace(/"/g, '')}"]`).forEach(el => {
+      el.setAttribute('data-recusada', '');
+      setTimeout(() => el.removeAttribute('data-recusada'), 4000);
+    });
+  });
+}
+
+interface NovaTarefa {
+  task: Task;
+  donoId: string | null;
+  donoNome: string;
+}
+
+const ROTULO_RECORTE: Record<RecorteKpi, string> = {
+  atrasadas: 'Atrasadas',
+  semDono: 'Sem dono',
+  semPrazo: 'Sem prazo',
+};
 
 function sortValue(row: EnrichedTaskRow, key: TaskSortKey): number | null {
   // Data vira número para caber na mesma comparação. Sem prazo continua no fim,
@@ -92,8 +132,10 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   const editingId = selecionada;
   const setEditingId = onSelecionar;
   const [search, setSearch] = useSessionState('tarefas.busca', '');
-  // Seleção múltipla de status persistida entre sessões; array vazio = todos.
-  const [statusFilter, setStatusFilter] = useState<TaskStatus[]>(() => readStatusFilter(STATUS_FILTER_KEY, TASK_STATUSES));
+  // Abertas por padrão: abrir com as concluídas enterrava o que falta fazer.
+  const [situacao, setSituacao] = useState<Situacao>(() => readEnumPref(SITUACAO_KEY, SITUACOES, 'abertas'));
+  // Recorte aplicado pelo clique num KPI. Sessão, como os outros recortes.
+  const [recorteKpi, setRecorteKpi] = useSessionState<RecorteKpi | null>('tarefas.recorteKpi', null);
   const [tipoFilter, setTipoFilter] = useSessionState('tarefas.tipo', 'Todos');
   // Lista vazia = todas as pessoas. Sessão, como busca e tipo: a URL guarda só
   // destino e seleção.
@@ -114,9 +156,22 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     () => readEnumPref(LIST_GROUP_BY_KEY, LIST_GROUP_BYS, 'fila'),
   );
   // Recolher é o que se faz para ler outra pessoa; dura a sessão, como os filtros.
-  const [gruposFechados, setGruposFechados] = useSessionState<string[]>('tarefas.gruposFechados', []);
-  // Rascunho de tarefa nova: o modal abre em branco e só cria a linha ao confirmar.
-  const [criando, setCriando] = useState(false);
+  // Encerradas abre recolhido: quem escolhe "Todas" quer o contexto, não 180
+  // linhas concluídas entre as abertas e o fim da página.
+  const [gruposFechados, setGruposFechados] = useSessionState<string[]>('tarefas.gruposFechados', ['encerradas']);
+  // Rascunho de tarefa nova: o modal abre em branco e só cria a linha ao
+  // confirmar. O "+ Adicionar" de uma coluna do quadro pré-preenche o que a
+  // coluna significa (fila, status ou dono).
+  const [criando, setCriando] = useState<NovaTarefa | null>(null);
+  // "Concluída · Desfazer": o clique errado no círculo voltava a exigir achar a
+  // linha de novo (ela some das abertas na hora).
+  const [aviso, setAviso] = useState<AvisoConclusao | null>(null);
+  // Status de antes de concluir, para reabrir devolver "Em andamento" em vez de
+  // sempre "A fazer". Vale na sessão: o banco não guarda o anterior.
+  const statusAntes = useRef(new Map<string, TaskStatus>());
+  // A última gravação imediata que falhou, para "Tentar novamente" reenviá-la
+  // em vez de só reler a lista (a troca de fila se perdia calada).
+  const ultimaFalha = useRef<{ id: string; patch: Partial<Task> } | null>(null);
   // Ref, não estado: só o efeito de polling lê isso, e re-renderizar o quadro no
   // meio de um arraste embaralharia os cards por baixo do cursor.
   const draggingRef = useRef(false);
@@ -128,7 +183,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     return () => clearTimeout(timer);
   }, [colWidths]);
 
-  useEffect(() => { writePref(STATUS_FILTER_KEY, statusFilter); }, [statusFilter]);
+  useEffect(() => { writePref(SITUACAO_KEY, situacao); }, [situacao]);
   useEffect(() => { writePref(VIEW_KEY, view); }, [view]);
   useEffect(() => { writePref(GROUP_BY_KEY, groupBy); }, [groupBy]);
   useEffect(() => { writePref(LIST_GROUP_BY_KEY, listGroupBy); }, [listGroupBy]);
@@ -136,9 +191,15 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   useEffect(() => { writeDensity(DENSITY_KEY, density); }, [density]);
 
   useEffect(() => {
+    if (!aviso) return;
+    const timer = setTimeout(() => setAviso(a => (a === aviso ? null : a)), DURACAO_AVISO);
+    return () => clearTimeout(timer);
+  }, [aviso]);
+
+  useEffect(() => {
     // Um refresh no meio do arraste reordenaria `tasks` e invalidaria os índices
     // que os cards carregam — por isso o polling espera o drop.
-    const canSync = () => !document.hidden && editingId == null && !criando && !hasPendingWrites() && !draggingRef.current;
+    const canSync = () => !document.hidden && editingId == null && criando == null && !hasPendingWrites() && !draggingRef.current;
     const interval = setInterval(() => { if (canSync()) void refresh(); }, POLL_INTERVAL);
     const onFocus = () => { if (canSync()) void refresh(); };
     window.addEventListener('focus', onFocus);
@@ -154,11 +215,34 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     [tasks, records, pf.portfolio.iniciativas, pf.portfolio.pessoas],
   );
 
-  const vinculadas = useMemo(() => rows.filter(r => r.vinculo != null).length, [rows]);
+  // Conta na situação escolhida: "De risco 50" ao lado de uma lista de abertas
+  // prometia linhas que a tela não mostrava.
+  // O Agora que o servidor vai recusar nem se oferece (select, menu ⋯). Conta
+  // no quadro inteiro: as vagas são da pessoa, não do que está na tela.
+  const motivoSemAgora = useMemo(() => (row: EnrichedTaskRow): string | null => {
+    if (row.fila === 'agora') return null;
+    const dono = row.task.dono_id ?? null;
+    const pode = podeIrParaAgora(tasks, dono);
+    if (pode.ok) return null;
+    return pode.motivo === 'sem_dono'
+      ? 'pede dono'
+      : `cheio, ${contagemNoAgora(tasks, dono as string)} de ${LIMITE_AGORA}`;
+  }, [tasks]);
+
+  const vinculadas = useMemo(
+    () => rows.filter(r => r.vinculo != null && naSituacao(r, situacao)).length,
+    [rows, situacao],
+  );
   const [confirmar, dialogoConfirmacao] = useConfirmacao();
   const atrasadas = useMemo(() => rows.filter(r => r.atrasada).length, [rows]);
 
-  const tipoOptions = useMemo(() => [...new Set(tasks.map(t => t.tipo).filter(Boolean))], [tasks]);
+  // Modal: todos os tipos já usados, sem grafias repetidas. Filtro: só os que
+  // têm linha na situação escolhida.
+  const tipoOptions = useMemo(() => tiposDoRecorte(rows), [rows]);
+  const tipoFiltroOptions = useMemo(
+    () => tiposDoRecorte(rows.filter(r => naSituacao(r, situacao))),
+    [rows, situacao],
+  );
   // A lista de sugestão passa a ser o cadastro de pessoas, não os nomes que
   // por acaso já aparecem no quadro: é assim que se para de criar ficha nova
   // por diferença de grafia.
@@ -200,8 +284,9 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     const pessoas = pessoasNoFiltro.length > 0 ? new Set(pessoasNoFiltro) : null;
     let result = rows.filter(row => {
       if (idsDoRecorte) return idsDoRecorte.has(row.task.id);
-      if (statusFilter.length > 0 && !statusFilter.includes(row.normSt as TaskStatus)) return false;
-      if (tipoFilter !== 'Todos' && row.task.tipo !== tipoFilter) return false;
+      if (!naSituacao(row, situacao)) return false;
+      if (recorteKpi && !noRecorteKpi(row, recorteKpi)) return false;
+      if (tipoFilter !== 'Todos' && !mesmoTipo(row.task.tipo, tipoFilter)) return false;
       if (vinculoFilter === 'risco' && row.vinculo == null) return false;
       if (vinculoFilter === 'livres' && row.vinculo != null) return false;
       if (pessoas && !pessoas.has(grupoDaLinha(row))) return false;
@@ -230,7 +315,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
       });
     }
     return result;
-  }, [rows, idsDoRecorte, search, statusFilter, tipoFilter, vinculoFilter, pessoasNoFiltro, sortKey, sortDir]);
+  }, [rows, idsDoRecorte, search, situacao, recorteKpi, tipoFilter, vinculoFilter, pessoasNoFiltro, sortKey, sortDir]);
 
   // Agrupar é só apresentação: os grupos saem das linhas que já passaram pela
   // busca, pelos filtros e pela ordenação — e o CSV continua sendo visibleRows.
@@ -262,8 +347,21 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     setColWidths(prev => ({ ...prev, [id]: width }));
   }
 
-  function handleToggleStatus(status: TaskStatus) {
-    setStatusFilter(prev => (prev.includes(status) ? prev.filter(s => s !== status) : [...prev, status]));
+  /**
+   * KPI clicado vira recorte; clicar de novo limpa. Os três contam só trabalho
+   * aberto, então o recorte traz a situação para "Abertas" se ela estava em
+   * "Encerradas" — senão o clique esvaziaria a tela.
+   */
+  function handleRecorteKpi(r: RecorteKpi) {
+    if (recorteKpi === r) { setRecorteKpi(null); return; }
+    setRecorteKpi(r);
+    if (situacao === 'encerradas') setSituacao('abertas');
+  }
+
+  /** "Abertas" é o ponto de partida: limpa o recorte e volta às abertas. */
+  function handleKpiAbertas() {
+    setRecorteKpi(null);
+    setSituacao('abertas');
   }
 
   function handleOpenEdit(idx: number) {
@@ -271,14 +369,64 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     if (t) setEditingId(t.id);
   }
 
-  // Conclusão em um clique na própria linha: alterna Concluída ⇄ A fazer e
-  // grava na hora (mesmo caminho do modal), sem abrir os detalhes.
+  // Conclusão em um clique na própria linha: grava na hora (mesmo caminho do
+  // modal), sem abrir os detalhes, e oferece desfazer por alguns segundos.
+  // Reabrir devolve o status de antes da conclusão, quando ele é conhecido.
   function handleToggleConcluida(idx: number) {
     const t = tasks[idx];
     if (!t) return;
-    const status: TaskStatus = normTaskStatus(t.status) === 'Concluída' ? 'A fazer' : 'Concluída';
-    updateTaskById(t.id, { status });
+    const atual = normTaskStatus(t.status) as TaskStatus;
+    if (atual === 'Concluída') {
+      const anterior = statusAntes.current.get(t.id) ?? 'A fazer';
+      statusAntes.current.delete(t.id);
+      setAviso(null);
+      updateTaskById(t.id, { status: anterior });
+      void flushPending();
+      return;
+    }
+    statusAntes.current.set(t.id, atual);
+    updateTaskById(t.id, { status: 'Concluída' });
     void flushPending();
+    setAviso({ id: t.id, nome: t.tarefa || 'Tarefa sem título', anterior: atual });
+  }
+
+  function desfazerConclusao() {
+    if (!aviso) return;
+    statusAntes.current.delete(aviso.id);
+    updateTaskById(aviso.id, { status: aviso.anterior });
+    void flushPending();
+    setAviso(null);
+  }
+
+  /**
+   * Gravação imediata pela linha (fila, dono). Uma recusa deixa a tarefa onde
+   * estava; a mensagem do servidor vai para o aviso fixo na base da tela — o
+   * banner no topo ficava fora da vista com a página rolada — e a linha
+   * recusada pisca em alerta, para se ver QUAL não mudou.
+   */
+  async function gravarJa(id: string, patch: Partial<Task>): Promise<boolean> {
+    clearError();
+    const ok = await saveTask(id, patch);
+    if (ok) {
+      if (ultimaFalha.current?.id === id) ultimaFalha.current = null;
+      return true;
+    }
+    ultimaFalha.current = { id, patch };
+    destacarRecusa(id);
+    return false;
+  }
+
+  async function tentarDeNovo() {
+    const falha = ultimaFalha.current;
+    clearError();
+    if (falha) {
+      await gravarJa(falha.id, falha.patch);
+      return;
+    }
+    // Sem gravação imediata pendente: reenvia o que estiver na fila de
+    // gravação e relê a lista.
+    await flushPending();
+    await refresh();
   }
 
   /**
@@ -290,16 +438,14 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   async function handleFila(idx: number, fila: Fila): Promise<boolean> {
     const t = tasks[idx];
     if (!t || t.fila === fila) return true;
-    clearError();
-    return saveTask(t.id, { fila });
+    return gravarJa(t.id, { fila });
   }
 
   /** "Declarar dono" na própria linha — mesma gravação imediata, mesma recusa. */
   async function handleDono(idx: number, pessoaId: string): Promise<boolean> {
     const t = tasks[idx];
     if (!t) return false;
-    clearError();
-    return saveTask(t.id, { dono_id: pessoaId });
+    return gravarJa(t.id, { dono_id: pessoaId });
   }
 
   /**
@@ -397,16 +543,34 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   // Abre o modal com RASCUNHO. A linha só nasce no banco em `handleCriar`,
   // quando a pessoa confirma: criar antes deixava uma tarefa vazia para trás
   // cada vez que o modal era fechado sem preencher.
-  function handleAddRow() {
+  function handleAddRow(columnId?: string) {
     setEditingId(null);
-    setCriando(true);
+    setCriando(columnId ? presetDaColuna(columnId) : { task: TAREFA_EM_BRANCO, donoId: null, donoNome: '' });
+  }
+
+  /** O que a coluna do quadro promete: nascer nela. */
+  function presetDaColuna(columnId: string): NovaTarefa {
+    const base: NovaTarefa = { task: TAREFA_EM_BRANCO, donoId: null, donoNome: '' };
+    if (view !== 'kanban') return base;
+    if (groupBy === 'fila' && ehFila(columnId)) return { ...base, task: { ...TAREFA_EM_BRANCO, fila: columnId } };
+    if (groupBy === 'status') {
+      return { ...base, task: { ...TAREFA_EM_BRANCO, status: columnId === 'A fazer' ? '' : columnId } };
+    }
+    if (groupBy === 'responsavel' && columnId !== SEM_DONO) {
+      const pessoa = pf.portfolio.pessoas.find(p => p.id === columnId);
+      if (pessoa) return { ...base, donoId: pessoa.id, donoNome: pessoa.nome };
+    }
+    return base;
   }
 
   async function handleCriar(patch: Partial<Task>, donoNome?: string): Promise<boolean> {
-    const dono_id = donoNome ? await resolverDono(donoNome) : null;
+    const preset = criando ?? { task: TAREFA_EM_BRANCO, donoId: null, donoNome: '' };
+    // O modal só manda o que mudou em relação ao rascunho que recebeu: o que
+    // veio da coluna (fila, status, dono) e ficou como estava não está no patch.
+    const dono_id = donoNome !== undefined ? await resolverDono(donoNome) : preset.donoId;
     // Erro do servidor (422 incluído) sobe como exceção: o modal mostra a
     // mensagem e mantém o rascunho.
-    await addTask({ ...TAREFA_EM_BRANCO, ...patch, dono_id });
+    await addTask({ ...preset.task, ...patch, dono_id });
     return true;
   }
 
@@ -467,14 +631,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     : `A busca e os recortes não encontram nada entre as ${plural(rows.length, 'tarefa', 'tarefas')}. Limpe um deles para ver o resto.`;
 
   return (
+    <SemAgoraContext.Provider value={motivoSemAgora}>
     <div className="tab-page">
-      {error && (
-        <div className="error-banner">
-          <span>{error}</span>
-          <button onClick={() => { clearError(); void refresh(); }}>Tentar novamente</button>
-          <button className="error-banner-dismiss" onClick={clearError}>×</button>
-        </div>
-      )}
 
       {showLoading ? (
         <div className="app-loading">Carregando tarefas…</div>
@@ -486,43 +644,54 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
                 {titulo.destaque ? <em>{titulo.texto}</em> : titulo.texto}
               </div>
               <div className="page-subtitle">
-                {plural(aFazer + emAndamento, 'tarefa aberta', 'tarefas abertas')} · {abertasDeRisco} de risco e {aFazer + emAndamento - abertasDeRisco} livres · prioridade pela fila: Agora, Próximo, Depois
+                {plural(aFazer + emAndamento, 'tarefa aberta', 'tarefas abertas')} · {abertasDeRisco} de risco e {aFazer + emAndamento - abertasDeRisco} livres
               </div>
             </div>
             <div className="actions-row">
               <button className="btn btn-ghost" onClick={() => downloadTasksCSV(visibleRows)}>↓ Exportar CSV</button>
-              <button className="btn btn-navy" onClick={handleAddRow}>+ Adicionar tarefa</button>
+              <button className="btn btn-navy" onClick={() => handleAddRow()}>+ Adicionar tarefa</button>
             </div>
           </div>
 
           <FaixaTriagem pf={pf} />
 
-          {/* Quatro números, não sete: "abertas" carrega a divisão entre risco e
-              livres na linha de baixo, e ninguém rola duas fileiras de KPI antes
-              de ver uma tarefa. */}
+          {/* Quatro números, e cada um é um caminho: clicar recorta a lista
+              às linhas que ele conta (a mesma régua de `saudeTrabalho`), e
+              clicar de novo limpa. Sem pílula que repete o rótulo — a cor do
+              tile em alarme e o apoio já dizem o juízo. */}
           <KpiRow colunas={4}>
             <Kpi
               label="Abertas"
               valor={aFazer + emAndamento}
               sub={`${abertasDeRisco} de risco · ${aFazer + emAndamento - abertasDeRisco} livres — ${concluidas} concluídas de ${total}`}
               acento="brand"
+              onClick={handleKpiAbertas}
+              ativo={recorteKpi == null && situacao === 'abertas' && !idsDoRecorte}
+              title="Mostrar todas as abertas"
             />
             <Kpi
-              label="Atrasadas" valor={atrasadas} sub="prazo vencido, ainda abertas"
+              label="Atrasadas" valor={atrasadas}
+              sub={atrasadas > 0 ? 'prazo vencido, ainda abertas' : 'nada com prazo vencido'}
               acento={atrasadas > 0 ? 'critico' : 'baixo'}
-              {...(atrasadas > 0 ? julgar('risco', 'Atrasadas') : {})}
+              onClick={() => handleRecorteKpi('atrasadas')}
+              ativo={recorteKpi === 'atrasadas'}
+              title={recorteKpi === 'atrasadas' ? 'Limpar o recorte' : 'Mostrar só as atrasadas'}
             />
             <Kpi
               label="Sem dono" valor={saude.semDono}
-              sub={`${semDonoCritico} mitigam risco crítico`}
+              sub={semDonoCritico > 0 ? `${semDonoCritico} mitigam risco crítico` : 'abertas sem responsável'}
               acento={saude.semDono > 0 ? 'critico' : 'baixo'}
-              {...(saude.semDono > 0 ? julgar('risco', 'Sem dono') : {})}
+              onClick={() => handleRecorteKpi('semDono')}
+              ativo={recorteKpi === 'semDono'}
+              title={recorteKpi === 'semDono' ? 'Limpar o recorte' : 'Mostrar só as sem dono'}
             />
             <Kpi
               label="Sem prazo" valor={saude.semPrazo}
               sub="abertas sem data combinada"
               acento={saude.semPrazo > 0 ? 'medio' : 'baixo'}
-              {...(saude.semPrazo > 0 ? julgar('atencao', 'Sem data') : {})}
+              onClick={() => handleRecorteKpi('semPrazo')}
+              ativo={recorteKpi === 'semPrazo'}
+              title={recorteKpi === 'semPrazo' ? 'Limpar o recorte' : 'Mostrar só as sem prazo'}
             />
           </KpiRow>
 
@@ -531,12 +700,12 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
           <TarefasFilterBar
             search={search}
             onSearchChange={setSearch}
-            statusFilter={statusFilter}
-            onToggleStatus={handleToggleStatus}
-            onClearStatus={() => setStatusFilter([])}
+            situacao={situacao}
+            onSituacaoChange={setSituacao}
+            recorteKpi={recorteKpi ? { rotulo: ROTULO_RECORTE[recorteKpi], limpar: () => setRecorteKpi(null) } : null}
             tipoFilter={tipoFilter}
             onTipoFilterChange={setTipoFilter}
-            tipoOptions={tipoOptions}
+            tipoOptions={tipoFiltroOptions}
             view={view}
             onViewChange={setView}
             groupBy={groupBy}
@@ -601,6 +770,22 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
         </>
       )}
 
+      {/* Avisos fixos na base: a recusa do servidor (alerta) vence o desfazer.
+          Com um modal aberto, quem fala é o modal. */}
+      {!editingTask && !criando && (error ? (
+        <div className="undo-snackbar" data-alerta role="alert">
+          <span>{error}</span>
+          <button type="button" className="undo-snackbar-action" onClick={() => void tentarDeNovo()}>Tentar novamente</button>
+          <button type="button" className="undo-snackbar-dismiss" onClick={clearError} aria-label="Fechar aviso">×</button>
+        </div>
+      ) : aviso && (
+        <div className="undo-snackbar" role="status" aria-live="polite">
+          <span><strong>Concluída</strong> · {aviso.nome}</span>
+          <button type="button" className="undo-snackbar-action" onClick={desfazerConclusao}>Desfazer</button>
+          <button type="button" className="undo-snackbar-dismiss" onClick={() => setAviso(null)} aria-label="Fechar aviso">×</button>
+        </div>
+      ))}
+
       {editingTask && (
         <TarefaEditModal
           key={editingTask.id}
@@ -609,7 +794,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
           anexos={editingTask.anexos}
           saveStatus={saveStatus[editingTask.id]}
           onCommit={(patch, donoNome, version) => handleCommitEdit(editingTask.id, patch, donoNome, version)}
-          version={editingTask.version} error={error || pf.error}
+          version={editingTask.version}
+          error={saveStatus[editingTask.id] === 'error' || saveStatus[editingTask.id] === 'conflict' ? error : null}
           onClose={handleCloseModal}
           onDelete={handleDeleteFromModal}
           onAddAnexo={file => addAttachment(editingTask.id, file)}
@@ -625,14 +811,15 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
         <TarefaEditModal
           key="nova"
           criar
-          task={TAREFA_EM_BRANCO}
+          task={criando.task}
+          dono={criando.donoNome}
           onCommit={(patch, donoNome) => handleCriar(patch, donoNome)}
-          error={pf.error}
-          onClose={() => setCriando(false)}
+          onClose={() => setCriando(null)}
           tipoOptions={tipoOptions}
           responsavelOptions={responsavelOptions}
         />
       )}
     </div>
+    </SemAgoraContext.Provider>
   );
 }

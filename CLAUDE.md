@@ -200,6 +200,31 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   - **Compacto é linha única:** título, selo de anexo e chip do risco dividem
     a linha em `.tarefa-cell-corpo` (flex com `min-width: 0`). O título não é
     mais bloco que empurra os selos para baixo.
+- **Recortes da aba Tarefas** (`src/lib/recorteTarefas.ts`): a aba abre em
+  **Abertas** (segmentado Abertas · Encerradas · Todas, `riskMatrix.tasks.situacao.v1`;
+  as pílulas de status saíram). O grupo "Encerradas" abre recolhido. Os KPIs
+  Atrasadas, Sem dono e Sem prazo **são o filtro**: clicar recorta a lista às
+  linhas que o número conta (`noRecorteKpi`, a régua de `saudeTrabalho`) e
+  clicar de novo limpa; "Abertas" volta ao começo. Sem pílula que repete o
+  rótulo. Tipos do filtro casam por `chaveDoNome` (`tiposDoRecorte`, só os que
+  têm linha na situação). No painel de pessoas, a caixa SOMA e o NOME escolhe só
+  aquela pessoa; "Minhas" fica na barra.
+- **Agora não se oferece quando vai ser recusado:** `SemAgoraContext`
+  (`TarefasTab/semAgora.ts`) diz por que a tarefa não pode ir ao Agora ("cheio,
+  9 de 3", "pede dono"), contando no quadro inteiro; o select da linha e o menu
+  ⋯ desabilitam a opção com o motivo. Acima do limite, a tela mostra o número
+  real em alerta (`vagasDoAgora().excedido`), nunca só "cheio". Recusa do
+  servidor vai para o aviso fixo na base (`role="alert"`, "Tentar novamente"
+  reenvia a gravação que falhou) e a linha recusada pisca (`data-recusada`).
+  Concluir pela linha oferece "Desfazer"; reabrir devolve o status de antes.
+  "+ Adicionar" da coluna do quadro nasce nela (fila, status ou dono). O Quadro
+  por fila não mistura encerradas nas faixas: elas vão para a coluna
+  "Encerradas", só leitura. No modal, o erro é o DESTA tarefa; a recusa do
+  Agora aparece junto do campo Fila e só o conflito oferece "Recarregar".
+- **`POST /api/tasks` exige título, dono e prazo** (`checarNovaTarefaLivre`,
+  422 `sem_titulo`/`sem_dono`/`sem_prazo`), na rota e não em `createTask` — a
+  semeadura e a unificação criam linhas por outros caminhos. Rotina e
+  mitigação não nascem por essa rota.
 - **Sequência de esquema:** só existe em `api/_schema.ts` (`ensureTudo`). A ordem é dependência, não gosto — `risk_records` antes das FKs de `tasks`, `acoes_risco` congelada antes da cópia. Produção, `vite-plugin-dev-api.ts` e os testes chamam a mesma função; uma segunda versão da sequência faz o teste passar sobre um esquema que a produção não tem.
 - **Dev:** `npm run dev` sobe a mesma API com Postgres embarcado (pglite) via `vite-plugin-dev-api.ts` — sem precisar de banco. Produção usa Neon (`DATABASE_URL`).
 - Sem lib de charts obrigatória — heatmap/donuts/barras são CSS (grid, conic-gradient, larguras %).
@@ -473,14 +498,15 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   precisam da mesma medida: a coluna, a cópia levantada no arraste e a
   redefinição de 82vw do celular. Eram dois literais (288px e 272px) e já
   divergiam.
-- **A coluna do quadro tem piso de quatro cards** (`--kanban-col-h`, derivado de
-  `--kanban-card-h`), e cresce além disso quando a viewport permite. O piso
-  anterior, 260px, era herança de quando a aba tinha menos cromo acima: com sete
-  KPIs e a barra de filtros, `100dvh - --kanban-offset` sobra ~160px numa janela
-  baixa, e a coluna mostrava um card e meio. Quatro cards passam da altura da
-  tela nessas janelas — quem rola é a página, como já acontecia no celular.
-  `--kanban-card-h` é o card REPRESENTATIVO (medido: 136px a 212px, conforme
-  linhas de título e chip de vínculo); não travar a altura do card com ele.
+- **A coluna do quadro ocupa o que sobra da viewport** (`100dvh -
+  --kanban-offset`, medido pelo componente), com piso de três cards
+  (`--kanban-col-h`, derivado de `--kanban-card-h`); numa janela baixa quem
+  rola é a página. Era uma janela fixa de cinco cards de 172px (984px), mais
+  alta que a tela. O card **não tem altura mínima** — o piso de 172px deixava
+  32 a 49px vazios em todo card. `--kanban-card-h` (136px) é o card
+  REPRESENTATIVO; não travar a altura do card com ele. Até quatro colunas
+  (fila, status), elas dividem a largura (`flex: 1`, teto de 480px); por
+  responsável continua a largura fixa e o quadro rola na horizontal.
 - **Camada fixa não tolera `transform` em contêiner de página.** `transform`,
   `filter`, `contain` ou `will-change` num ancestral — mesmo identidade, mesmo
   residual de `animation-fill-mode: both` — tornam o elemento o bloco recipiente

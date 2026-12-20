@@ -111,6 +111,13 @@
   color: var(--brand-ink);
 }
 
+/* Acima do limite já é desvio da regra, não só capacidade: alerta. */
+.grupo-agora[data-excedido] {
+  background: var(--alerta-fundo);
+  box-shadow: inset 0 0 0 1px var(--alerta);
+  color: var(--alerta-texto);
+}
+
 /* ---------- Atalho no menu ⋯ do card ---------- */
 .move-menu-atalho {
   margin-left: auto;

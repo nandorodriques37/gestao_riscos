@@ -83,7 +83,9 @@ export function TarefasTable({
           <tr>
             {colunas.map(col => {
               const width = colWidths[col.id] ?? col.width;
-              const sortable = !!col.sortKey;
+              // Agrupada por fila, a ordem por fila já é a dos grupos: o
+              // cabeçalho invertia a seta e nada mudava. Fica sem ordenação.
+              const sortable = !!col.sortKey && !(col.sortKey === 'fila' && agrupada && !porResponsavel);
               const isSorted = sortable && sortKey === col.sortKey;
               const arrow = isSorted ? (sortDir === 'asc' ? ' ▲' : ' ▼') : '';
               const ariaSort = isSorted ? (sortDir === 'asc' ? 'ascending' : 'descending') : sortable ? 'none' : undefined;

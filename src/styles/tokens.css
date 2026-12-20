@@ -255,9 +255,11 @@
   --rail-w-mini: 76px;
   --nav-bottom-h: 60px;
   --kanban-col-w: 288px;
-  --kanban-card-h: 172px;
-  --kanban-visible-cards: 5;
-  --kanban-col-h: calc(var(--kanban-visible-cards) * var(--kanban-card-h) + 4 * var(--sp-2) + var(--control-h) + var(--sp-7) + var(--sp-2));
+  /* Card REPRESENTATIVO (título de 2 linhas, selos, dono): mede o piso da
+     coluna, não trava a altura do card — o card tem a altura do conteúdo. */
+  --kanban-card-h: 136px;
+  --kanban-visible-cards: 3;
+  --kanban-col-h: calc(var(--kanban-visible-cards) * var(--kanban-card-h) + 2 * var(--sp-2) + var(--control-h) + var(--sp-7) + var(--sp-2));
 
   /* ---------- Controles ----------
      --control-h e --tap-min são a ÚNICA porta de entrada da adaptação a toque;

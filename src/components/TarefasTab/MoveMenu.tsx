@@ -32,6 +32,8 @@ interface MoveMenuProps {
    * tirá-la do menu só porque a coluna é outra obrigaria a abrir o modal.
    */
   fila?: { atual: Fila; onEscolher: (f: Fila) => void };
+  /** Motivo de o Agora estar fechado para esta tarefa (ver `SemAgoraContext`). */
+  semAgora?: string | null;
 }
 
 /**
@@ -45,7 +47,7 @@ const ALTURA_EXTRA = 44;
 /** Quanto o gatilho pode andar antes de o painel deixar de apontar para ele. */
 const TOLERANCIA_ANCORA = 12;
 
-export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Mover para', status, fila }: MoveMenuProps) {
+export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Mover para', status, fila, semAgora }: MoveMenuProps) {
   const [open, setOpen] = useState(false);
   // Coordenadas de viewport: o painel é `fixed` porque o corpo da coluna rola e
   // recortaria um popover posicionado dentro dele.
@@ -167,10 +169,10 @@ export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Move
               key={opt.id}
               role="menuitem"
               className="move-menu-item"
-              disabled={opt.id === currentId}
+              disabled={opt.id === currentId || (opt.id === 'agora' && semAgora != null)}
               onClick={() => handleMove(opt.id)}
             >
-              {opt.label}
+              {opt.id === 'agora' && semAgora ? `${opt.label} — ${semAgora}` : opt.label}
               {opt.atalho && <kbd className="move-menu-atalho" aria-hidden="true">{opt.atalho}</kbd>}
             </button>
           ))}
@@ -182,10 +184,10 @@ export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Move
                   key={f}
                   role="menuitem"
                   className="move-menu-item"
-                  disabled={f === fila.atual}
+                  disabled={f === fila.atual || (f === 'agora' && semAgora != null)}
                   onClick={() => handleFila(f)}
                 >
-                  {ROTULO_FILA[f]}
+                  {f === 'agora' && semAgora ? `${ROTULO_FILA[f]} — ${semAgora}` : ROTULO_FILA[f]}
                   <kbd className="move-menu-atalho" aria-hidden="true">{ATALHO_FILA[f]}</kbd>
                 </button>
               ))}

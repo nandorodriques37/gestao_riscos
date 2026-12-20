@@ -1,4 +1,5 @@
 import type { EnrichedTaskRow } from '../../lib/taskRows';
+import { useSemAgora } from './semAgora';
 import type { Pessoa } from '../../types';
 import { FILAS, type Fila } from '../../lib/filaTarefas';
 import { ROTULO_FILA, ROTULO_SINAL } from '../../lib/filaRotulos';
@@ -22,6 +23,7 @@ interface FilaSelectProps {
  * de erro de gravação da aba.
  */
 export function FilaSelect({ row, onFila }: FilaSelectProps) {
+  const semAgora = useSemAgora(row);
   const titulo = row.task.tarefa || 'sem título';
   if (row.normSt === 'Concluída' || row.normSt === 'Cancelada') {
     return <span className="fila-encerrada" title="Encerrada — fora da fila">—</span>;
@@ -37,7 +39,13 @@ export function FilaSelect({ row, onFila }: FilaSelectProps) {
       onKeyDown={e => e.stopPropagation()}
       onChange={e => { void onFila(row.idx, e.target.value as Fila); }}
     >
-      {FILAS.map(f => <option key={f} value={f}>{ROTULO_FILA[f]}</option>)}
+      {/* O Agora que vai ser recusado nem se oferece: a opção fica desabilitada
+          e diz o motivo, em vez de o servidor responder 422 depois. */}
+      {FILAS.map(f => (
+        <option key={f} value={f} disabled={f === 'agora' && semAgora != null}>
+          {f === 'agora' && semAgora ? `${ROTULO_FILA[f]} — ${semAgora}` : ROTULO_FILA[f]}
+        </option>
+      ))}
     </select>
   );
 }

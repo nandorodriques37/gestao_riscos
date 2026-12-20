@@ -90,6 +90,7 @@ function TarefaCard({ row, onOpen, onToggleConcluida, onFila, onDono, pessoas }:
     <div
       className="risk-card"
       data-tier={sinais.includes('risco_critico') ? 'critico' : undefined}
+      data-tarefa-id={t.id}
       role="button"
       tabIndex={0}
       aria-label={`Editar tarefa: ${t.tarefa || 'sem título'}`}

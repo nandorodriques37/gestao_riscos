@@ -115,6 +115,7 @@
 .vagas-agora-quadros i[data-ocupada='true'] { background: var(--brand); border: 1px solid var(--brand); }
 .vagas-agora-texto { color: var(--ink-3); font-size: var(--fs-sm); }
 .vagas-agora[data-cheio] .vagas-agora-texto { color: var(--ink-1); font-weight: var(--fw-bold); }
+.vagas-agora[data-excedido] .vagas-agora-texto { color: var(--alerta-texto); }
 
 @media (max-width: 960px) {
   .pessoas-layout { grid-template-columns: minmax(0, 1fr); }
