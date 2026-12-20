@@ -89,7 +89,7 @@ describe('atualizarTarefasEmLote', () => {
 
   it('concluir e tirar do Agora passam mesmo com a pessoa acima do limite', async () => {
     const { ana } = await cenario();
-    const ts = [];
+    const ts: Awaited<ReturnType<typeof nova>>[] = [];
     // Excesso que só entra por fora da API (semeadura, SQL direto).
     for (let i = 0; i < 5; i++) ts.push(await nova(ana.id));
     await sql(`update tasks set fila = 'agora' where dono_id = $1`, [ana.id]);
