@@ -4,12 +4,14 @@ import { AnexosBadge } from './AnexosBadge';
 import { VinculoChip } from './VinculoChip';
 import { PrazoCell } from './PrazoCell';
 import { DefinirPrazo, type AoDefinirPrazo } from './DefinirPrazo';
-import { DeclararDono, FilaSelect, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
+import { DeclararDono, FilaSelect, ParadoNaFila, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
 import { GlifoEstadoTarefa } from '../common/EstadoTarefa';
 import { estadoDaLinha } from './estadoDaLinha';
 import type { Pessoa } from '../../types';
 import { memo, useMemo } from 'react';
 import { trechoDaBusca } from '../../lib/trechoBusca';
+import { useSelecao } from './selecao';
+import { MarcarTarefa } from './MarcarTarefa';
 
 interface TarefasTableRowProps {
   row: EnrichedTaskRow;
@@ -51,11 +53,18 @@ export const TarefasTableRow = memo(function TarefasTableRow({
     { rotulo: 'Iniciativa', texto: vinculo?.iniciativa },
     { rotulo: 'Responsável', texto: dono },
     { rotulo: 'Tipo', texto: t.tipo },
-  ]), [busca, t.tarefa, t.detalhes, t.obs, vinculo?.risco, vinculo?.iniciativa, dono, t.tipo]);
+    { rotulo: 'Quem aguarda', texto: t.quem_aguarda },
+    { rotulo: 'Origem', texto: t.origem },
+  ]), [busca, t.tarefa, t.detalhes, t.obs, vinculo?.risco, vinculo?.iniciativa, dono, t.tipo, t.quem_aguarda, t.origem]);
+  const aguarda = t.quem_aguarda?.trim();
 
   // Os controles da linha são dela: o clique não sobe para o <tr>, que abriria
   // o modal por cima da troca de fila ou do prazo.
   const parar = (e: React.SyntheticEvent) => e.stopPropagation();
+  // Selecionando, o clique na linha marca em vez de abrir; o título continua
+  // sendo o botão de editar.
+  const selecao = useSelecao();
+  const marcada = selecao.ativa && selecao.marcadas.has(t.id);
 
   return (
     // O <tr> não é mais `role="button"`: um botão com select, botão e campo de
@@ -63,7 +72,8 @@ export const TarefasTableRow = memo(function TarefasTableRow({
     // título é o botão de editar (teclado e leitor de tela); o clique em
     // qualquer ponto da linha continua abrindo, para quem usa mouse.
     <tr
-      onClick={() => onOpen(idx)}
+      onClick={e => (selecao.ativa ? selecao.alternar(t.id, e.shiftKey) : onOpen(idx))}
+      data-marcada={marcada || undefined}
       data-tier={sinais.includes('risco_critico') ? 'critico' : undefined}
       data-tarefa-id={t.id}
       data-encerrada={encerrada || undefined}
@@ -72,6 +82,7 @@ export const TarefasTableRow = memo(function TarefasTableRow({
           sinal, não decoração. */}
       <td className="linha-acento center">
         {/* O glifo diz o estado de HOJE; o clique conclui (ou reabre). */}
+        {selecao.ativa ? <MarcarTarefa id={t.id} titulo={titulo} /> : (
         <button
           type="button"
           className="done-btn"
@@ -85,6 +96,7 @@ export const TarefasTableRow = memo(function TarefasTableRow({
           <GlifoEstadoTarefa estado={estado} />
           <span className="sr-only">{normSt}</span>
         </button>
+        )}
       </td>
       <td className="tarefa-cell">
         {t.tipo && <span className="tarefa-sobrelinha" title={t.tipo}>{t.tipo}</span>}
@@ -106,6 +118,12 @@ export const TarefasTableRow = memo(function TarefasTableRow({
           <SinaisChips row={row} />
           {semResponsavel && <DeclararDono row={row} pessoas={pessoas} onDono={onDono} />}
         </div>
+        {/* Quem espera a entrega — o que se cobra antes de qualquer detalhe. */}
+        {aguarda && !encerrada && (
+          <span className="tarefa-aguarda" title={`Quem aguarda: ${aguarda}`}>
+            <span className="tarefa-aguarda-rotulo">Aguarda</span> {aguarda}
+          </span>
+        )}
         {/* A busca casou fora do título: a linha diz onde, com o termo marcado.
             Senão, a primeira linha dos Detalhes. */}
         {trecho ? (
@@ -117,6 +135,7 @@ export const TarefasTableRow = memo(function TarefasTableRow({
       </td>
       <td>
         <FilaSelect row={row} onFila={onFila} />
+        <ParadoNaFila row={row} />
       </td>
       <td>
         {!t.prazo && !rotina && !encerrada

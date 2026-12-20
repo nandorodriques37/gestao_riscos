@@ -59,6 +59,46 @@ export async function deleteTaskApi(id: string): Promise<void> {
   }));
 }
 
+// ---------- Lote (seleção múltipla) ----------
+
+export type AcaoDoLote =
+  | { fila: 'agora' | 'proximo' | 'depois' }
+  | { dono_id: string }
+  | { prazo: string }
+  | { status: 'Concluída' };
+
+export interface PedidoLoteTarefas {
+  chave: string;
+  itens: { id: string; version: number }[];
+  acao: AcaoDoLote;
+}
+
+/**
+ * Uma ação sobre várias tarefas, numa transação no servidor. O limite do Agora
+ * é conferido no lote inteiro; recusa (422), versão vencida (409) ou tarefa
+ * sumida (404) não gravam nada. O erro sobe com `status` e a mensagem dele.
+ */
+export async function atualizarTarefasEmLoteApi(pedido: PedidoLoteTarefas): Promise<{ tarefas: StoredTask[] }> {
+  return parse(await fetch(`${BASE}/tasks/lote`, {
+    method: 'POST',
+    headers: cabecalhosDeEscrita(),
+    body: JSON.stringify(pedido),
+  }));
+}
+
+/**
+ * Preenche "Quem aguarda" e "Origem" a partir das Observações das tarefas da
+ * prévia. O servidor recalcula sobre a observação que tem; versão diferente
+ * devolve 409 e nada grava.
+ */
+export async function converterObservacoesApi(pedido: { chave: string; itens: { id: string; version: number }[] }): Promise<{ tarefas: StoredTask[] }> {
+  return parse(await fetch(`${BASE}/tasks/converter-obs`, {
+    method: 'POST',
+    headers: cabecalhosDeEscrita(),
+    body: JSON.stringify(pedido),
+  }));
+}
+
 // ---------- Anexos de imagem ----------
 
 function anexosBase(taskId: string): string {

@@ -127,6 +127,14 @@ export interface Task {
    * `dono_id`, e é ele que a carga do Painel e a aba Pessoas enxergam.
    */
   dono_id: string | null;
+  /**
+   * Quem espera esta entrega — texto livre, quase sempre gente de fora do
+   * cadastro ("V360, Graziela"). Opcional no tipo: as tarefas montadas à mão
+   * (semeadura, testes) não precisam dizer; o servidor devolve sempre ''.
+   */
+  quem_aguarda?: string;
+  /** De onde a tarefa veio: reunião, mensagem, comitê. Texto livre. */
+  origem?: string;
 }
 
 /**
@@ -161,6 +169,12 @@ export interface StoredTask extends Task {
   risco_id: string | null;
   /** Preenchido quando a mitigação é executada dentro de uma iniciativa. */
   iniciativa_id: string | null;
+  /**
+   * Desde quando está na fila atual (instante ISO). Só leitura: o servidor
+   * grava ao criar e quando a fila muda. Nas linhas de antes da coluna é a
+   * última gravação — uma estimativa por baixo.
+   */
+  fila_desde?: string | null;
   /** 'rotina' = controle contínuo: não tem prazo e nunca está atrasado. */
   triagem: string;
   indicador_sucesso: string;

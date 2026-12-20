@@ -6,6 +6,7 @@ import type { Pessoa, StoredRiskRecord, StoredTask } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { useTasks } from '../../hooks/useTasks';
 import { TarefasTab } from './TarefasTab';
+import { hojeISO } from '../../lib/portfolioMetrics';
 
 // Aqui o hook é o de verdade e só o `fetch` é falso: o que se confere é o
 // caminho inteiro — a tela pede, o servidor recusa com 422, a tela volta.
@@ -39,6 +40,7 @@ let servidor: StoredTask[];
 let chamadas: { metodo: string; url: string; corpo?: Record<string, unknown> }[];
 let recusarFila: boolean;
 let recusarCriacao: boolean;
+let recusarLote: string | null;
 
 function resposta(status: number, corpo: unknown) {
   return Promise.resolve(new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } }));
@@ -49,6 +51,7 @@ beforeEach(() => {
   sessionStorage.clear();
   recusarFila = false;
   recusarCriacao = false;
+  recusarLote = null;
   chamadas = [];
   servidor = [
     tarefa({ id: 'a', tarefa: 'Plano de excessos', dono_id: 'p1', fila: 'proximo', prazo: '2099-01-01' }),
@@ -59,6 +62,19 @@ beforeEach(() => {
     const corpo = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : undefined;
     chamadas.push({ metodo, url, corpo });
     if (metodo === 'GET') return resposta(200, servidor);
+    if (metodo === 'POST' && url.endsWith('/tasks/converter-obs')) {
+      const { itens } = corpo as { itens: { id: string }[] };
+      const ids = new Set(itens.map(i => i.id));
+      servidor = servidor.map(t => (ids.has(t.id) ? { ...t, quem_aguarda: 'V360', origem: 'Grupo Alta', version: t.version + 1 } : t));
+      return resposta(200, { tarefas: servidor.filter(t => ids.has(t.id)) });
+    }
+    if (metodo === 'POST' && url.endsWith('/tasks/lote')) {
+      if (recusarLote) return resposta(422, { error: recusarLote, code: 'limite_agora' });
+      const { itens, acao } = corpo as { itens: { id: string }[]; acao: Partial<StoredTask> };
+      const ids = new Set(itens.map(i => i.id));
+      servidor = servidor.map(t => (ids.has(t.id) ? { ...t, ...acao, version: t.version + 1 } : t));
+      return resposta(200, { tarefas: servidor.filter(t => ids.has(t.id)) });
+    }
     if (metodo === 'POST') {
       if (recusarCriacao) return resposta(422, { error: CHEIO, code: 'limite_agora' });
       const nova = tarefa({ ...(corpo as Partial<StoredTask>), id: 'nova' });
@@ -83,7 +99,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Quadro({ onAbrirRisco }: { onAbrirRisco?: (id: string) => void }) {
+function Quadro({ onAbrirRisco, autor }: { onAbrirRisco?: (id: string) => void; autor?: string }) {
   const tarefas = useTasks();
   const [selecionada, setSelecionada] = useState<string | null>(null);
   return (
@@ -94,6 +110,7 @@ function Quadro({ onAbrirRisco }: { onAbrirRisco?: (id: string) => void }) {
       selecionada={selecionada}
       onSelecionar={setSelecionada}
       onAbrirRisco={onAbrirRisco}
+      autor={autor}
     />
   );
 }
@@ -376,5 +393,305 @@ describe('cartão do celular', () => {
     const cartao = document.querySelector('.tarefa-card[data-tarefa-id="b"]') as HTMLElement;
     expect(cartao.querySelector('.tarefa-card-risco .vinculo-chip')).not.toBeNull();
     expect(within(cartao).getByRole('combobox', { name: 'Declarar dono de: Mitigar ruptura' })).toBeTruthy();
+  });
+});
+
+describe('Fase 3 — aviso, frente e Escolher 3', () => {
+  it('concluir a última mitigação aberta avisa que o risco fica pronto para fechar', async () => {
+    await abrir();
+    fireEvent.click(tabela().getByRole('button', { name: /^Concluir .*Mitigar ruptura$/ }));
+    expect(await screen.findByText('Era a última aberta: “Ruptura” fica pronto para fechar na aba Riscos.')).toBeTruthy();
+  });
+
+  it('agrupar por frente junta o tipo sem olhar caixa nem acento', async () => {
+    servidor = [
+      ...servidor,
+      tarefa({ id: 'c1', tarefa: 'Cotação A', tipo: 'Compras', dono_id: 'p1', prazo: '2099-01-01' }),
+      tarefa({ id: 'c2', tarefa: 'Cotação B', tipo: 'compras', dono_id: 'p2', prazo: '2099-01-01' }),
+      tarefa({ id: 'c3', tarefa: 'Cotação C', tipo: 'Compras', dono_id: 'p2', prazo: '2099-01-01' }),
+    ];
+    await abrir();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'frente' } });
+    // Um grupo só, com a grafia da maioria; na tabela e nos cartões do celular.
+    const grupos = await screen.findAllByRole('button', { name: /compras/i, expanded: true });
+    expect(grupos.map(b => b.textContent)).toEqual(['▾Compras', '▾Compras']);
+    expect(screen.getAllByText('Sem frente').length).toBeGreaterThan(0);
+  });
+
+  it('acima do limite, "Escolher 3" mantém três no Agora e passa o resto para Próximo', async () => {
+    servidor = [
+      ...servidor,
+      ...['x1', 'x2', 'x3', 'x4', 'x5'].map(id => tarefa({ id, tarefa: `Agora ${id}`, dono_id: 'p1', fila: 'agora', prazo: '2099-01-01' })),
+    ];
+    await abrir();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
+    const [botao] = await screen.findAllByRole('button', { name: 'Escolher as 3 tarefas do Agora de João Fernando' });
+    fireEvent.click(botao);
+    const modal = await screen.findByRole('dialog', { name: 'Agora de João Fernando' });
+    const caixas = within(modal).getAllByRole('checkbox') as HTMLInputElement[];
+    expect(caixas).toHaveLength(5);
+    expect(caixas.filter(c => c.checked)).toHaveLength(3);
+    // Com três marcadas, a quarta não se marca: o limite vale no modal também.
+    expect(caixas.filter(c => !c.checked).every(c => c.disabled)).toBe(true);
+    fireEvent.click(within(modal).getByRole('button', { name: 'Manter 3 e mover 2 para Próximo' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Agora de João Fernando' })).toBeNull());
+    const noAgora = servidor.filter(t => t.dono_id === 'p1' && t.fila === 'agora');
+    expect(noAgora).toHaveLength(3);
+    expect(chamadas.filter(c => c.metodo === 'PATCH').every(c => c.corpo?.fila === 'proximo')).toBe(true);
+  });
+
+  it('no limite, sem passar dele, não oferece "Escolher 3"', async () => {
+    servidor = [
+      ...servidor,
+      ...['x1', 'x2', 'x3'].map(id => tarefa({ id, tarefa: `Agora ${id}`, dono_id: 'p1', fila: 'agora', prazo: '2099-01-01' })),
+    ];
+    await abrir();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
+    await screen.findAllByLabelText('Agora cheio: 3 de 3');
+    expect(screen.queryByRole('button', { name: /^Escolher as 3/ })).toBeNull();
+  });
+});
+
+function diasDaqui(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return hojeISO(d);
+}
+
+describe('Minha semana', () => {
+  beforeEach(() => {
+    servidor = [
+      ...servidor,
+      tarefa({ id: 's1', tarefa: 'Fechar o S&OP', dono_id: 'p1', fila: 'agora', prazo: '2099-01-01' }),
+      tarefa({ id: 's2', tarefa: 'Relatório vencido', dono_id: 'p1', fila: 'depois', prazo: diasDaqui(-2) }),
+      tarefa({ id: 's3', tarefa: 'Cotação da semana', dono_id: 'p1', fila: 'proximo', prazo: diasDaqui(3) }),
+      tarefa({ id: 's4', tarefa: 'Do Hugo', dono_id: 'p2', fila: 'agora', prazo: diasDaqui(1) }),
+    ];
+  });
+
+  it('é o padrão de quem tem ficha: só o que é dela, em três seções, sem KPIs', async () => {
+    render(<Quadro autor="joao fernando" />);
+    expect(await screen.findByText('Sua semana: 3 tarefas, 1 atrasada')).toBeTruthy();
+    const tab = tabela();
+    for (const secao of ['Agora', 'Atrasadas', 'Vence em 7 dias']) {
+      expect(tab.getByRole('button', { name: secao, expanded: true })).toBeTruthy();
+    }
+    expect(tab.queryByText('Do Hugo')).toBeNull();
+    // Próximo com prazo longe não é da semana.
+    expect(tab.queryByText('Plano de excessos')).toBeNull();
+    expect(screen.queryByText('Sem prazo')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Semana' })).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('sem ficha não há Semana: abre na Lista e nem oferece', async () => {
+    await abrir();
+    expect(screen.queryByRole('button', { name: 'Semana' })).toBeNull();
+  });
+
+  it('quem tinha escolhido Quadro na v1 continua no Quadro', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    localStorage.setItem('riskMatrix.tasks.view.v1', '"kanban"');
+    render(<Quadro autor="João Fernando" />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Quadro' }).getAttribute('aria-pressed')).toBe('true'));
+  });
+
+  it('"lista" na v1 não conta como escolha: quem tem ficha abre na Semana', async () => {
+    localStorage.setItem('riskMatrix.tasks.view.v1', '"lista"');
+    render(<Quadro autor="João Fernando" />);
+    await screen.findByText('Sua semana: 3 tarefas, 1 atrasada');
+  });
+
+  it('quem escolhe Lista fica na Lista', async () => {
+    render(<Quadro autor="João Fernando" />);
+    await screen.findByText('Sua semana: 3 tarefas, 1 atrasada');
+    fireEvent.click(screen.getByRole('button', { name: 'Lista' }));
+    expect(localStorage.getItem('riskMatrix.tasks.view.v2')).toBe('"lista"');
+    cleanup();
+    render(<Quadro autor="João Fernando" />);
+    await screen.findByText('Plano de excessos', { selector: '.clamp-2' });
+    expect(screen.getByRole('button', { name: 'Lista' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('cria no Agora da semana com o dono e a fila da seção', async () => {
+    servidor = servidor.filter(t => t.id !== 's1');
+    render(<Quadro autor="João Fernando" />);
+    await screen.findByText(/^Sua semana/);
+    fireEvent.click(tabela().getByRole('button', { name: 'Nova tarefa em Agora' }));
+    const form = tabela().getByRole('form', { name: 'Nova tarefa em Agora' });
+    fireEvent.change(within(form).getByLabelText('Título da nova tarefa'), { target: { value: 'Ligar para o fornecedor' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Hoje' }));
+    fireEvent.submit(form);
+    await waitFor(() => expect(chamadas.some(c => c.metodo === 'POST')).toBe(true));
+    expect(chamadas.find(c => c.metodo === 'POST')?.corpo).toMatchObject({
+      tarefa: 'Ligar para o fornecedor', fila: 'agora', dono_id: 'p1', prazo: hojeISO(),
+    });
+  });
+});
+
+describe('criação em linha', () => {
+  it('no grupo da fila: título, prazo por atalho, dono escolhido e Enter', async () => {
+    await abrir();
+    fireEvent.click(tabela().getByRole('button', { name: 'Nova tarefa em Próximo' }));
+    const form = tabela().getByRole('form', { name: 'Nova tarefa em Próximo' });
+    fireEvent.change(within(form).getByLabelText('Título da nova tarefa'), { target: { value: 'Revisar parâmetros' } });
+    fireEvent.click(within(form).getByRole('button', { name: '+7 dias' }));
+    fireEvent.change(within(form).getByRole('combobox', { name: 'Dono' }), { target: { value: 'p2' } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(chamadas.some(c => c.metodo === 'POST')).toBe(true));
+    expect(chamadas.find(c => c.metodo === 'POST')?.corpo).toMatchObject({
+      tarefa: 'Revisar parâmetros', fila: 'proximo', dono_id: 'p2', prazo: diasDaqui(7),
+    });
+    // Fica aberto, com o título limpo, para a próxima.
+    await waitFor(() => expect((within(form).getByLabelText('Título da nova tarefa') as HTMLInputElement).value).toBe(''));
+  });
+
+  it('sem prazo não cria: diz o que falta', async () => {
+    await abrir();
+    fireEvent.click(tabela().getByRole('button', { name: 'Nova tarefa em Próximo' }));
+    const form = tabela().getByRole('form', { name: 'Nova tarefa em Próximo' });
+    fireEvent.change(within(form).getByLabelText('Título da nova tarefa'), { target: { value: 'Sem data' } });
+    fireEvent.submit(form);
+    expect(within(form).getByRole('alert').textContent).toBe('Escolha o prazo.');
+    expect(chamadas.some(c => c.metodo === 'POST')).toBe(false);
+  });
+
+  it('o grupo Sem dono não oferece criação', async () => {
+    await abrir();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
+    await screen.findAllByRole('button', { name: 'Nova tarefa em João Fernando' });
+    expect(screen.queryByRole('button', { name: 'Nova tarefa em Sem dono' })).toBeNull();
+  });
+});
+
+describe('check-in de prazo e tempo parado', () => {
+  it('na semana: uma por vez, +1 semana grava o prazo e o fim resume', async () => {
+    servidor = [
+      ...servidor,
+      tarefa({ id: 's2', tarefa: 'Relatório vencido', dono_id: 'p1', fila: 'depois', prazo: diasDaqui(-5) }),
+      tarefa({ id: 's5', tarefa: 'Sem data ainda', dono_id: 'p1', fila: 'proximo', prazo: null }),
+    ];
+    render(<Quadro autor="João Fernando" />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Check-in de prazo · 2$/ }));
+    const modal = await screen.findByRole('dialog', { name: 'Check-in de João Fernando' });
+    expect(within(modal).getByText('Relatório vencido')).toBeTruthy();
+    expect(within(modal).getByText('venceu há 5 dias')).toBeTruthy();
+    fireEvent.click(within(modal).getByRole('button', { name: /^\+1 semana/ }));
+    await waitFor(() => expect(servidor.find(t => t.id === 's2')?.prazo).toBe(diasDaqui(7)));
+    expect(await within(modal).findByText('Sem data ainda')).toBeTruthy();
+    fireEvent.click(within(modal).getByRole('button', { name: 'Manter como está' }));
+    expect(await within(modal).findByText('1 replanejada, 1 mantida.')).toBeTruthy();
+    expect(localStorage.getItem('riskMatrix.tasks.checkin.v1')).toContain('p1');
+  });
+
+  it('na Lista por responsável, o grupo da pessoa oferece o check-in com a contagem', async () => {
+    servidor = [...servidor, tarefa({ id: 's5', tarefa: 'Sem data', dono_id: 'p2', prazo: null })];
+    await abrir();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
+    expect((await screen.findAllByRole('button', { name: 'Check-in de prazo de Hugo Braga: 1 tarefa' })).length).toBeGreaterThan(0);
+  });
+
+  it('parada no Agora há mais de uma semana mostra há quantos dias', async () => {
+    const velho = new Date(Date.now() - 12 * 86_400_000).toISOString();
+    servidor = [...servidor, tarefa({ id: 'pa', tarefa: 'Parada', dono_id: 'p1', fila: 'agora', prazo: '2099-01-01', fila_desde: velho })];
+    await abrir();
+    expect(tabela().getByText('há 12 dias no Agora')).toBeTruthy();
+  });
+});
+
+describe('seleção múltipla', () => {
+  const marcar = (titulo: string, shiftKey = false) =>
+    fireEvent.click(tabela().getByRole('checkbox', { name: `Marcar tarefa: ${titulo}` }), { shiftKey });
+
+  async function selecionando() {
+    servidor = [
+      ...servidor,
+      tarefa({ id: 'c', tarefa: 'Inventário', dono_id: 'p2', fila: 'depois', prazo: '2099-01-01' }),
+    ];
+    await abrir();
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }));
+    return screen.getByRole('region', { name: 'Ações nas tarefas marcadas' });
+  }
+
+  it('marca, move de fila num pedido só e diz o que mudou', async () => {
+    const barra = await selecionando();
+    marcar('Plano de excessos');
+    marcar('Inventário');
+    expect(within(barra).getByText('2')).toBeTruthy();
+    fireEvent.change(within(barra).getByRole('combobox', { name: 'Mover as marcadas para a fila' }), { target: { value: 'depois' } });
+    expect(await within(barra).findByText('2 tarefas movidas para Depois')).toBeTruthy();
+    const lote = chamadas.filter(c => c.url.endsWith('/tasks/lote'));
+    expect(lote).toHaveLength(1);
+    expect(lote[0].corpo).toMatchObject({ acao: { fila: 'depois' }, itens: [{ id: 'a', version: 1 }, { id: 'c', version: 1 }] });
+    expect(servidor.find(t => t.id === 'a')?.fila).toBe('depois');
+    expect(chamadas.some(c => c.metodo === 'PATCH')).toBe(false);
+    // Depois do lote, nada fica marcado.
+    expect((tabela().getByRole('checkbox', { name: 'Marcar tarefa: Inventário' }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('Agora sem dono vem desabilitado com o motivo', async () => {
+    const barra = await selecionando();
+    marcar('Mitigar ruptura');
+    const agora = within(barra).getByRole('option', { name: /^Agora/ }) as HTMLOptionElement;
+    expect(agora.disabled).toBe(true);
+    expect(agora.textContent).toContain('1 marcada sem dono');
+  });
+
+  it('a recusa do servidor aparece na barra e nada muda', async () => {
+    const barra = await selecionando();
+    recusarLote = 'O Agora de Hugo Braga ficaria com 4 de 3. Nada foi salvo.';
+    marcar('Inventário');
+    fireEvent.change(within(barra).getByRole('combobox', { name: 'Mover as marcadas para a fila' }), { target: { value: 'agora' } });
+    expect((await within(barra).findByRole('alert')).textContent).toContain('ficaria com 4 de 3');
+    expect(servidor.find(t => t.id === 'c')?.fila).toBe('depois');
+    expect((tabela().getByRole('checkbox', { name: 'Marcar tarefa: Inventário' }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('concluir pede confirmação e avisa quando há mitigação', async () => {
+    const barra = await selecionando();
+    marcar('Mitigar ruptura');
+    fireEvent.click(within(barra).getByRole('button', { name: 'Concluir' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Concluir 1 tarefa?' });
+    expect(within(dialogo).getByText(/mitigação de risco/)).toBeTruthy();
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Concluir 1' }));
+    await waitFor(() => expect(servidor.find(t => t.id === 'b')?.status).toBe('Concluída'));
+  });
+
+  it('Shift marca o intervalo, o clique na linha marca em vez de abrir, e Esc sai', async () => {
+    await selecionando();
+    const ordem = tabela().getAllByRole('checkbox').map(c => c.getAttribute('aria-label'));
+    marcar(ordem[0]!.replace('Marcar tarefa: ', ''));
+    marcar(ordem[2]!.replace('Marcar tarefa: ', ''), true);
+    expect(tabela().getAllByRole('checkbox').every(c => (c as HTMLInputElement).checked)).toBe(true);
+    fireEvent.click(tabela().getByText('Inventário', { selector: '.clamp-2' }).closest('tr')!.querySelector('td:nth-child(3)')!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Ações nas tarefas marcadas' })).toBeNull();
+    expect(tabela().queryAllByRole('checkbox')).toHaveLength(0);
+  });
+});
+
+describe('quem aguarda e origem', () => {
+  it('a linha diz quem aguarda', async () => {
+    servidor = [...servidor, tarefa({ id: 'w', tarefa: 'Planilha de volumes', dono_id: 'p1', prazo: '2099-01-01', quem_aguarda: 'Graziela' })];
+    await abrir();
+    expect(tabela().getByTitle('Quem aguarda: Graziela')).toBeTruthy();
+  });
+
+  it('Observações com rótulo: prévia por tarefa e preenchimento só depois de confirmar', async () => {
+    const obs = 'Urgência: Alta; Quem aguarda: V360; Origem: Grupo Alta; resto';
+    servidor = [...servidor, tarefa({ id: 'o', tarefa: 'Lead time no Cosmos', dono_id: 'p1', prazo: '2099-01-01', obs })];
+    await abrir();
+    fireEvent.click(screen.getByRole('button', { name: /^Mais/ }));
+    const botoes = screen.getAllByRole('button', { name: /Preencher a partir das Observações · 1/ });
+    fireEvent.click(botoes[0]);
+    const dialogo = await screen.findByRole('dialog', { name: 'Preencher a partir das Observações' });
+    expect(within(dialogo).getByText('Lead time no Cosmos')).toBeTruthy();
+    expect(within(dialogo).getByText('V360')).toBeTruthy();
+    expect(within(dialogo).getByText('Grupo Alta')).toBeTruthy();
+    expect(chamadas.some(c => c.url.endsWith('/converter-obs'))).toBe(false);
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Preencher 1 tarefa' }));
+    expect(await within(dialogo).findByText(/1 tarefa preenchida/)).toBeTruthy();
+    expect(chamadas.find(c => c.url.endsWith('/converter-obs'))?.corpo).toMatchObject({ itens: [{ id: 'o', version: 1 }] });
+    expect(servidor.find(t => t.id === 'o')?.obs).toBe(obs);
   });
 });

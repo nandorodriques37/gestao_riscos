@@ -1,14 +1,27 @@
 import type { GrupoDono, VagasAgora } from '../../lib/agrupamentoDono';
 import type { GrupoFila } from '../../lib/agrupamentoFila';
+import type { GrupoFrente } from '../../lib/agrupamentoFrente';
+import type { GrupoSemana } from '../../lib/minhaSemana';
 import { initials } from '../../lib/taskRows';
 import { plural } from '../../lib/portfolioLabels';
 import { FaixaGrupo, type CorFaixa } from '../common/FaixaGrupo';
+import { useEscolherAgora } from './escolherAgora';
+import { useCheckin } from './checkin';
+import { useSelecao } from './selecao';
 
-/** Grupo da Lista: por pessoa ou por fila. O cabeçalho serve aos dois. */
-export type GrupoLista = GrupoDono | GrupoFila;
+/** Grupo da Lista: por pessoa, por fila, por frente, ou seção da semana. */
+export type GrupoLista = GrupoDono | GrupoFila | GrupoFrente | GrupoSemana;
 
 function ehGrupoFila(g: GrupoLista): g is GrupoFila {
   return 'tipoGrupo' in g && g.tipoGrupo === 'fila';
+}
+
+function ehGrupoFrente(g: GrupoLista): g is GrupoFrente {
+  return 'tipoGrupo' in g && g.tipoGrupo === 'frente';
+}
+
+function ehGrupoSemana(g: GrupoLista): g is GrupoSemana {
+  return 'tipoGrupo' in g && g.tipoGrupo === 'semana';
 }
 
 interface GrupoCabecalhoProps {
@@ -38,8 +51,23 @@ interface GrupoCabecalhoProps {
 export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabecalhoProps) {
   const { nome, semDono, inativa, linhas, atrasadas, riscoCritico } = grupo;
   const porFila = ehGrupoFila(grupo);
-  const agora = !porFila ? grupo.agora : null;
-  const semDonoN = porFila ? grupo.semDonoN : 0;
+  const porFrente = ehGrupoFrente(grupo);
+  const semana = ehGrupoSemana(grupo) ? grupo : null;
+  const agora = !porFila && !porFrente ? grupo.agora : null;
+  const semDonoN = porFila || porFrente ? grupo.semDonoN : 0;
+  // Na semana o grupo é a seção; a pessoa é quem usa o app.
+  const donoDoGrupo = semana ? semana.donoId : grupo.id;
+  const escolherAgora = useEscolherAgora();
+  // Acima do limite, o cabeçalho oferece o conserto: escolher as 3 que ficam.
+  const podeEscolher = agora?.excedido && !semDono && escolherAgora != null;
+  // Check-in de prazo: só no grupo de uma pessoa, e só com o que decidir.
+  const checkin = useCheckin();
+  const porPessoa = !porFila && !porFrente && !semana && !semDono;
+  const nCheckin = porPessoa && checkin ? checkin.pendentes(grupo.id) : 0;
+  // Selecionando: marcar o grupo inteiro de uma vez.
+  const selecao = useSelecao();
+  const idsDoGrupo = linhas.map(r => r.task.id);
+  const grupoMarcado = idsDoGrupo.length > 0 && idsDoGrupo.every(id => selecao.marcadas.has(id));
   const temPrazoAberto = linhas.some(r => (
     r.normSt !== 'Concluída' && r.normSt !== 'Cancelada' && r.task.triagem !== 'rotina' && Boolean(r.task.prazo)
   ));
@@ -48,11 +76,14 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
   const cor: CorFaixa = semDono ? 'alerta'
     : porFila && grupo.id === 'agora' ? 'petroleo'
     : porFila && grupo.id === 'encerradas' ? 'objetivo'
+    : semana?.id === 'agora' ? 'petroleo'
+    : semana?.id === 'atrasadas' ? 'alerta'
     : 'trabalho';
 
   const alertas = (
     <>
-      {atrasadas > 0 && (
+      {/* Na seção Atrasadas da semana o nome já diz. */}
+      {atrasadas > 0 && semana?.id !== 'atrasadas' && (
         <span className="badge tabular" data-badge="risco">{plural(atrasadas, 'atrasada', 'atrasadas')}</span>
       )}
       {riscoCritico > 0 && (
@@ -77,7 +108,7 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
       className="grupo-faixa"
       cor={cor}
       // Por pessoa, as iniciais no círculo; por fila, o ponto na cor da faixa.
-      icone={porFila ? undefined : <span className="grupo-iniciais">{semDono ? '?' : initials(nome)}</span>}
+      icone={porFila || porFrente || semana ? undefined : <span className="grupo-iniciais">{semDono ? '?' : initials(nome)}</span>}
       titulo={(
         <button
           type="button"
@@ -93,8 +124,39 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
       contagem={plural(linhas.length, 'tarefa', 'tarefas')}
       direita={(
         <span className="grupo-direita">
+          {selecao.ativa && idsDoGrupo.length > 0 && (
+            <button
+              type="button"
+              className="grupo-marcar"
+              aria-pressed={grupoMarcado}
+              onClick={() => selecao.alternarGrupo(idsDoGrupo)}
+              aria-label={grupoMarcado ? `Desmarcar as ${idsDoGrupo.length} de ${nome}` : `Marcar as ${idsDoGrupo.length} de ${nome}`}
+            >
+              {grupoMarcado ? 'Desmarcar' : 'Marcar'} <span className="tabular">{idsDoGrupo.length}</span>
+            </button>
+          )}
           {inativa && <span className="badge" data-badge="neutro">inativa</span>}
           {agora && <VagasDoAgora vagas={agora} />}
+          {nCheckin > 0 && checkin && (
+            <button
+              type="button"
+              className="grupo-checkin"
+              onClick={() => checkin.abrir(grupo.id)}
+              aria-label={`Check-in de prazo de ${nome}: ${nCheckin} ${nCheckin === 1 ? 'tarefa' : 'tarefas'}`}
+            >
+              Check-in <span className="tabular">{nCheckin}</span>
+            </button>
+          )}
+          {podeEscolher && (
+            <button
+              type="button"
+              className="grupo-escolher"
+              onClick={() => escolherAgora(donoDoGrupo)}
+              aria-label={`Escolher as ${agora.limite} tarefas do Agora de ${nome}`}
+            >
+              Escolher {agora.limite}
+            </button>
+          )}
           <span className="grupo-alertas">{alertas}</span>
         </span>
       )}

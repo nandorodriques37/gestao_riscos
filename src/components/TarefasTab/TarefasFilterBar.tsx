@@ -27,13 +27,41 @@ const SITUACAO_OPTIONS: { value: Situacao; label: string; title: string }[] = [
 const LIST_GROUP_OPTIONS: { value: ListGroupBy; label: string }[] = [
   { value: 'fila', label: 'Agrupar por fila' },
   { value: 'responsavel', label: 'Agrupar por responsável' },
+  { value: 'frente', label: 'Agrupar por frente' },
   { value: 'nenhum', label: 'Sem grupo' },
 ];
 
 const VIEW_OPTIONS: { value: TaskView; label: string; title: string }[] = [
+  { value: 'semana', label: 'Semana', title: 'Só o que é seu: Agora, atrasadas e o que vence em 7 dias' },
   { value: 'lista', label: 'Lista', title: 'Tabela com todas as colunas' },
   { value: 'kanban', label: 'Quadro', title: 'Quadro com colunas arrastáveis' },
 ];
+
+interface AlternarVistaProps {
+  view: TaskView;
+  onViewChange: (v: TaskView) => void;
+  /** "Semana" só aparece para quem tem ficha: sem ela não há "minhas". */
+  semanaDisponivel: boolean;
+}
+
+/** Semana · Lista · Quadro — o mesmo na barra de filtros e na barra da semana. */
+export function AlternarVista({ view, onViewChange, semanaDisponivel }: AlternarVistaProps) {
+  return (
+    <div className="view-toggle" role="group" aria-label="Modo de visualização">
+      {VIEW_OPTIONS.filter(o => o.value !== 'semana' || semanaDisponivel).map(opt => (
+        <button
+          key={opt.value}
+          className={view === opt.value ? 'active' : ''}
+          title={opt.title}
+          aria-pressed={view === opt.value}
+          onClick={() => onViewChange(opt.value)}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 interface TarefasFilterBarProps {
   search: string;
@@ -68,6 +96,12 @@ interface TarefasFilterBarProps {
   onGruposFechadosChange: (ids: string[]) => void;
   /** "Exportar CSV" mora em "Mais": é ação de vez em quando, não de toda hora. */
   onExportarCsv: () => void;
+  /** Seleção múltipla (só na Lista): liga e desliga o modo de marcar. */
+  selecionando?: boolean;
+  onSelecionar?: () => void;
+  /** Tarefas cujas Observações trazem "Quem aguarda"/"Origem" ainda não preenchidos. */
+  conversaoPendente?: number;
+  onConverterObs?: () => void;
 }
 
 export function TarefasFilterBar({
@@ -80,6 +114,7 @@ export function TarefasFilterBar({
   density, onDensityChange,
   pessoaOptions, pessoaFilter, onPessoaFilterChange, autorId,
   listGroupBy, onListGroupByChange, grupos, gruposFechados, onGruposFechadosChange, onExportarCsv,
+  selecionando = false, onSelecionar, conversaoPendente = 0, onConverterObs,
 }: TarefasFilterBarProps) {
   // Recortes escondidos em "Mais": o selo diz que continuam filtrando, e a
   // aba abre com "Mais" aberto se um deles já vem da sessão.
@@ -124,7 +159,9 @@ export function TarefasFilterBar({
               {' · '}
               {listGroupBy === 'fila'
                 ? `${grupos.length} ${grupos.length === 1 ? 'faixa' : 'faixas'}`
-                : `${grupos.length} ${grupos.length === 1 ? 'pessoa' : 'pessoas'}`} ·{' '}
+                : listGroupBy === 'frente'
+                  ? `${grupos.length} ${grupos.length === 1 ? 'frente' : 'frentes'}`
+                  : `${grupos.length} ${grupos.length === 1 ? 'pessoa' : 'pessoas'}`} ·{' '}
               <button
                 type="button"
                 className="filter-count-acao"
@@ -171,6 +208,7 @@ export function TarefasFilterBar({
           <option value="fila">Agrupar por fila</option>
           <option value="status">Agrupar por status</option>
           <option value="responsavel">Agrupar por responsável</option>
+          <option value="frente">Agrupar por frente</option>
         </select>
       ) : (
         <select
@@ -183,19 +221,18 @@ export function TarefasFilterBar({
         </select>
       )}
 
-      <div className="view-toggle" role="group" aria-label="Modo de visualização">
-        {VIEW_OPTIONS.map(opt => (
-          <button
-            key={opt.value}
-            className={view === opt.value ? 'active' : ''}
-            title={opt.title}
-            aria-pressed={view === opt.value}
-            onClick={() => onViewChange(opt.value)}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
+      <AlternarVista view={view} onViewChange={onViewChange} semanaDisponivel={autorId != null} />
+
+      {view === 'lista' && onSelecionar && (
+        <button
+          type="button"
+          className="btn btn-ghost filtros-selecionar"
+          aria-pressed={selecionando}
+          onClick={onSelecionar}
+        >
+          {selecionando ? 'Sair da seleção' : 'Selecionar'}
+        </button>
+      )}
 
       <button
         type="button"
@@ -243,6 +280,13 @@ export function TarefasFilterBar({
         {view === 'lista' && <DensityToggle density={density} onChange={onDensityChange} />}
 
         <button type="button" className="btn btn-ghost" onClick={onExportarCsv}>↓ Exportar CSV</button>
+
+        {/* Some quando não há o que converter: é uma faxina, não um recurso. */}
+        {conversaoPendente > 0 && onConverterObs && (
+          <button type="button" className="btn btn-ghost" onClick={onConverterObs}>
+            Preencher a partir das Observações · <span className="tabular">{conversaoPendente}</span>
+          </button>
+        )}
       </div>
     </FiltrosDobraveis>
   );

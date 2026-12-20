@@ -38,6 +38,8 @@ export const TASK_FIELDS = [
   // colunas físicas tasks.g/u/t continuam no banco (serão apagadas à parte),
   // mas ninguém mais lê nem escreve nelas.
   'fila',
+  // Quem espera a entrega e de onde ela veio — texto livre (Lote E).
+  'quem_aguarda', 'origem',
 ] as const;
 
 type TaskField = (typeof TASK_FIELDS)[number];
@@ -45,6 +47,12 @@ type TaskField = (typeof TASK_FIELDS)[number];
 const DATE_FIELDS = new Set<TaskField>(['prazo']);
 const UUID_FIELDS = new Set<TaskField>(['dono_id']);
 const FIELD_SET = new Set<string>(TASK_FIELDS);
+
+function toIsoInstante(v: unknown): string | null {
+  if (v == null) return null;
+  const d = v instanceof Date ? v : new Date(String(v));
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
 
 function rowToTask(row: Record<string, unknown>, anexos: TaskAttachment[] = []): StoredTask {
   return {
@@ -58,6 +66,10 @@ function rowToTask(row: Record<string, unknown>, anexos: TaskAttachment[] = []):
     prazo: toDateISO(row.prazo),
     fila: FILAS.has(String(row.fila)) ? (String(row.fila) as StoredTask['fila']) : 'depois',
     dono_id: row.dono_id == null ? null : String(row.dono_id),
+    // Só leitura: quem grava é o servidor, quando a fila muda.
+    fila_desde: toIsoInstante(row.fila_desde),
+    quem_aguarda: (row.quem_aguarda as string) ?? '',
+    origem: (row.origem as string) ?? '',
     // Vínculo: só leitura por aqui. Quem edita é o plano de ação do risco, e
     // deixar de fora da allowlist é o que impede o quadro de desvincular uma
     // mitigação sem querer — inclusive por um PATCH que mande o objeto inteiro.
@@ -272,6 +284,12 @@ export async function updateTaskById(
     params.push(fieldValue({ [k]: v } as Partial<Task>, k as TaskField));
     return `${k} = $${params.length}`;
   });
+  // Trocar de fila zera o relógio do "há N dias"; regravar a mesma, não.
+  // No SET, `fila` à direita é o valor de antes.
+  if ('fila' in patch) {
+    const i = entries.findIndex(([k]) => k === 'fila');
+    sets.push(`fila_desde = case when fila is distinct from $${i + 1} then now() else fila_desde end`);
+  }
   sets.push('updated_at = now()', 'version = version + 1');
   params.push(id);
   let text = `update tasks set ${sets.join(', ')} where id = $${params.length}`;

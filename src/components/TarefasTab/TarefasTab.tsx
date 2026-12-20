@@ -1,15 +1,32 @@
 import { useSessionState } from '../../hooks/useSessionState';
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { normalizarBusca } from '../../lib/trechoBusca';
-import type { Density, Pessoa, StoredRiskRecord, Task, TaskStatus, TaskSortKey } from '../../types';
+import type { Density, Pessoa, StoredRiskRecord, StoredTask, Task, TaskStatus, TaskSortKey } from '../../types';
 import type { UseTasks } from '../../hooks/useTasks';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { buildTaskRows, type EnrichedTaskRow } from '../../lib/taskRows';
 import { chaveDoNome } from '../../lib/nomes';
+import { SEM_FRENTE, agruparPorFrente } from '../../lib/agrupamentoFrente';
+import { efeitoDaConclusao, textoDoEfeito } from '../../lib/efeitoConclusao';
 import { SEM_DONO, agruparPorDono, grupoDaLinha, opcoesDeDono, pessoaDoAutor } from '../../lib/agrupamentoDono';
-import { agruparListaPorFila, compararPorFila } from '../../lib/agrupamentoFila';
+import { agruparListaPorFila, compararNaFaixa, compararPorFila } from '../../lib/agrupamentoFila';
+import { EscolherAgoraModal } from './EscolherAgoraModal';
+import { montarSemana, tituloDaSemana } from '../../lib/minhaSemana';
+import { CriarEmLinhaContext, type CriarEmLinha, type PresetRapido } from './criarEmLinha';
+import { AlternarVista } from './TarefasFilterBar';
+import type { GrupoLista } from './GrupoCabecalho';
+import { EscolherAgoraContext } from './escolherAgora';
+import { CheckinContext, type Checkin } from './checkin';
+import { CheckinPrazoModal } from './CheckinPrazoModal';
+import { checkinVencido, pendentesDoCheckin, registrarCheckin, ultimoCheckin } from '../../lib/checkinPrazo';
 import { LIMITE_AGORA, contagemNoAgora, ehFila, podeIrParaAgora, type Fila } from '../../lib/filaTarefas';
 import { SemAgoraContext } from './semAgora';
+import { SelecaoContext, type Selecao } from './selecao';
+import { BarraLote } from './BarraLote';
+import { ConverterObsModal } from './ConverterObsModal';
+import { previaDaConversao, type LinhaDaPrevia } from '../../lib/camposDaObs';
+import { agoraNoLote, alternarNaSelecao, alternarVarias, resumoDoLote } from '../../lib/loteTarefas';
+import type { AcaoDoLote } from '../../lib/tasksApi';
 import { normTaskStatus } from '../../lib/taskCalculations';
 import { TAREFA_EM_BRANCO } from '../../lib/tarefaNova';
 import { tituloDeTarefas } from '../../lib/tarefasTitulo';
@@ -28,9 +45,9 @@ import {
   SITUACOES, comTipoEscolhido, mesmoTipo, naSituacao, noRecorteKpi, tiposDoRecorte,
   type RecorteKpi, type Situacao,
 } from '../../lib/recorteTarefas';
-import { TarefasFilterBar } from './TarefasFilterBar';
 import { FaixaTriagem } from '../TriagemTab/FaixaTriagem';
 import { TarefasTable } from './TarefasTable';
+import { TarefasFilterBar } from './TarefasFilterBar';
 import { TarefasKanban } from './TarefasKanban';
 import { TarefaEditModal } from './TarefaEditModal';
 
@@ -41,7 +58,25 @@ const COL_WIDTHS_KEY = 'riskMatrix.tasks.colWidths.v2';
 // Substitui `statusFilter.v1` (pílulas de status, padrão "todos"): a aba passou
 // a abrir nas abertas. Chave nova para ninguém herdar o padrão antigo.
 const SITUACAO_KEY = 'riskMatrix.tasks.situacao.v1';
-const VIEW_KEY = 'riskMatrix.tasks.view.v1';
+// v2: a v1 era gravada a cada montagem, então não dava para distinguir quem
+// escolheu "Lista" de quem só nunca mudou — e a Semana virou o padrão de quem
+// tem ficha.
+const VIEW_KEY = 'riskMatrix.tasks.view.v2';
+const VIEW_KEY_V1 = 'riskMatrix.tasks.view.v1';
+
+function lerVistaEscolhida(): TaskView | null {
+  try {
+    const raw = localStorage.getItem(VIEW_KEY);
+    const v: unknown = raw ? JSON.parse(raw) : null;
+    if (typeof v === 'string' && (TASK_VIEWS as readonly string[]).includes(v)) return v as TaskView;
+    // A v1 era gravada a cada montagem com "lista" (o padrão de então), mas
+    // "kanban" nela só chegava por clique: essa escolha atravessa a troca.
+    const antigo = localStorage.getItem(VIEW_KEY_V1);
+    return antigo && JSON.parse(antigo) === 'kanban' ? 'kanban' : null;
+  } catch {
+    return null;
+  }
+}
 const GROUP_BY_KEY = 'riskMatrix.tasks.groupBy.v1';
 // v2: o padrão da Lista passou a ser agrupar por fila. Chave nova para quem
 // tinha "Sem grupo" gravado não herdar um padrão que nunca escolheu.
@@ -64,11 +99,15 @@ const FILTROS_VINCULO: readonly FiltroVinculo[] = ['todas', 'risco', 'livres'];
 
 /** Quanto o "Concluída · Desfazer" fica na tela. */
 const DURACAO_AVISO = 6000;
+/** Com a frase sobre o risco há mais o que ler. */
+const DURACAO_AVISO_EFEITO = 10000;
 
 interface AvisoConclusao {
   id: string;
   nome: string;
   anterior: TaskStatus;
+  /** Mitigação: o que a conclusão fez com o risco dela. */
+  efeito: string | null;
 }
 
 /**
@@ -131,7 +170,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     tasks, loading, error,
     hasPendingWrites, saveStatus, updateTaskById, saveTask, addTask, deleteTaskById,
     addAttachment, removeAttachment,
-    refresh, flushPending, clearError,
+    refresh, flushPending, clearError, aplicarEmLote, converterObservacoes,
   } = tarefas;
 
   const editingId = selecionada;
@@ -156,7 +195,9 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [colWidths, setColWidths] = useState(() => readColWidths(COL_WIDTHS_KEY));
   const [density, setDensity] = useState<Density>(() => readDensity(DENSITY_KEY));
-  const [view, setView] = useState<TaskView>(() => readEnumPref(VIEW_KEY, TASK_VIEWS, 'lista'));
+  // Só o que a pessoa escolheu; sem escolha, o padrão depende de ela ter ficha
+  // (ver `view`, abaixo de `autorId`).
+  const [vistaEscolhida, setVistaEscolhida] = useState<TaskView | null>(lerVistaEscolhida);
   const [groupBy, setGroupBy] = useState<KanbanGroupBy>(
     () => readEnumPref(GROUP_BY_KEY, KANBAN_GROUP_BYS, 'fila'),
   );
@@ -196,7 +237,6 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   }, [colWidths]);
 
   useEffect(() => { writePref(SITUACAO_KEY, situacao); }, [situacao]);
-  useEffect(() => { writePref(VIEW_KEY, view); }, [view]);
   useEffect(() => { writePref(GROUP_BY_KEY, groupBy); }, [groupBy]);
   useEffect(() => { writePref(LIST_GROUP_BY_KEY, listGroupBy); }, [listGroupBy]);
   useEffect(() => { writePref(VINCULO_KEY, vinculoFilter); }, [vinculoFilter]);
@@ -204,7 +244,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
 
   useEffect(() => {
     if (!aviso) return;
-    const timer = setTimeout(() => setAviso(a => (a === aviso ? null : a)), DURACAO_AVISO);
+    const timer = setTimeout(() => setAviso(a => (a === aviso ? null : a)), aviso.efeito ? DURACAO_AVISO_EFEITO : DURACAO_AVISO);
     return () => clearTimeout(timer);
   }, [aviso]);
 
@@ -265,6 +305,12 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
 
   const pessoaOptions = useMemo(() => opcoesDeDono(rows, pf.portfolio.pessoas), [rows, pf.portfolio.pessoas]);
   const autorId = useMemo(() => pessoaDoAutor(autor, pf.portfolio.pessoas)?.id ?? null, [autor, pf.portfolio.pessoas]);
+  // Semana é padrão para quem tem ficha; sem ficha não há "minhas", e a
+  // escolha gravada de Semana cai na Lista.
+  const view: TaskView = vistaEscolhida === 'semana' && !autorId ? 'lista'
+    : vistaEscolhida ?? (autorId ? 'semana' : 'lista');
+  const setView = (v: TaskView) => { setVistaEscolhida(v); writePref(VIEW_KEY, v); };
+  const semana = useMemo(() => (autorId ? montarSemana(rows, autorId) : []), [rows, autorId]);
   // Ficha mesclada ou excluída sai do recorte: filtrar por ela esvaziaria a
   // tela sem nada à vista que explique.
   const pessoasNoFiltro = useMemo(() => {
@@ -295,6 +341,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   // como se chega à mitigação.
   const textoDeBusca = useMemo(() => new Map(rows.map(row => [row.idx, normalizarBusca([
     row.task.tipo, row.task.tarefa, row.task.detalhes, row.dono, row.task.obs,
+    row.task.quem_aguarda ?? '', row.task.origem ?? '',
     row.vinculo?.risco ?? '', row.vinculo?.iniciativa ?? '',
   ].join(' ').replace(/\s+/g, ' '))])), [rows]);
 
@@ -338,6 +385,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     if (listGroupBy === 'responsavel') return agruparPorDono(visibleRows, pf.portfolio.pessoas, rows);
     // Quem ordenou por prazo pediu aquela ordem dentro de cada faixa.
     if (listGroupBy === 'fila') return agruparListaPorFila(visibleRows, { ordenar: sortKey === 'fila' || sortKey == null });
+    if (listGroupBy === 'frente') return agruparPorFrente(visibleRows, { ordenar: sortKey == null });
     return null;
   }, [listGroupBy, visibleRows, rows, pf.portfolio.pessoas, sortKey]);
 
@@ -399,7 +447,10 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     statusAntes.current.set(t.id, atual);
     updateTaskById(t.id, { status: 'Concluída' });
     void flushPending();
-    setAviso({ id: t.id, nome: t.tarefa || 'Tarefa sem título', anterior: atual });
+    // Calculado ANTES da gravação, sobre a lista como está: a régua é a da
+    // Fila de decisão (`estadoTratamento`).
+    const efeito = efeitoDaConclusao(t, tasks, records.find(r => r.id === t.risco_id), pf.portfolio.iniciativas);
+    setAviso({ id: t.id, nome: t.tarefa || 'Tarefa sem título', anterior: atual, efeito: efeito ? textoDoEfeito(efeito) : null });
   }
 
   function desfazerConclusao() {
@@ -427,6 +478,68 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     destacarRecusa(id);
     return false;
   }
+
+  // "Escolher 3": as abertas da pessoa no Agora, no quadro TODO (não só na
+  // tela), na ordem da faixa — a sugestão é a mesma régua da Lista.
+  const [escolhendoAgora, setEscolhendoAgora] = useState<string | null>(null);
+  const linhasDoAgora = useMemo(() => (
+    escolhendoAgora == null ? [] : rows
+      .filter(r => r.task.dono_id === escolhendoAgora && r.fila === 'agora'
+        && r.normSt !== 'Concluída' && r.normSt !== 'Cancelada')
+      .sort(compararNaFaixa)
+  ), [rows, escolhendoAgora]);
+
+  /** Move uma por vez: a recusa de uma não desfaz as outras. Devolve as falhas. */
+  async function moverParaProximo(ids: string[]): Promise<number> {
+    let falhas = 0;
+    for (const id of ids) {
+      if (!(await gravarJa(id, { fila: 'proximo' }))) falhas += 1;
+    }
+    return falhas;
+  }
+
+  // Criação em linha (topo de cada grupo): o grupo diz fila, dono e frente.
+  // Agora cheio, Encerradas, Sem dono e Atrasadas não oferecem — o servidor
+  // recusaria, ou a tarefa nasceria fora do grupo onde foi pedida.
+  function presetDoGrupo(g: GrupoLista): PresetRapido | null {
+    let preset: PresetRapido | null = null;
+    if ('tipoGrupo' in g && g.tipoGrupo === 'fila') {
+      preset = g.id === 'encerradas' ? null : { fila: g.id, dono_id: autorId, tipo: '' };
+    } else if ('tipoGrupo' in g && g.tipoGrupo === 'frente') {
+      preset = { fila: 'depois', dono_id: autorId, tipo: g.id === SEM_FRENTE ? '' : g.nome };
+    } else if ('tipoGrupo' in g && g.tipoGrupo === 'semana') {
+      // Atrasadas e Aguardam não dizem o que a tarefa nova seria.
+      preset = g.id === 'atrasadas' || g.id === 'aguardam' ? null
+        : { fila: g.id === 'agora' ? 'agora' : 'proximo', dono_id: g.donoId, tipo: '' };
+    } else {
+      preset = g.semDono ? null : { fila: 'depois', dono_id: g.id, tipo: '' };
+    }
+    if (preset?.fila === 'agora' && preset.dono_id && !podeIrParaAgora(tasks, preset.dono_id).ok) return null;
+    return preset;
+  }
+
+  async function criarRapido(preset: PresetRapido, titulo: string, prazo: string, donoId: string): Promise<string | null> {
+    try {
+      await addTask({ ...TAREFA_EM_BRANCO, tipo: preset.tipo, fila: preset.fila, tarefa: titulo, prazo, dono_id: donoId });
+      return null;
+    } catch (e) {
+      return e instanceof Error && e.message ? e.message : 'Não foi possível criar a tarefa. Tente de novo.';
+    }
+  }
+
+  const criarEmLinha: CriarEmLinha = {
+    presetDoGrupo,
+    criar: criarRapido,
+    pessoas: pf.portfolio.pessoas.filter(p => p.ativo),
+  };
+
+  // Check-in de prazo: a lista congela ao abrir — o polling não troca a
+  // tarefa da vez no meio do roteiro.
+  const [checkin, setCheckin] = useState<{ donoId: string; linhas: EnrichedTaskRow[] } | null>(null);
+  const contexoCheckin: Checkin = {
+    pendentes: donoId => pendentesDoCheckin(rows, donoId).length,
+    abrir: donoId => setCheckin({ donoId, linhas: pendentesDoCheckin(rows, donoId) }),
+  };
 
   async function tentarDeNovo() {
     const falha = ultimaFalha.current;
@@ -483,6 +596,12 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
 
     if (groupBy === 'fila') {
       if (ehFila(columnId)) void handleFila(idx, columnId);
+      return;
+    }
+
+    // Por frente, o destino é a grafia que a coluna mostra; "Sem frente" limpa.
+    if (groupBy === 'frente') {
+      void gravarJa(t.id, { tipo: tipoDaColuna(columnId) });
       return;
     }
 
@@ -561,6 +680,12 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   }
 
   /** O que a coluna do quadro promete: nascer nela. */
+  /** A grafia da frente (coluna do quadro), a mesma que o cabeçalho mostra. */
+  function tipoDaColuna(columnId: string): string {
+    if (columnId === SEM_FRENTE) return '';
+    return agruparPorFrente(rows, { ordenar: false }).find(g => g.id === columnId)?.nome ?? '';
+  }
+
   function presetDaColuna(columnId: string): NovaTarefa {
     const base: NovaTarefa = { task: TAREFA_EM_BRANCO, donoId: null, donoNome: '' };
     if (view !== 'kanban') return base;
@@ -568,6 +693,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     if (groupBy === 'status') {
       return { ...base, task: { ...TAREFA_EM_BRANCO, status: columnId === 'A fazer' ? '' : columnId } };
     }
+    if (groupBy === 'frente') return { ...base, task: { ...TAREFA_EM_BRANCO, tipo: tipoDaColuna(columnId) } };
     if (groupBy === 'responsavel' && columnId !== SEM_DONO) {
       const pessoa = pf.portfolio.pessoas.find(p => p.id === columnId);
       if (pessoa) return { ...base, donoId: pessoa.id, donoNome: pessoa.nome };
@@ -629,6 +755,95 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     await deleteTaskById(id);
   }
 
+  // ---------- Seleção múltipla (Lista) ----------
+  // O modo vive só na tela: sair da Lista ou recarregar desliga. Marcadas
+  // escondidas pelo filtro não recebem a ação — a barra conta e aplica só às
+  // que estão na tela, para ninguém mexer no que não está vendo.
+  const [selecionando, setSelecionando] = useState(false);
+  const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(() => new Set());
+  const ancora = useRef<string | null>(null);
+  const [loteOcupado, setLoteOcupado] = useState(false);
+  const [loteErro, setLoteErro] = useState<string | null>(null);
+  const [loteAviso, setLoteAviso] = useState<string | null>(null);
+  const emLista = view === 'lista';
+  const selecaoAtiva = selecionando && emLista;
+  const idsVisiveis = useMemo(() => visibleRows.map(r => r.task.id), [visibleRows]);
+  // Ordem da tela para o Shift: grupos abertos, na ordem dos grupos.
+  const ordemNaTela = useMemo(() => (grupos
+    ? grupos.filter(g => !gruposFechados.includes(g.id)).flatMap(g => g.linhas.map(r => r.task.id))
+    : idsVisiveis), [grupos, gruposFechados, idsVisiveis]);
+  const marcadasNaTela = useMemo(() => idsVisiveis.filter(id => marcadas.has(id)), [idsVisiveis, marcadas]);
+
+  function alternarModoLote() {
+    setSelecionando(v => !v);
+    setMarcadas(new Set());
+    ancora.current = null;
+    setLoteErro(null);
+    setLoteAviso(null);
+  }
+
+  const selecao: Selecao = useMemo(() => ({
+    ativa: selecaoAtiva,
+    marcadas,
+    alternar: (id, intervalo) => {
+      // A âncora é lida AGORA: o updater roda depois, já com a nova.
+      const de = ancora.current;
+      setMarcadas(m => alternarNaSelecao(m, id, ordemNaTela, de, intervalo));
+      ancora.current = id;
+      setLoteErro(null);
+    },
+    alternarGrupo: ids => { setMarcadas(m => alternarVarias(m, ids)); setLoteErro(null); },
+  }), [selecaoAtiva, marcadas, ordemNaTela]);
+
+  // Esc sai da seleção — só sem diálogo aberto, que tem o próprio Esc.
+  useEffect(() => {
+    if (!selecaoAtiva) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector('[role="dialog"]')) return;
+      setSelecionando(false);
+      setMarcadas(new Set());
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selecaoAtiva]);
+
+  const motivoAgoraNoLote = (acao: { fila: Fila } | { dono_id: string }) =>
+    agoraNoLote(tasks, marcadasNaTela, acao, pf.portfolio.pessoas);
+
+  async function aplicarLote(acao: AcaoDoLote) {
+    const ids = marcadasNaTela;
+    if (ids.length === 0) return;
+    if ('status' in acao) {
+      const abertas = rows.filter(r => ids.includes(r.task.id) && r.normSt !== 'Concluída' && r.normSt !== 'Cancelada');
+      const mitigacoes = abertas.filter(r => r.task.risco_id).length;
+      const ok = await confirmar({
+        titulo: `Concluir ${plural(ids.length, 'tarefa', 'tarefas')}?`,
+        consequencia: mitigacoes > 0
+          ? `${plural(mitigacoes, 'delas é mitigação', 'delas são mitigações')} de risco: o estado de tratamento dos riscos muda junto.`
+          : 'Elas saem das abertas. Dá para reabrir uma a uma pelo glifo da linha.',
+        rotuloConfirmar: `Concluir ${ids.length}`,
+        perigo: false,
+      });
+      if (!ok) return;
+    }
+    setLoteOcupado(true);
+    setLoteErro(null);
+    setLoteAviso(null);
+    const erro = await aplicarEmLote(ids, acao);
+    setLoteOcupado(false);
+    if (erro) {
+      setLoteErro(erro);
+      return;
+    }
+    setLoteAviso(resumoDoLote(acao, ids.length, pf.portfolio.pessoas));
+    setMarcadas(new Set());
+    ancora.current = null;
+  }
+
+  // Conversão das Observações: a prévia congela ao abrir.
+  const pendentesDaConversao = useMemo(() => previaDaConversao(tasks).length, [tasks]);
+  const [previaObs, setPreviaObs] = useState<LinhaDaPrevia<StoredTask>[] | null>(null);
+
   const editingTask = editingId != null ? tasks.find(t => t.id === editingId) ?? null : null;
   const editingRow = editingId != null ? rows.find(r => r.task.id === editingId) ?? null : null;
   const showLoading = loading && tasks.length === 0;
@@ -642,8 +857,13 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     const obs = new ResizeObserver(medir);
     obs.observe(barra);
     return () => obs.disconnect();
-  }, [showLoading]);
+  }, [showLoading, view]);
 
+
+  const emSemana = view === 'semana' && autorId != null;
+  const meuCheckin = autorId ? pendentesDoCheckin(rows, autorId).length : 0;
+  const semanaRows = useMemo(() => semana.flatMap(g => g.linhas), [semana]);
+  const tituloDaVista = emSemana ? tituloDaSemana(semana) : titulo;
 
   const emptyMessage = rows.length === 0
     ? 'Nenhuma tarefa cadastrada'
@@ -656,7 +876,11 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
 
   return (
     <SemAgoraContext.Provider value={motivoSemAgora}>
-    <div className="tab-page tarefas-page" ref={paginaRef}>
+    <EscolherAgoraContext.Provider value={setEscolhendoAgora}>
+    <CriarEmLinhaContext.Provider value={criarEmLinha}>
+    <CheckinContext.Provider value={contexoCheckin}>
+    <SelecaoContext.Provider value={selecao}>
+    <div className="tab-page tarefas-page" ref={paginaRef} data-selecionando={selecaoAtiva || undefined}>
 
       {showLoading ? (
         <div className="app-loading">Carregando tarefas…</div>
@@ -665,7 +889,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
           <div className="page-bar">
             <div>
               <div className="page-title">
-                {titulo.destaque ? <em>{titulo.texto}</em> : titulo.texto}
+                {tituloDaVista.destaque ? <em>{tituloDaVista.texto}</em> : tituloDaVista.texto}
               </div>
             </div>
             {/* O subtítulo repetia o KPI Abertas ("58 abertas · 28 de risco e
@@ -676,6 +900,50 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             </div>
           </div>
 
+          {/* Semana é foco: sem KPIs, sem a faixa da Triagem, sem filtros —
+              só o que é de quem usa o app. */}
+          {emSemana ? (
+            <>
+              {dialogoConfirmacao}
+              <div className="filter-row semana-barra">
+                <AlternarVista view={view} onViewChange={setView} semanaDisponivel />
+                {meuCheckin > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost semana-checkin"
+                    data-vencido={checkinVencido(ultimoCheckin(autorId)) || undefined}
+                    onClick={() => contexoCheckin.abrir(autorId)}
+                  >
+                    Check-in de prazo · <span className="tabular">{meuCheckin}</span>
+                  </button>
+                )}
+                <div className="filter-count">
+                  Agora, atrasadas, o que vence em 7 dias e o que alguém aguarda · só as suas
+                </div>
+              </div>
+              <TarefasTable
+                rows={semanaRows}
+                colWidths={colWidths}
+                onColWidthChange={handleColWidthChange}
+                sortKey={null}
+                sortDir={sortDir}
+                onSort={() => {}}
+                onOpenEdit={handleOpenEdit}
+                onToggleConcluida={handleToggleConcluida}
+                emptyMessage=""
+                density={density}
+                grupos={semana}
+                porResponsavel
+                fechados={gruposFechados}
+                onToggleGrupo={handleToggleGrupo}
+                onFila={handleFila}
+                onDono={handleDono}
+                onPrazo={handlePrazo}
+                pessoas={pf.portfolio.pessoas}
+              />
+            </>
+          ) : (
+          <>
           <FaixaTriagem pf={pf} />
 
           {/* Quatro números, e cada um é um caminho: clicar recorta a lista
@@ -750,6 +1018,10 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             gruposFechados={gruposFechados}
             onGruposFechadosChange={setGruposFechados}
             onExportarCsv={() => downloadTasksCSV(visibleRows)}
+            selecionando={selecaoAtiva}
+            onSelecionar={alternarModoLote}
+            conversaoPendente={pendentesDaConversao}
+            onConverterObs={() => setPreviaObs(previaDaConversao(tasks))}
           />
 
           {view === 'kanban' ? (
@@ -783,6 +1055,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               density={density}
               grupos={grupos}
               porResponsavel={listGroupBy === 'responsavel'}
+              porFrente={grupos != null && listGroupBy === 'frente'}
               fechados={gruposFechados}
               onToggleGrupo={handleToggleGrupo}
               onFila={handleFila}
@@ -792,12 +1065,30 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               busca={buscaAdiada}
             />
           )}
+          </>
+          )}
         </>
       )}
 
+      {selecaoAtiva && (
+        <BarraLote
+          marcadas={marcadasNaTela.length}
+          visiveis={idsVisiveis.length}
+          onMarcarTodas={() => setMarcadas(new Set(idsVisiveis))}
+          onDesmarcar={() => setMarcadas(new Set())}
+          onSair={alternarModoLote}
+          pessoas={pf.portfolio.pessoas.filter(p => p.ativo)}
+          motivoAgora={motivoAgoraNoLote}
+          onAplicar={acao => void aplicarLote(acao)}
+          ocupado={loteOcupado}
+          erro={loteErro}
+          aviso={loteAviso}
+        />
+      )}
+
       {/* Avisos fixos na base: a recusa do servidor (alerta) vence o desfazer.
-          Com um modal aberto, quem fala é o modal. */}
-      {!editingTask && !criando && (error ? (
+          Com um modal aberto, quem fala é o modal; selecionando, a barra. */}
+      {!editingTask && !criando && !checkin && !selecaoAtiva && (error ? (
         <div className="undo-snackbar" data-alerta role="alert">
           <span>{error}</span>
           <button type="button" className="undo-snackbar-action" onClick={() => void tentarDeNovo()}>Tentar novamente</button>
@@ -805,7 +1096,10 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
         </div>
       ) : aviso && (
         <div className="undo-snackbar" role="status" aria-live="polite">
-          <span><strong>Concluída</strong> · {aviso.nome}</span>
+          <span className="undo-snackbar-texto">
+            <span><strong>Concluída</strong> · {aviso.nome}</span>
+            {aviso.efeito && <span className="undo-snackbar-efeito">{aviso.efeito}</span>}
+          </span>
           <button type="button" className="undo-snackbar-action" onClick={desfazerConclusao}>Desfazer</button>
           <button type="button" className="undo-snackbar-dismiss" onClick={() => setAviso(null)} aria-label="Fechar aviso">×</button>
         </div>
@@ -845,7 +1139,44 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
           responsavelOptions={responsavelOptions}
         />
       )}
+
+      {checkin && (
+        <CheckinPrazoModal
+          key={checkin.donoId}
+          pessoa={pf.portfolio.pessoas.find(p => p.id === checkin.donoId)?.nome ?? checkin.linhas[0]?.dono ?? ''}
+          linhas={checkin.linhas}
+          pessoas={pf.portfolio.pessoas.filter(p => p.ativo && p.id !== checkin.donoId)}
+          onConcluir={id => gravarJa(id, { status: 'Concluída' })}
+          onReplanejar={(id, prazo) => gravarJa(id, { prazo })}
+          onPassar={(id, dono_id) => gravarJa(id, { dono_id })}
+          erroDoServidor={error}
+          onTerminar={() => registrarCheckin(checkin.donoId)}
+          onClose={() => { setCheckin(null); clearError(); }}
+        />
+      )}
+
+      {previaObs && (
+        <ConverterObsModal
+          previa={previaObs}
+          onConfirmar={converterObservacoes}
+          onClose={() => setPreviaObs(null)}
+        />
+      )}
+
+      {escolhendoAgora != null && linhasDoAgora.length > 0 && (
+        <EscolherAgoraModal
+          key={escolhendoAgora}
+          pessoa={pf.portfolio.pessoas.find(p => p.id === escolhendoAgora)?.nome ?? linhasDoAgora[0].dono}
+          linhas={linhasDoAgora}
+          onConfirmar={moverParaProximo}
+          onClose={() => setEscolhendoAgora(null)}
+        />
+      )}
     </div>
+    </SelecaoContext.Provider>
+    </CheckinContext.Provider>
+    </CriarEmLinhaContext.Provider>
+    </EscolherAgoraContext.Provider>
     </SemAgoraContext.Provider>
   );
 }

@@ -7,7 +7,10 @@ import { VinculoChip } from './VinculoChip';
 import { PrazoCell } from './PrazoCell';
 import type { Pessoa } from '../../types';
 import { GrupoCabecalho, type GrupoLista } from './GrupoCabecalho';
-import { DeclararDono, FilaSelect, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
+import { NovaTarefaEmLinha } from './NovaTarefaEmLinha';
+import { useSelecao } from './selecao';
+import { MarcarTarefa } from './MarcarTarefa';
+import { DeclararDono, FilaSelect, ParadoNaFila, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
 
 interface TarefaCardListProps {
   rows: EnrichedTaskRow[];
@@ -62,6 +65,7 @@ export function TarefaCardList({
             <section key={g.id} className="tarefa-card-grupo" aria-label={g.nome}>
               <GrupoCabecalho grupo={g} aberto={aberto} onToggle={() => onToggleGrupo(g.id)} controla={corpoId} />
               <div id={corpoId} className="tarefa-card-grupo-corpo" hidden={!aberto}>
+                {aberto && <NovaTarefaEmLinha grupo={g} />}
                 {aberto && g.linhas.map(cartao)}
               </div>
             </section>
@@ -88,6 +92,8 @@ function TarefaCard({ row, onOpen, onToggleConcluida, onFila, onDono, pessoas }:
   const concluida = normSt === 'Concluída';
   const estado = estadoDaLinha(row);
   const titulo = t.tarefa || 'sem título';
+  const selecao = useSelecao();
+  const marcada = selecao.ativa && selecao.marcadas.has(t.id);
 
   // Sem `role="button"` no cartão: ele tem select e botões dentro, e um botão
   // não pode conter outro. Quem abre pelo teclado é o TÍTULO; o toque no resto
@@ -97,10 +103,12 @@ function TarefaCard({ row, onOpen, onToggleConcluida, onFila, onDono, pessoas }:
       className="risk-card tarefa-card"
       data-tier={sinais.includes('risco_critico') ? 'critico' : undefined}
       data-tarefa-id={t.id}
-      onClick={() => onOpen(idx)}
+      data-marcada={marcada || undefined}
+      onClick={e => (selecao.ativa ? selecao.alternar(t.id, e.shiftKey) : onOpen(idx))}
     >
       {/* Concluir sem abrir o modal: é a edição que mais se faz no celular. O
           glifo é o estado — a pílula de status repetia a mesma coisa. */}
+      {selecao.ativa ? <span className="tarefa-card-marcar"><MarcarTarefa id={t.id} titulo={titulo} /></span> : (
       <button
         className="done-btn"
         data-estado={estado}
@@ -113,6 +121,7 @@ function TarefaCard({ row, onOpen, onToggleConcluida, onFila, onDono, pessoas }:
         <GlifoEstadoTarefa estado={estado} />
         <span className="sr-only">{normSt}</span>
       </button>
+      )}
 
       <div className="tarefa-card-corpo">
         <button
@@ -124,9 +133,15 @@ function TarefaCard({ row, onOpen, onToggleConcluida, onFila, onDono, pessoas }:
         >
           {t.tarefa || '(sem título)'}
         </button>
+        {t.quem_aguarda?.trim() && normSt !== 'Concluída' && normSt !== 'Cancelada' && (
+          <span className="tarefa-aguarda">
+            <span className="tarefa-aguarda-rotulo">Aguarda</span> {t.quem_aguarda}
+          </span>
+        )}
 
         <div className="tarefa-card-meta">
           <FilaSelect row={row} onFila={onFila} />
+          <ParadoNaFila row={row} />
           <PrazoCell prazo={t.prazo} atrasada={atrasada} rotina={!!vinculo?.rotina} venceEm={venceEmDias} />
           <AnexosBadge quantidade={t.anexos?.length ?? 0} />
           <span className="tarefa-card-dono">

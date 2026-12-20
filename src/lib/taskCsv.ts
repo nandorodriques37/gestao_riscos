@@ -25,6 +25,8 @@ const COLUNAS: [string, Valor][] = [
   ['Responsável', r => r.dono],
   ['Prazo', r => r.task.prazo ?? ''],
   ['Atrasada', r => (r.atrasada ? 'sim' : '')],
+  ['Quem aguarda', r => r.task.quem_aguarda ?? ''],
+  ['Origem', r => r.task.origem ?? ''],
   ['Observações', r => r.task.obs],
 ];
 

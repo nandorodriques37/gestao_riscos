@@ -158,3 +158,36 @@ describe('fila de execução — Agora, no máximo 3 por pessoa', () => {
     expect(r.status).toBe('ok');
   });
 });
+
+describe('fila_desde — há quanto tempo na fila atual', () => {
+  const ANTIGO = '2026-01-10T12:00:00.000Z';
+
+  async function envelhecer(id: string) {
+    await sql('update tasks set fila_desde = $1 where id = $2', [ANTIGO, id]);
+  }
+
+  it('nasce com o instante da criação', async () => {
+    const t = await createTask(sql, { tarefa: 'relógio' });
+    expect(t.fila_desde).toBeTruthy();
+    expect(Date.now() - Date.parse(t.fila_desde!)).toBeLessThan(60_000);
+  });
+
+  it('trocar de fila zera; regravar a mesma fila ou outro campo, não', async () => {
+    const t = await createTask(sql, { tarefa: 'parada', fila: 'proximo' });
+    await envelhecer(t.id);
+    const mesma = await updateTaskById(sql, t.id, { fila: 'proximo', obs: 'x' });
+    expect(mesma.status === 'ok' && mesma.task.fila_desde).toBe(ANTIGO);
+    const outro = await updateTaskById(sql, t.id, { detalhes: 'y' });
+    expect(outro.status === 'ok' && outro.task.fila_desde).toBe(ANTIGO);
+    const trocou = await updateTaskById(sql, t.id, { fila: 'depois' });
+    expect(trocou.status === 'ok' && trocou.task.fila_desde).not.toBe(ANTIGO);
+  });
+
+  it('linha de antes da coluna recebe a última gravação, nunca "agora"', async () => {
+    const t = await createTask(sql, { tarefa: 'legada' });
+    await sql('update tasks set fila_desde = null, updated_at = $1 where id = $2', [ANTIGO, t.id]);
+    await ensureTasksSchema(sql);
+    const [linha] = await sql('select fila_desde from tasks where id = $1', [t.id]);
+    expect(new Date(linha.fila_desde as string).toISOString()).toBe(ANTIGO);
+  });
+});

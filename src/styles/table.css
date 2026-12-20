@@ -1130,3 +1130,123 @@ tr[data-encerrada] .tarefa-titulo {
 .tarefa-cell-corpo .declarar-dono {
   margin-left: var(--sp-2);
 }
+
+/* Agrupada por frente, o cabeçalho do grupo já diz o tipo. */
+.tarefas-table-wrap[data-por-frente] .tarefa-sobrelinha {
+  display: none;
+}
+
+/* ---------- Nova tarefa em linha (topo de cada grupo) ---------- */
+.nova-em-linha-tr td {
+  padding: var(--sp-1) var(--sp-3);
+  border-bottom: 1px solid var(--line-hairline);
+}
+
+.nova-em-linha-abrir {
+  min-height: max(28px, var(--tap-min));
+  padding: 0 var(--sp-2);
+  border: 0;
+  background: transparent;
+  color: var(--brand-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+
+.nova-em-linha-abrir:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.nova-em-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) 0;
+}
+
+.nova-em-linha-titulo {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: max(32px, var(--tap-min));
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-control);
+  background: var(--bg-surface);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: var(--fs-field);
+}
+
+.nova-em-linha-prazo {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.nova-em-linha-prazo button {
+  min-height: max(28px, var(--tap-min));
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-full);
+  background: var(--bg-surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+
+.nova-em-linha-prazo button[aria-pressed='true'] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--brand-ink);
+}
+
+.nova-em-linha-data,
+.nova-em-linha-dono {
+  min-height: max(28px, var(--tap-min));
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-control);
+  background: var(--bg-surface);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: var(--fs-field);
+}
+
+.nova-em-linha-criar {
+  min-height: max(32px, var(--tap-min));
+}
+
+.nova-em-linha-fechar {
+  min-width: max(28px, var(--tap-min));
+  min-height: max(28px, var(--tap-min));
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: var(--fs-lg);
+  cursor: pointer;
+}
+
+.nova-em-linha-erro {
+  flex-basis: 100%;
+  color: var(--alerta-texto);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+/* Nos cartões do celular, o mesmo bloco entre o cabeçalho e o primeiro cartão. */
+.tarefa-card-grupo-corpo > .nova-em-linha,
+.tarefa-card-grupo-corpo > .nova-em-linha-abrir {
+  margin: var(--sp-1) var(--sp-2);
+}
+
+/* Barra da Semana: só o alternador e a frase do que a vista mostra. */
+.semana-barra .filter-count {
+  margin-left: auto;
+}

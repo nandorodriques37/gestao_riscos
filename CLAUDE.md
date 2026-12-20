@@ -336,6 +336,100 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   rótulo. Tipos do filtro casam por `chaveDoNome` (`tiposDoRecorte`, só os que
   têm linha na situação). No painel de pessoas, a caixa SOMA e o NOME escolhe só
   aquela pessoa; "Minhas" fica na barra.
+- **Fase 3 de Tarefas, Lote A (12/2026):**
+  - **Aviso ao concluir mitigação** (`lib/efeitoConclusao.ts`): o snackbar de
+    "Concluída" diz o que muda no risco — "Era a última aberta: X fica pronto
+    para fechar", "X ainda tem N mitigações abertas" ou "X só muda quando a
+    iniciativa Y concluir" — simulando a conclusão sobre `estadoTratamento`, a
+    MESMA régua da Fila de decisão. Risco aceito ou já fechado não avisa. Com
+    aviso o snackbar dura 10 s.
+  - **Agrupar por frente** (Lista e Quadro): frente é o `tipo`, casado por
+    `chaveDoNome` (`lib/agrupamentoFrente.ts`), nome pela grafia da maioria,
+    "Sem frente" no fim. Arrastar no Quadro grava `tipo`; "+ Adicionar" da
+    coluna nasce com ele. Agrupada por frente, a sobrelinha do tipo some.
+  - **Escolher 3** (`EscolherAgoraModal`, aberto por `EscolherAgoraContext`):
+    só no cabeçalho de pessoa ACIMA do limite. Pré-marca as 3 primeiras de
+    `compararNaFaixa`, não deixa marcar uma quarta e move o resto para Próximo
+    uma por uma por `gravarJa` (a recusa de uma não desfaz as outras). Em
+    produção, 12/2026, ninguém passava do limite: o excesso só entra por fora
+    da API (semeadura, SQL direto). O botão fica acima do `::after` esticado
+    do nome da faixa (`z-index`), senão o clique recolhia o grupo.
+- **Fase 3 de Tarefas, Lote B (12/2026):**
+  - **Minha semana** (`lib/minhaSemana.ts`): terceira vista (Semana · Lista ·
+    Quadro), só para quem tem ficha (`pessoaDoAutor`). Três seções da pessoa:
+    Agora (aparece mesmo vazia), Atrasadas, Vence em 7 dias — uma linha numa
+    seção só, o Agora vence, pelas réguas da Lista (`atrasada`, `sinais`).
+    Sem KPIs, sem Triagem, sem filtros; título "Sua semana: N tarefas, M
+    atrasadas" (a atrasada do Agora conta). É o PADRÃO de quem tem ficha e não
+    escolheu vista: por isso a chave é `riskMatrix.tasks.view.v2`, gravada só
+    no clique (a v1 era gravada a cada montagem e não distinguia escolha de
+    padrão). "Quem aguarda de mim" entra com o campo, no Lote E.
+  - **Criação em linha** (`NovaTarefaEmLinha`, `CriarEmLinhaContext`): "+ Nova
+    tarefa" no topo de cada grupo aberto, na tabela e nos cartões. Título,
+    prazo (Hoje · Sexta · +7 dias ou data) e Enter; fila, dono e frente vêm do
+    grupo (`presetDoGrupo`). Grupo que não diz o dono (fila, frente) usa a
+    ficha de quem usa o app ou pede o dono. Não aparece em Encerradas, Sem
+    dono, Atrasadas da semana nem no Agora cheio. O prazo continua
+    obrigatório. Depois de criar, o título limpa e o prazo fica.
+- **Fase 3 de Tarefas, Lote C (12/2026):**
+  - **Tempo parado** (`lib/tempoParado.ts`): `tasks.fila_desde` (só leitura
+    no cliente, fora de `TASK_FIELDS`) nasce `now()` e o PATCH o zera só
+    quando a fila MUDA (`case when fila is distinct from …` — à direita do
+    SET é o valor de antes). Linha de antes da coluna recebeu `updated_at`:
+    a conta sai por baixo, nunca inventa tempo. A linha, o cartão e o card do
+    Quadro mostram "há N dias" sob a fila a partir de 7 dias no Agora e 14 no
+    Próximo (`LIMITE_PARADO`); Depois, encerrada e rotina não contam. Não é
+    sinal de `sinaisDaTarefa`: não mexe na ordem da faixa.
+  - **Check-in de prazo** (`lib/checkinPrazo.ts`, `CheckinPrazoModal`): por
+    dono, as atrasadas (da mais velha) e as sem prazo, fora rotina, uma por
+    vez: Concluir · +1 semana · +2 semanas (contadas de HOJE) · Passar para ·
+    Manter. Sem motivo. A lista congela ao abrir; recusa do servidor fica na
+    tarefa da vez, com a mensagem dele. Entra pelo botão da Semana e pelo
+    cabeçalho da pessoa na Lista (`CheckinContext`). O último check-in fica no
+    navegador (`riskMatrix.tasks.checkin.v1`); passados 7 dias, o botão da
+    Semana fica em alerta.
+- **Fase 3 de Tarefas, Lote D (12/2026) — seleção múltipla:**
+  - "Selecionar" na barra da **Lista** (não no Quadro nem na Semana) liga o
+    modo: a frente da linha e do cartão vira caixa de marcar (`MarcarTarefa`),
+    o clique na linha marca em vez de abrir (o título continua editando),
+    Shift marca o intervalo na ordem da tela (grupos abertos) e o cabeçalho do
+    grupo ganha "Marcar N". Esc ou "Sair" desligam. Estado em `SelecaoContext`
+    (`TarefasTab/selecao.ts`); regras puras em `lib/loteTarefas.ts`.
+  - A ação vale só para as marcadas **na tela**: o filtro pode esconder uma
+    marcada, e ela não recebe nada. `BarraLote` (sticky na base da página, não
+    fixed): Mover para · Passar para · Prazo (Hoje · Sexta · +7 dias ou data +
+    "Definir") · Concluir (confirma, e avisa quando há mitigação) · Sair.
+  - **Uma ação, uma transação:** `POST /api/tasks/lote` (`api/_tasksLote.ts`,
+    rota antes do `:id` no roteador) com `{ chave, itens: [{id, version}],
+    acao }`, idempotente por `executarUmaVez`. Versão vencida → 409 e nada
+    grava; o Agora é conferido **no lote inteiro** antes de gravar a primeira
+    linha ("O Agora de X ficaria com N de 3") — tirar do Agora e concluir nunca
+    são barrados, mesmo acima do limite. Cada linha passa por `updateTaskById`
+    (mesmas regras, `fila_desde`, resumo do plano) e mitigação vai à
+    auditoria. A barra desabilita Agora e as pessoas que estourariam com o
+    motivo (`agoraNoLote`, a mesma conta); a recusa do servidor aparece na
+    barra e as marcadas ficam marcadas.
+  - `useTasks().aplicarEmLote` esvazia a fila de gravação antes (versão
+    certa), aceita as tarefas que voltam e relê a lista no 409/404.
+- **Fase 3 de Tarefas, Lote E (12/2026) — quem aguarda e origem:**
+  - `tasks.quem_aguarda` e `tasks.origem` são texto livre (`text not null
+    default ''`, criadas em `ensureColunasDeVinculo`), em `TASK_FIELDS`: o
+    modal edita na fileira do Tipo e grava pelo PATCH de sempre. A linha e o
+    cartão mostram "Aguarda X" sob o título, só em tarefa aberta (some no
+    Compacto). Busca, trecho da busca e CSV leem os dois.
+  - A Semana ganhou a seção **"Aguardam de você"**: aberta, com
+    `quem_aguarda` preenchido e fora das outras três seções; conta no título.
+    Não tem criação em linha.
+  - **Conversão das Observações:** o parser é um só, `lib/camposDaObs.ts`
+    (trechos "Quem aguarda: …" e "Origem: …" separados por `;` ou linha), lido
+    pela prévia e pelo servidor. "Mais → Preencher a partir das Observações"
+    abre `ConverterObsModal`, que congela a prévia ao abrir; o envio vai por
+    `POST /api/tasks/converter-obs` (`converterObservacoes`, em
+    `api/_tasksLote.ts`): transação idempotente, `for update`, versão mudada
+    desde a prévia → 409 e nada grava. O servidor **recalcula** sobre a linha
+    do banco, **nunca sobrescreve** campo preenchido e **não mexe nas
+    Observações**. Em 12/2026, 50 das 233 tarefas de produção tinham o que
+    converter; quem roda é o usuário, pela tela.
 - **Agora não se oferece quando vai ser recusado:** `SemAgoraContext`
   (`TarefasTab/semAgora.ts`) diz por que a tarefa não pode ir ao Agora ("cheio,
   9 de 3", "pede dono"), contando no quadro inteiro; o select da linha e o menu

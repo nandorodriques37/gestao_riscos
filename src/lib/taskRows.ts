@@ -2,6 +2,7 @@ import type { Iniciativa, Pessoa, StoredRiskRecord, StoredTask } from '../types'
 import { normTaskStatus } from './taskCalculations';
 import { computeScore, scoreTier } from './calculations';
 import { ehFila, sinaisDaTarefa, type Fila, type SinalFila } from './filaTarefas';
+import { tempoParado, type TempoParado } from './tempoParado';
 
 /**
  * De onde a linha veio, quando ela é mitigação de risco.
@@ -54,6 +55,8 @@ export interface EnrichedTaskRow {
   dono: string;
   /** Prazo vencido e trabalho ainda aberto. Rotina nunca atrasa. */
   atrasada: boolean;
+  /** "há 12 dias no Agora" quando passa do normal da fila (`tempoParado`). */
+  parado: TempoParado | null;
 }
 
 /** Iniciais do responsável (até 2 palavras) para o avatar — usado na tabela e no card. */
@@ -72,6 +75,8 @@ export interface ContextoDoQuadro {
   pessoas: Pessoa[];
   /** Injetável para o teste não depender do calendário. */
   hoje?: string;
+  /** Relógio do "há N dias na fila"; nos testes, fixo. */
+  agora?: Date;
 }
 
 const VAZIO: ContextoDoQuadro = { riscos: [], iniciativas: [], pessoas: [] };
@@ -142,6 +147,7 @@ export function buildTaskRows(
       vinculo,
       dono,
       atrasada: !rotina && aberta && !!task.prazo && task.prazo < hoje,
+      parado: tempoParado({ fila: ehFila(task.fila) ? task.fila : 'depois', fila_desde: task.fila_desde, rotina, aberta }, ctx.agora),
     };
   });
 }
