@@ -34,7 +34,9 @@ import { TarefasKanban } from './TarefasKanban';
 import { TarefaEditModal } from './TarefaEditModal';
 
 const POLL_INTERVAL = 15000;
-const COL_WIDTHS_KEY = 'riskMatrix.tasks.colWidths.v1';
+// v2: as colunas mudaram na Fase 2 (sem Tipo, Status e ×); larguras velhas
+// da Tarefa (300px) espremeriam a linha nova.
+const COL_WIDTHS_KEY = 'riskMatrix.tasks.colWidths.v2';
 // Substitui `statusFilter.v1` (pílulas de status, padrão "todos"): a aba passou
 // a abrir nas abertas. Chave nova para ninguém herdar o padrão antigo.
 const SITUACAO_KEY = 'riskMatrix.tasks.situacao.v1';
@@ -441,6 +443,13 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     return gravarJa(t.id, { fila });
   }
 
+  /** "definir prazo →" na própria linha — mesma gravação imediata, mesma recusa. */
+  async function handlePrazo(idx: number, prazo: string): Promise<boolean> {
+    const t = tasks[idx];
+    if (!t || t.prazo === prazo) return true;
+    return gravarJa(t.id, { prazo });
+  }
+
   /** "Declarar dono" na própria linha — mesma gravação imediata, mesma recusa. */
   async function handleDono(idx: number, pessoaId: string): Promise<boolean> {
     const t = tasks[idx];
@@ -532,13 +541,6 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     });
   }
 
-  async function handleDeleteRow(idx: number) {
-    const t = tasks[idx];
-    if (!t) return;
-    if (!(await confirmarExclusao(idx))) return;
-    if (editingId === t.id) setEditingId(null);
-    await deleteTaskById(t.id);
-  }
 
   // Abre o modal com RASCUNHO. A linha só nasce no banco em `handleCriar`,
   // quando a pessoa confirma: criar antes deixava uma tarefa vazia para trás
@@ -754,7 +756,6 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               onSort={handleSort}
               onOpenEdit={handleOpenEdit}
               onToggleConcluida={handleToggleConcluida}
-              onDeleteRow={handleDeleteRow}
               emptyMessage={emptyMessage}
               emptyHint={emptyHint}
               density={density}
@@ -764,6 +765,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               onToggleGrupo={handleToggleGrupo}
               onFila={handleFila}
               onDono={handleDono}
+              onPrazo={handlePrazo}
               pessoas={pf.portfolio.pessoas}
             />
           )}

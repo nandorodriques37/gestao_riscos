@@ -12,14 +12,16 @@
 
 /* ---------- Troca de fila na linha ---------- */
 .fila-select {
-  /* Apareça como pílula, mas continue sendo o <select> nativo. */
+  /* Chip discreto: sem borda nem fundo até o hover. Só o Agora tem cor — é a
+     única faixa que diz "isto é agora"; Próximo e Depois são o normal. Continua
+     o <select> nativo: teclado, leitor de tela e o seletor do celular. */
   appearance: auto;
   max-width: 100%;
   min-height: max(var(--sp-5), var(--tap-min));
-  padding: 0 var(--sp-2);
-  border: 1px solid var(--line-border);
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  border: 1px solid transparent;
   border-radius: var(--r-full);
-  background: var(--bg-surface);
+  background: transparent;
   color: var(--ink-2);
   font: inherit;
   font-size: var(--fs-xs);
@@ -28,7 +30,8 @@
 }
 
 .fila-select:hover {
-  border-color: var(--line-strong);
+  border-color: var(--line-border);
+  background: var(--bg-surface);
 }
 
 .fila-select[data-fila='agora'] {

@@ -7,6 +7,7 @@ import { EmptyState } from '../common/EmptyState';
 import { TarefaCardList } from './TarefaCardList';
 import { GrupoCabecalho, type GrupoLista } from './GrupoCabecalho';
 import type { AoDeclararDono, AoMudarFila } from './FilaControles';
+import type { AoDefinirPrazo } from './DefinirPrazo';
 
 interface TarefasTableProps {
   rows: EnrichedTaskRow[];
@@ -17,7 +18,6 @@ interface TarefasTableProps {
   onSort: (key: NonNullable<TaskSortKey>) => void;
   onOpenEdit: (idx: number) => void;
   onToggleConcluida: (idx: number) => void;
-  onDeleteRow: (idx: number) => void;
   emptyMessage?: string;
   emptyHint?: string;
   density: Density;
@@ -28,6 +28,8 @@ interface TarefasTableProps {
   /** Troca de fila e declaração de dono, direto na linha. */
   onFila: AoMudarFila;
   onDono: AoDeclararDono;
+  /** "definir prazo →" na célula vazia. */
+  onPrazo: AoDefinirPrazo;
   pessoas: readonly Pessoa[];
   /** ids dos grupos recolhidos. */
   fechados?: readonly string[];
@@ -53,9 +55,9 @@ function startColResize(e: React.MouseEvent, id: string, startWidth: number, onW
 }
 
 export function TarefasTable({
-  rows, colWidths, onColWidthChange, sortKey, sortDir, onSort, onOpenEdit, onToggleConcluida, onDeleteRow,
+  rows, colWidths, onColWidthChange, sortKey, sortDir, onSort, onOpenEdit, onToggleConcluida,
   emptyMessage, emptyHint, density, grupos = null, porResponsavel = false, fechados = [], onToggleGrupo = () => {},
-  onFila, onDono, pessoas,
+  onFila, onDono, onPrazo, pessoas,
 }: TarefasTableProps) {
   const isEmpty = rows.length === 0 && !!emptyMessage;
   const agrupada = grupos != null;
@@ -67,10 +69,10 @@ export function TarefasTable({
       row={row}
       onOpen={onOpenEdit}
       onToggleConcluida={onToggleConcluida}
-      onDelete={onDeleteRow}
       semResponsavel={porResponsavel}
       onFila={onFila}
       onDono={onDono}
+      onPrazo={onPrazo}
       pessoas={pessoas}
     />
   );

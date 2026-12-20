@@ -581,121 +581,90 @@ tbody tr:last-child td {
   max-width: 45%;
 }
 
-/* ---------- Tarefas agrupadas por responsável ----------
-   O cabeçalho do grupo é uma linha da tabela (<th scope="rowgroup">) com um
-   botão inteiro dentro: clicar em qualquer ponto recolhe. Fundo afundado e
-   hairline mais forte separam pessoas sem repetir a faixa azul do thead a
-   cada grupo — repetir pesa mais que informa (mesma decisão de Iniciativas). */
+/* ---------- Tarefas agrupadas (por fila ou por pessoa) ----------
+   O cabeçalho do grupo é uma linha da tabela (<th scope="rowgroup">) com o
+   `FaixaGrupo` dentro — o mesmo agrupamento do Painel, de Iniciativas e de
+   Riscos. A célula só dá o respiro; a faixa traz fundo, borda e a barra
+   lateral na cor do estado. */
 .risk-table .grupo-linha th {
-  padding: 0;
-  background: var(--bg-sunken);
-  border-top: 1px solid var(--line-strong);
-  border-bottom: 1px solid var(--line-hairline);
+  padding: var(--sp-3) var(--sp-2) var(--sp-1);
+  background: var(--bg-surface);
+  border-bottom: 0;
   text-align: left;
   font-weight: inherit;
+  white-space: normal;
 }
 
-.risk-table tbody.grupo-tbody:first-of-type .grupo-linha th {
-  border-top: 0;
+/* A faixa inteira recolhe: o botão do nome se estica sobre ela (::after). */
+.grupo-faixa {
+  position: relative;
 }
 
-.grupo-cabecalho {
-  width: 100%;
-  min-height: max(40px, var(--tap-min));
-  display: flex;
+.grupo-faixa:hover {
+  background: var(--bg-hover);
+}
+
+.grupo-toggle {
+  display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--sp-2) var(--sp-3);
-  padding: var(--sp-2) var(--sp-3);
+  gap: var(--sp-2);
+  padding: 0;
   border: 0;
   background: transparent;
-  color: var(--ink-1);
+  color: inherit;
   font: inherit;
-  font-size: var(--fs-sm);
   text-align: left;
   cursor: pointer;
 }
 
-.grupo-cabecalho:hover {
-  background: var(--bg-hover);
+.grupo-toggle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.grupo-toggle:focus-visible {
+  outline: none;
+}
+
+.grupo-toggle:focus-visible::after {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .grupo-seta {
   width: var(--sp-3);
   color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 
-.grupo-avatar {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-full);
-  background: var(--brand-soft);
-  color: var(--brand-text);
+/* Iniciais no círculo da faixa: texto em tinta, não na cor da camada — o
+   âmbar do trabalho não passa como texto. Sem dono, laranja de texto. */
+.grupo-iniciais {
+  font-family: var(--font-sans);
   font-size: var(--fs-3xs);
   font-weight: var(--fw-bold);
   letter-spacing: var(--tracking-rotulo);
+  color: var(--ink-2);
 }
 
-.grupo-nome {
-  font-weight: var(--fw-bold);
-  min-width: 0;
+.faixa-grupo[data-cor='alerta'] .grupo-iniciais {
+  color: var(--alerta-texto);
 }
 
-/* "Sem dono" é elo partido — o único lugar do cabeçalho que leva coral. */
-.grupo-nome[data-sem-dono] {
-  color: var(--coral-texto);
-}
-
-.grupo-avatar[data-sem-dono] {
-  background: var(--bg-surface);
-  color: var(--coral-texto);
-  box-shadow: inset 0 0 0 1px currentColor;
-}
-
-.grupo-qtd {
-  color: var(--ink-3);
-  font-size: var(--fs-xs);
+.grupo-direita {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2);
 }
 
 .grupo-alertas {
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--sp-1);
-}
-
-.grupo-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  margin-left: auto;
-  min-width: 0;
-}
-
-.grupo-status-barra {
-  display: flex;
-  gap: var(--viz-gap);
-  width: 96px;
-  height: 6px;
-  border-radius: var(--r-xs);
-  overflow: hidden;
-}
-
-.grupo-status-barra > span {
-  min-width: 2px;
-  background: var(--c);
-}
-
-.grupo-status-barra > [data-status='fazer'] { --c: var(--ink-4); }
-.grupo-status-barra > [data-status='andamento'] { --c: var(--badge-atencao); }
-.grupo-status-barra > [data-status='concluida'] { --c: var(--badge-ok); }
-
-.grupo-status-legenda {
-  color: var(--ink-3);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
 }
 
 .tarefa-cell {
@@ -795,4 +764,175 @@ tr[data-tier='null'] { --c: var(--tier-null); }
 .anexos-badge svg {
   display: block;
   flex: none;
+}
+
+/* ---------- Linha da tarefa (Fase 2) ----------
+   Concluir · Tarefa (tipo em sobrelinha, título, uma linha de detalhe) · Fila
+   · Prazo · Responsável. O estado é o glifo do botão de concluir. */
+
+/* Botão de concluir com o glifo do estado: sem círculo próprio — o glifo já é
+   a forma. No hover o anel verde diz o que o clique faz. */
+.done-btn[data-estado] {
+  border-color: transparent;
+  background: transparent;
+}
+
+.done-btn[data-estado]:hover,
+.done-btn[data-estado][aria-pressed='true']:hover {
+  border-color: var(--success);
+  background: color-mix(in oklab, var(--success) 10%, transparent);
+}
+
+.done-btn[data-estado][aria-pressed='true'] {
+  border-color: transparent;
+  background: transparent;
+}
+
+.done-btn[data-estado] .estado-tarefa-glifo {
+  width: 18px;
+  height: 18px;
+}
+
+/* Tipo como sobrelinha: pequeno, em caixa alta, cortado com reticências. */
+.tarefa-sobrelinha {
+  display: block;
+  line-height: 1.5;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-3xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-rotulo);
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* Com sobrelinha, as outras células descem até a linha do título: o glifo, a
+   fila e o prazo ficam na altura do que descrevem, não na do tipo. */
+.tarefas-table-wrap:not(.density-compact) tr:has(.tarefa-sobrelinha) > td:not(.tarefa-cell) {
+  padding-top: calc(var(--sp-2) + var(--fs-3xs) * 1.5);
+}
+
+/* O título é o botão de editar (teclado e leitor de tela), com cara de texto. */
+.tarefa-titulo {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-1);
+  font: inherit;
+  font-weight: var(--fw-semibold);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tarefa-titulo:hover {
+  color: var(--brand-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Compacto: o título divide a linha com os selos e cede com reticências. */
+.tarefas-table-wrap.density-compact .tarefa-cell-corpo .tarefa-titulo {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+tr[data-encerrada] .tarefa-titulo {
+  color: var(--ink-3);
+  font-weight: var(--fw-medium);
+}
+
+/* Uma linha de Detalhes, em tinta recessiva: o contexto sem abrir o modal. */
+.tarefa-detalhe {
+  display: block;
+  max-width: 100%;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-regular);
+  color: var(--ink-3);
+}
+
+.tarefas-table-wrap.density-compact .tarefa-detalhe,
+.tarefas-table-wrap.density-compact .tarefa-sobrelinha {
+  display: none;
+}
+
+/* "definir prazo →": verbo de quem preenche, no lugar do travessão. */
+.definir-prazo {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-style: italic;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.definir-prazo:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Aberto DENTRO da célula: data em cima, atalhos embaixo. */
+.definir-prazo-aberto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.definir-prazo-data {
+  width: 100%;
+  min-height: max(28px, var(--tap-min));
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-xs);
+  background: var(--bg-surface);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: var(--fs-field);
+}
+
+.definir-prazo-atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.definir-prazo-atalhos button {
+  min-height: max(22px, var(--tap-min));
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-full);
+  background: var(--bg-surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+
+.definir-prazo-atalhos button:hover {
+  border-color: var(--brand);
+  color: var(--brand-text);
+}
+
+.definir-prazo-atalhos .definir-prazo-cancelar {
+  border-color: transparent;
+  color: var(--ink-3);
+}
+
+/* Na linha, a fila é um chip de largura fixa à esquerda: a opção desabilitada
+   "Agora — cheio, 9 de 3" alargava o <select> e desalinhava a coluna. */
+.tarefas-table-wrap .fila-select {
+  width: 100%;
+  max-width: 104px;
 }

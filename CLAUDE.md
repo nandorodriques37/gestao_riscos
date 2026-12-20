@@ -270,6 +270,25 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   - **Compacto é linha única:** título, selo de anexo e chip do risco dividem
     a linha em `.tarefa-cell-corpo` (flex com `min-width: 0`). O título não é
     mais bloco que empurra os selos para baixo.
+  - **Linha da tarefa (Fase 2, 12/2026):** colunas Concluir · Tarefa · Fila ·
+    Prazo · Responsável (`columns.ts`, larguras em `colWidths.v2`). Sem coluna
+    Status: o estado é o `GlifoEstadoTarefa` do botão de concluir (atrasada
+    vence andamento; cancelada fica no círculo vazio, com a palavra no nome
+    acessível). Tipo é sobrelinha do título, Detalhes uma linha em `--ink-3`
+    (as duas somem no Compacto). **Excluir só no modal** — o × saiu da linha.
+    O `<tr>` não é mais `role="button"` (tinha select e botões dentro): o
+    TÍTULO é o botão "Editar tarefa: X"; o clique na linha segue abrindo para
+    o mouse. Fila é chip discreto de largura fixa, só o Agora com cor.
+    Aberta sem prazo (fora rotina) mostra **"definir prazo →"**
+    (`DefinirPrazo`), que abre na própria célula, sem popover: data e atalhos
+    Hoje · Sexta · +7 dias (`lib/prazoAtalhos.ts`; "Sexta" é a próxima a
+    partir de hoje). Grava na hora por `gravarJa`, como fila e dono; digitando,
+    só grava com ano ≥ 2000 (o Chrome entrega o ano aos pedaços).
+  - **Cabeçalho do grupo é `FaixaGrupo`** (`GrupoCabecalho`), o mesmo do resto
+    do app: o botão do nome recolhe e se estica sobre a faixa; contagem na
+    pílula, vagas do Agora e alertas à direita. Cor: sem dono laranja, Agora
+    petróleo, Encerradas verde, o resto trabalho. A barra de status de um
+    segmento saiu.
 - **Recortes da aba Tarefas** (`src/lib/recorteTarefas.ts`): a aba abre em
   **Abertas** (segmentado Abertas · Encerradas · Todas, `riskMatrix.tasks.situacao.v1`;
   as pílulas de status saíram). O grupo "Encerradas" abre recolhido. Os KPIs

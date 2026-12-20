@@ -2,6 +2,7 @@ import type { GrupoDono, VagasAgora } from '../../lib/agrupamentoDono';
 import type { GrupoFila } from '../../lib/agrupamentoFila';
 import { initials } from '../../lib/taskRows';
 import { plural } from '../../lib/portfolioLabels';
+import { FaixaGrupo, type CorFaixa } from '../common/FaixaGrupo';
 
 /** Grupo da Lista: por pessoa ou por fila. O cabeçalho serve aos dois. */
 export type GrupoLista = GrupoDono | GrupoFila;
@@ -19,7 +20,10 @@ interface GrupoCabecalhoProps {
 }
 
 /**
- * Cabeçalho de um grupo da Lista — o mesmo na tabela e nos cartões do celular.
+ * Cabeçalho de um grupo da Lista — o mesmo na tabela e nos cartões do celular,
+ * e o MESMO `FaixaGrupo` do Painel, de Iniciativas e de Riscos: um agrupamento
+ * só no app. A faixa inteira recolhe (o botão do nome se estica sobre ela);
+ * vagas do Agora e alertas ficam à direita.
  *
  * O número é o de linhas NA TELA ("8 tarefas"), não o de abertas: o filtro de
  * status pode mostrar concluídas, e o cabeçalho tem de bater com o que está
@@ -27,74 +31,74 @@ interface GrupoCabecalhoProps {
  *
  * Por pessoa, o cabeçalho também diz quantas das 3 vagas do Agora ela ocupa —
  * é o número que explica por que mover mais uma tarefa para lá vai ser recusado.
+ *
+ * A barra de status de um segmento saiu: com a aba aberta em "Abertas" ela era
+ * quase sempre uma cor só, e a composição já está nas linhas.
  */
 export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabecalhoProps) {
-  const { nome, semDono, inativa, linhas, atrasadas, riscoCritico, aFazer, emAndamento, concluidas } = grupo;
+  const { nome, semDono, inativa, linhas, atrasadas, riscoCritico } = grupo;
   const porFila = ehGrupoFila(grupo);
   const agora = !porFila ? grupo.agora : null;
   const semDonoN = porFila ? grupo.semDonoN : 0;
-  const status = [
-    { chave: 'fazer', n: aFazer, rotulo: 'a fazer' },
-    { chave: 'andamento', n: emAndamento, rotulo: 'em andamento' },
-    { chave: 'concluida', n: concluidas, rotulo: concluidas === 1 ? 'concluída' : 'concluídas' },
-  ];
-  const composicao = status.filter(s => s.n > 0);
   const temPrazoAberto = linhas.some(r => (
     r.normSt !== 'Concluída' && r.normSt !== 'Cancelada' && r.task.triagem !== 'rotina' && Boolean(r.task.prazo)
   ));
+  // Sem dono é elo partido (laranja); o Agora é a faixa da marca; encerradas,
+  // entrega feita (verde). O resto é trabalho.
+  const cor: CorFaixa = semDono ? 'alerta'
+    : porFila && grupo.id === 'agora' ? 'petroleo'
+    : porFila && grupo.id === 'encerradas' ? 'objetivo'
+    : 'trabalho';
+
+  const alertas = (
+    <>
+      {atrasadas > 0 && (
+        <span className="badge tabular" data-badge="risco">{plural(atrasadas, 'atrasada', 'atrasadas')}</span>
+      )}
+      {riscoCritico > 0 && (
+        <span className="tier-chip tabular" data-tier="critico">
+          <span className="tier-dot" />
+          {riscoCritico} risco crítico
+        </span>
+      )}
+      {semDonoN > 0 && (
+        <span className="badge tabular" data-badge="risco">{semDonoN} sem dono</span>
+      )}
+      {/* "Nada atrasado" só diz algo quando há prazo para vencer: num grupo
+          sem nenhuma data o selo verde afirmava o que ninguém mediu. */}
+      {atrasadas === 0 && riscoCritico === 0 && semDonoN === 0 && temPrazoAberto && (
+        <span className="badge" data-badge="ok">Nada atrasado</span>
+      )}
+    </>
+  );
 
   return (
-    <button
-      type="button"
-      className="grupo-cabecalho"
-      aria-expanded={aberto}
-      aria-controls={controla}
-      onClick={onToggle}
-    >
-      <span className="grupo-seta" aria-hidden="true">{aberto ? '▾' : '▸'}</span>
-      {!porFila && (
-        <span className="grupo-avatar" data-sem-dono={semDono || undefined} aria-hidden="true">
-          {semDono ? '?' : initials(nome)}
+    <FaixaGrupo
+      className="grupo-faixa"
+      cor={cor}
+      // Por pessoa, as iniciais no círculo; por fila, o ponto na cor da faixa.
+      icone={porFila ? undefined : <span className="grupo-iniciais">{semDono ? '?' : initials(nome)}</span>}
+      titulo={(
+        <button
+          type="button"
+          className="grupo-toggle"
+          aria-expanded={aberto}
+          aria-controls={controla}
+          onClick={onToggle}
+        >
+          <span className="grupo-seta" aria-hidden="true">{aberto ? '▾' : '▸'}</span>
+          {nome}
+        </button>
+      )}
+      contagem={plural(linhas.length, 'tarefa', 'tarefas')}
+      direita={(
+        <span className="grupo-direita">
+          {inativa && <span className="badge" data-badge="neutro">inativa</span>}
+          {agora && <VagasDoAgora vagas={agora} />}
+          <span className="grupo-alertas">{alertas}</span>
         </span>
       )}
-      <span className="grupo-nome" data-sem-dono={semDono || undefined}>{nome}</span>
-      {inativa && <span className="badge" data-badge="neutro">inativa</span>}
-      <span className="grupo-qtd tabular">{plural(linhas.length, 'tarefa', 'tarefas')}</span>
-      {agora && <VagasDoAgora vagas={agora} />}
-
-      <span className="grupo-alertas">
-        {atrasadas > 0 && (
-          <span className="badge tabular" data-badge="risco">{plural(atrasadas, 'atrasada', 'atrasadas')}</span>
-        )}
-        {riscoCritico > 0 && (
-          <span className="tier-chip tabular" data-tier="critico">
-            <span className="tier-dot" />
-            {riscoCritico} risco crítico
-          </span>
-        )}
-        {semDonoN > 0 && (
-          <span className="badge tabular" data-badge="risco">{semDonoN} sem dono</span>
-        )}
-        {/* "Nada atrasado" só diz algo quando há prazo para vencer: num grupo
-            sem nenhuma data o selo verde afirmava o que ninguém mediu. */}
-        {atrasadas === 0 && riscoCritico === 0 && semDonoN === 0 && temPrazoAberto && (
-          <span className="badge" data-badge="ok">Nada atrasado</span>
-        )}
-      </span>
-
-      {composicao.length > 0 && (
-        <span className="grupo-status">
-          <span className="grupo-status-barra" aria-hidden="true">
-            {composicao.map(s => (
-              <span key={s.chave} data-status={s.chave} style={{ flexGrow: s.n }} />
-            ))}
-          </span>
-          <span className="grupo-status-legenda tabular">
-            {composicao.map(s => `${s.n} ${s.rotulo}`).join(' · ')}
-          </span>
-        </span>
-      )}
-    </button>
+    />
   );
 }
 

@@ -40,9 +40,13 @@ interface TabelaProps {
   rows?: typeof ROWS;
   onFila?: (idx: number, fila: Fila) => void | Promise<unknown>;
   onDono?: (idx: number, pessoaId: string) => void | Promise<unknown>;
+  onPrazo?: (idx: number, prazo: string) => void | Promise<unknown>;
+  onOpenEdit?: (idx: number) => void;
 }
 
-function Tabela({ agrupada = false, porFila = false, rows = ROWS, onFila = nada, onDono = nada }: TabelaProps) {
+function Tabela({
+  agrupada = false, porFila = false, rows = ROWS, onFila = nada, onDono = nada, onPrazo = nada, onOpenEdit = nada,
+}: TabelaProps) {
   const [fechados, setFechados] = useState<string[]>([]);
   const grupos = agrupada ? agruparPorDono(rows, PESSOAS, rows) : porFila ? agruparListaPorFila(rows) : null;
   return (
@@ -53,9 +57,9 @@ function Tabela({ agrupada = false, porFila = false, rows = ROWS, onFila = nada,
       sortKey="fila"
       sortDir="asc"
       onSort={nada}
-      onOpenEdit={nada}
+      onOpenEdit={onOpenEdit}
       onToggleConcluida={nada}
-      onDeleteRow={nada}
+      onPrazo={onPrazo}
       density="compact"
       grupos={grupos}
       porResponsavel={agrupada}
@@ -71,10 +75,13 @@ function Tabela({ agrupada = false, porFila = false, rows = ROWS, onFila = nada,
 /** Só a tabela: os cartões do celular também estão no DOM. */
 const tabela = () => within(screen.getByRole('table'));
 
+/** A faixa inteira do grupo: o botão é só o nome; contagem, vagas e alertas moram ao lado. */
+const faixa = (botao: HTMLElement) => botao.closest('.faixa-grupo') as HTMLElement;
+
 describe('Lista agrupada por responsável', () => {
   it('mostra um cabeçalho por pessoa, atrasadas primeiro e "Sem dono" por último', () => {
     render(<Tabela agrupada />);
-    const grupos = tabela().getAllByRole('button', { expanded: true });
+    const grupos = tabela().getAllByRole('button', { expanded: true }).map(faixa);
     expect(grupos.map(b => b.textContent)).toEqual([
       expect.stringContaining('Hugo Braga'),
       expect.stringContaining('João Fernando'),
@@ -111,13 +118,11 @@ function linhasDe(tasks: StoredTask[]) {
 }
 
 describe('coluna Fila', () => {
-  it('troca GUT e Prioridade pela Fila, e mantém Status e Prazo', () => {
+  it('colunas: Tarefa, Fila, Prazo e Responsável — sem Tipo, Status, GUT nem ×', () => {
     render(<Tabela />);
     const cabecalhos = tabela().getAllByRole('columnheader').map(c => c.textContent?.replace(/[▲▼]/g, '').trim());
-    expect(cabecalhos).toContain('Fila');
-    expect(cabecalhos).toContain('Status');
-    expect(cabecalhos).toContain('Prazo');
-    expect(cabecalhos.join('|')).not.toMatch(/GUT|Prioridade/);
+    expect(cabecalhos.filter(Boolean)).toEqual(['Tarefa', 'Fila', 'Prazo', 'Responsável']);
+    expect(tabela().queryByRole('button', { name: /^Excluir tarefa/ })).toBeNull();
   });
 
   it('cada linha mostra a fila da tarefa num seletor', () => {
@@ -155,8 +160,8 @@ describe('coluna Fila', () => {
     render(
       <TarefasTable
         rows={rows} colWidths={{}} onColWidthChange={nada} sortKey="fila" sortDir="asc" onSort={nada}
-        onOpenEdit={onOpen} onToggleConcluida={nada} onDeleteRow={nada} density="compact"
-        onFila={nada} onDono={nada} pessoas={PESSOAS}
+        onOpenEdit={onOpen} onToggleConcluida={nada} density="compact"
+        onFila={nada} onDono={nada} onPrazo={nada} pessoas={PESSOAS}
       />,
     );
     fireEvent.click(tabela().getByRole('combobox', { name: 'Fila de: X' }));
@@ -202,7 +207,7 @@ describe('Lista agrupada por fila', () => {
 
   it('seções Agora · Próximo · Depois, com a contagem na tela, e as encerradas no fim', () => {
     render(<Tabela porFila rows={rows()} />);
-    const cabecalhos = tabela().getAllByRole('button', { expanded: true }).map(b => b.textContent ?? '');
+    const cabecalhos = tabela().getAllByRole('button', { expanded: true }).map(b => faixa(b).textContent ?? '');
     expect(cabecalhos).toEqual([
       expect.stringContaining('Agora'),
       expect.stringContaining('Próximo'),
@@ -253,8 +258,8 @@ describe('cabeçalho por pessoa — vagas do Agora', () => {
       tarefa({ id: 'd', dono_id: 'p2', fila: 'agora' }),
     ]);
     render(<Tabela agrupada rows={parcial} />);
-    const joao = tabela().getByRole('button', { name: /João Fernando/ });
-    const hugo = tabela().getByRole('button', { name: /Hugo Braga/ });
+    const joao = faixa(tabela().getByRole('button', { name: /João Fernando/ }));
+    const hugo = faixa(tabela().getByRole('button', { name: /Hugo Braga/ }));
     expect(within(joao).getByLabelText('Agora: 1 de 3 vagas ocupadas').textContent).toContain('▪▫▫');
     expect(within(joao).getByLabelText('Agora: 1 de 3 vagas ocupadas').textContent).toContain('1 de 3');
     expect(within(hugo).getByLabelText('Agora cheio: 3 de 3').textContent).toContain('cheio');
@@ -263,8 +268,84 @@ describe('cabeçalho por pessoa — vagas do Agora', () => {
   it('o grupo "Sem dono" não tem vaga, e a declaração de dono mora na célula da tarefa', () => {
     const rows = linhasDe([tarefa({ id: 'a', tarefa: 'Órfã', dono_id: null })]);
     render(<Tabela agrupada rows={rows} />);
-    const grupo = tabela().getByRole('button', { name: /Sem dono/ });
+    const grupo = faixa(tabela().getByRole('button', { name: /Sem dono/ }));
     expect(within(grupo).queryByLabelText(/Agora/)).toBeNull();
     expect(tabela().getByRole('combobox', { name: 'Declarar dono de: Órfã' })).toBeTruthy();
+  });
+});
+
+describe('linha da tarefa', () => {
+  it('o botão de concluir mostra o estado pela forma: atrasada vence andamento', () => {
+    const rows = linhasDe([
+      tarefa({ id: 'a', tarefa: 'Em curso', dono_id: 'p1', status: 'Em andamento', prazo: '2026-12-31' }),
+      tarefa({ id: 'b', tarefa: 'Vencida', dono_id: 'p1', status: 'Em andamento', prazo: '2026-11-01' }),
+      tarefa({ id: 'c', tarefa: 'Feita', dono_id: 'p1', status: 'Concluída' }),
+    ]);
+    render(<Tabela rows={rows} />);
+    const estado = (nome: RegExp) => tabela().getByRole('button', { name: nome }).getAttribute('data-estado');
+    expect(estado(/Concluir tarefa: Em curso/)).toBe('em_andamento');
+    expect(estado(/Concluir tarefa: Vencida/)).toBe('atrasada');
+    expect(estado(/Reabrir tarefa: Feita/)).toBe('concluida');
+  });
+
+  it('tipo em sobrelinha e uma linha de detalhes sob o título', () => {
+    const rows = linhasDe([tarefa({ id: 'a', tarefa: 'Plano', tipo: 'Melhoria de processo', detalhes: 'Revisar a régua do CD10' })]);
+    render(<Tabela rows={rows} />);
+    expect(tabela().getByText('Melhoria de processo').className).toBe('tarefa-sobrelinha');
+    expect(tabela().getByText('Revisar a régua do CD10').className).toBe('tarefa-detalhe');
+  });
+
+  it('o título é o botão de editar, e a linha deixou de ser um botão', () => {
+    const onOpenEdit = vi.fn();
+    render(<Tabela onOpenEdit={onOpenEdit} />);
+    fireEvent.click(tabela().getByRole('button', { name: 'Editar tarefa: Plano de excessos' }));
+    expect(onOpenEdit).toHaveBeenCalledWith(0);
+    expect(onOpenEdit).toHaveBeenCalledTimes(1);
+    expect(tabela().getAllByRole('row').some(r => r.getAttribute('role') === 'button')).toBe(false);
+  });
+});
+
+describe('definir prazo na linha', () => {
+  it('só a aberta sem prazo oferece; a encerrada e a que já tem prazo não', () => {
+    const rows = linhasDe([
+      tarefa({ id: 'a', tarefa: 'Sem data', dono_id: 'p1' }),
+      tarefa({ id: 'b', tarefa: 'Com data', dono_id: 'p1', prazo: '2026-12-31' }),
+      tarefa({ id: 'c', tarefa: 'Encerrada', dono_id: 'p1', status: 'Concluída' }),
+    ]);
+    render(<Tabela rows={rows} />);
+    expect(tabela().getByRole('button', { name: 'Definir prazo de: Sem data' })).toBeTruthy();
+    expect(tabela().queryByRole('button', { name: 'Definir prazo de: Com data' })).toBeNull();
+    expect(tabela().queryByRole('button', { name: 'Definir prazo de: Encerrada' })).toBeNull();
+  });
+
+  it('abre na célula e o atalho grava a data sem abrir o modal', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 16, 10)); // quarta
+    try {
+      const onPrazo = vi.fn();
+      const onOpenEdit = vi.fn();
+      const rows = linhasDe([tarefa({ id: 'a', tarefa: 'Sem data', dono_id: 'p1' })]);
+      render(<Tabela rows={rows} onPrazo={onPrazo} onOpenEdit={onOpenEdit} />);
+      fireEvent.click(tabela().getByRole('button', { name: 'Definir prazo de: Sem data' }));
+      const grupo = tabela().getByRole('group', { name: 'Prazo de: Sem data' });
+      expect(within(grupo).getByLabelText('Prazo de Sem data')).toBeTruthy();
+      fireEvent.click(within(grupo).getByRole('button', { name: 'Sexta' }));
+      expect(onPrazo).toHaveBeenCalledWith(0, '2026-12-18');
+      expect(onOpenEdit).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('digitar a data só grava com o ano inteiro', () => {
+    const onPrazo = vi.fn();
+    const rows = linhasDe([tarefa({ id: 'a', tarefa: 'Sem data', dono_id: 'p1' })]);
+    render(<Tabela rows={rows} onPrazo={onPrazo} />);
+    fireEvent.click(tabela().getByRole('button', { name: 'Definir prazo de: Sem data' }));
+    const campo = tabela().getByLabelText('Prazo de Sem data');
+    fireEvent.change(campo, { target: { value: '0202-12-18' } });
+    expect(onPrazo).not.toHaveBeenCalled();
+    fireEvent.change(campo, { target: { value: '2026-12-18' } });
+    expect(onPrazo).toHaveBeenCalledWith(0, '2026-12-18');
   });
 });
