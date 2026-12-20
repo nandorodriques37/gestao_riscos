@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { StoredTask } from '../types';
 import { buildTaskRows } from './taskRows';
-import { mesmoTipo, naSituacao, noRecorteKpi, tiposDoRecorte } from './recorteTarefas';
+import { comTipoEscolhido, mesmoTipo, naSituacao, noRecorteKpi, tiposDoRecorte } from './recorteTarefas';
 
 function tarefa(p: Partial<StoredTask> = {}): StoredTask {
   return {
@@ -84,5 +84,15 @@ describe('tiposDoRecorte', () => {
     expect(mesmoTipo('MELHORIA', 'Melhoria')).toBe(true);
     expect(mesmoTipo('Analise', 'Análise')).toBe(true);
     expect(mesmoTipo(null, 'Melhoria')).toBe(false);
+  });
+});
+
+describe('comTipoEscolhido', () => {
+  it('mantém o tipo que filtra mesmo sem linha na situação', () => {
+    expect(comTipoEscolhido(['Bug'], 'Melhoria')).toEqual(['Bug', 'Melhoria']);
+  });
+  it('não duplica por grafia nem mexe em "Todos"', () => {
+    expect(comTipoEscolhido(['Melhoria'], 'MELHORIA')).toEqual(['Melhoria']);
+    expect(comTipoEscolhido(['Bug'], 'Todos')).toEqual(['Bug']);
   });
 });

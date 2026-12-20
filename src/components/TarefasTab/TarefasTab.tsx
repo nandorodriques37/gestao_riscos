@@ -24,7 +24,7 @@ import { plural } from '../../lib/portfolioLabels';
 import { saudeTrabalho, semDonoEmRiscoCritico } from '../../lib/portfolioMetrics';
 import { computeScore } from '../../lib/calculations';
 import {
-  SITUACOES, mesmoTipo, naSituacao, noRecorteKpi, tiposDoRecorte,
+  SITUACOES, comTipoEscolhido, mesmoTipo, naSituacao, noRecorteKpi, tiposDoRecorte,
   type RecorteKpi, type Situacao,
 } from '../../lib/recorteTarefas';
 import { TarefasFilterBar } from './TarefasFilterBar';
@@ -237,11 +237,11 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   const atrasadas = useMemo(() => rows.filter(r => r.atrasada).length, [rows]);
 
   // Modal: todos os tipos já usados, sem grafias repetidas. Filtro: só os que
-  // têm linha na situação escolhida.
+  // têm linha na situação escolhida — mais o que está filtrando agora.
   const tipoOptions = useMemo(() => tiposDoRecorte(rows), [rows]);
   const tipoFiltroOptions = useMemo(
-    () => tiposDoRecorte(rows.filter(r => naSituacao(r, situacao))),
-    [rows, situacao],
+    () => comTipoEscolhido(tiposDoRecorte(rows.filter(r => naSituacao(r, situacao))), tipoFilter),
+    [rows, situacao, tipoFilter],
   );
   // A lista de sugestão passa a ser o cadastro de pessoas, não os nomes que
   // por acaso já aparecem no quadro: é assim que se para de criar ficha nova

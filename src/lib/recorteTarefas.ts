@@ -58,6 +58,17 @@ export function tiposDoRecorte(rows: readonly Pick<EnrichedTaskRow, 'task'>[]): 
   return escolhidas.sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
+/**
+ * As opções do filtro com o tipo escolhido garantido entre elas. Trocar de
+ * situação pode tirar da lista o tipo que está filtrando ("Melhoria" só tem
+ * linha aberta); sem ele, o select aparecia em branco e a lista vazia, sem
+ * dizer por quê. O filtro continua valendo e continua à vista.
+ */
+export function comTipoEscolhido(opcoes: readonly string[], escolhido: string): string[] {
+  if (escolhido === 'Todos' || !escolhido.trim() || opcoes.some(o => mesmoTipo(o, escolhido))) return [...opcoes];
+  return [...opcoes, escolhido].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+
 /** O filtro de tipo casa pela mesma chave da lista: escolher "Melhoria" traz "MELHORIA". */
 export function mesmoTipo(a: string | null | undefined, b: string): boolean {
   return chaveDoNome((a ?? '').trim()) === chaveDoNome(b.trim());
