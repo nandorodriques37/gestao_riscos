@@ -11,6 +11,10 @@ import { efeitoDaConclusao, textoDoEfeito } from '../../lib/efeitoConclusao';
 import { SEM_DONO, agruparPorDono, grupoDaLinha, opcoesDeDono, pessoaDoAutor } from '../../lib/agrupamentoDono';
 import { agruparListaPorFila, compararNaFaixa, compararPorFila } from '../../lib/agrupamentoFila';
 import { EscolherAgoraModal } from './EscolherAgoraModal';
+import { montarSemana, tituloDaSemana } from '../../lib/minhaSemana';
+import { CriarEmLinhaContext, type CriarEmLinha, type PresetRapido } from './criarEmLinha';
+import { AlternarVista } from './TarefasFilterBar';
+import type { GrupoLista } from './GrupoCabecalho';
 import { EscolherAgoraContext } from './escolherAgora';
 import { LIMITE_AGORA, contagemNoAgora, ehFila, podeIrParaAgora, type Fila } from '../../lib/filaTarefas';
 import { SemAgoraContext } from './semAgora';
@@ -32,9 +36,9 @@ import {
   SITUACOES, comTipoEscolhido, mesmoTipo, naSituacao, noRecorteKpi, tiposDoRecorte,
   type RecorteKpi, type Situacao,
 } from '../../lib/recorteTarefas';
-import { TarefasFilterBar } from './TarefasFilterBar';
 import { FaixaTriagem } from '../TriagemTab/FaixaTriagem';
 import { TarefasTable } from './TarefasTable';
+import { TarefasFilterBar } from './TarefasFilterBar';
 import { TarefasKanban } from './TarefasKanban';
 import { TarefaEditModal } from './TarefaEditModal';
 
@@ -45,7 +49,20 @@ const COL_WIDTHS_KEY = 'riskMatrix.tasks.colWidths.v2';
 // Substitui `statusFilter.v1` (pílulas de status, padrão "todos"): a aba passou
 // a abrir nas abertas. Chave nova para ninguém herdar o padrão antigo.
 const SITUACAO_KEY = 'riskMatrix.tasks.situacao.v1';
-const VIEW_KEY = 'riskMatrix.tasks.view.v1';
+// v2: a v1 era gravada a cada montagem, então não dava para distinguir quem
+// escolheu "Lista" de quem só nunca mudou — e a Semana virou o padrão de quem
+// tem ficha.
+const VIEW_KEY = 'riskMatrix.tasks.view.v2';
+
+function lerVistaEscolhida(): TaskView | null {
+  try {
+    const raw = localStorage.getItem(VIEW_KEY);
+    const v: unknown = raw ? JSON.parse(raw) : null;
+    return typeof v === 'string' && (TASK_VIEWS as readonly string[]).includes(v) ? v as TaskView : null;
+  } catch {
+    return null;
+  }
+}
 const GROUP_BY_KEY = 'riskMatrix.tasks.groupBy.v1';
 // v2: o padrão da Lista passou a ser agrupar por fila. Chave nova para quem
 // tinha "Sem grupo" gravado não herdar um padrão que nunca escolheu.
@@ -164,7 +181,9 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [colWidths, setColWidths] = useState(() => readColWidths(COL_WIDTHS_KEY));
   const [density, setDensity] = useState<Density>(() => readDensity(DENSITY_KEY));
-  const [view, setView] = useState<TaskView>(() => readEnumPref(VIEW_KEY, TASK_VIEWS, 'lista'));
+  // Só o que a pessoa escolheu; sem escolha, o padrão depende de ela ter ficha
+  // (ver `view`, abaixo de `autorId`).
+  const [vistaEscolhida, setVistaEscolhida] = useState<TaskView | null>(lerVistaEscolhida);
   const [groupBy, setGroupBy] = useState<KanbanGroupBy>(
     () => readEnumPref(GROUP_BY_KEY, KANBAN_GROUP_BYS, 'fila'),
   );
@@ -204,7 +223,6 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   }, [colWidths]);
 
   useEffect(() => { writePref(SITUACAO_KEY, situacao); }, [situacao]);
-  useEffect(() => { writePref(VIEW_KEY, view); }, [view]);
   useEffect(() => { writePref(GROUP_BY_KEY, groupBy); }, [groupBy]);
   useEffect(() => { writePref(LIST_GROUP_BY_KEY, listGroupBy); }, [listGroupBy]);
   useEffect(() => { writePref(VINCULO_KEY, vinculoFilter); }, [vinculoFilter]);
@@ -273,6 +291,12 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
 
   const pessoaOptions = useMemo(() => opcoesDeDono(rows, pf.portfolio.pessoas), [rows, pf.portfolio.pessoas]);
   const autorId = useMemo(() => pessoaDoAutor(autor, pf.portfolio.pessoas)?.id ?? null, [autor, pf.portfolio.pessoas]);
+  // Semana é padrão para quem tem ficha; sem ficha não há "minhas", e a
+  // escolha gravada de Semana cai na Lista.
+  const view: TaskView = vistaEscolhida === 'semana' && !autorId ? 'lista'
+    : vistaEscolhida ?? (autorId ? 'semana' : 'lista');
+  const setView = (v: TaskView) => { setVistaEscolhida(v); writePref(VIEW_KEY, v); };
+  const semana = useMemo(() => (autorId ? montarSemana(rows, autorId) : []), [rows, autorId]);
   // Ficha mesclada ou excluída sai do recorte: filtrar por ela esvaziaria a
   // tela sem nada à vista que explique.
   const pessoasNoFiltro = useMemo(() => {
@@ -458,6 +482,40 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     }
     return falhas;
   }
+
+  // Criação em linha (topo de cada grupo): o grupo diz fila, dono e frente.
+  // Agora cheio, Encerradas, Sem dono e Atrasadas não oferecem — o servidor
+  // recusaria, ou a tarefa nasceria fora do grupo onde foi pedida.
+  function presetDoGrupo(g: GrupoLista): PresetRapido | null {
+    let preset: PresetRapido | null = null;
+    if ('tipoGrupo' in g && g.tipoGrupo === 'fila') {
+      preset = g.id === 'encerradas' ? null : { fila: g.id, dono_id: autorId, tipo: '' };
+    } else if ('tipoGrupo' in g && g.tipoGrupo === 'frente') {
+      preset = { fila: 'depois', dono_id: autorId, tipo: g.id === SEM_FRENTE ? '' : g.nome };
+    } else if ('tipoGrupo' in g && g.tipoGrupo === 'semana') {
+      preset = g.id === 'atrasadas' ? null
+        : { fila: g.id === 'agora' ? 'agora' : 'proximo', dono_id: g.donoId, tipo: '' };
+    } else {
+      preset = g.semDono ? null : { fila: 'depois', dono_id: g.id, tipo: '' };
+    }
+    if (preset?.fila === 'agora' && preset.dono_id && !podeIrParaAgora(tasks, preset.dono_id).ok) return null;
+    return preset;
+  }
+
+  async function criarRapido(preset: PresetRapido, titulo: string, prazo: string, donoId: string): Promise<string | null> {
+    try {
+      await addTask({ ...TAREFA_EM_BRANCO, tipo: preset.tipo, fila: preset.fila, tarefa: titulo, prazo, dono_id: donoId });
+      return null;
+    } catch (e) {
+      return e instanceof Error && e.message ? e.message : 'Não foi possível criar a tarefa. Tente de novo.';
+    }
+  }
+
+  const criarEmLinha: CriarEmLinha = {
+    presetDoGrupo,
+    criar: criarRapido,
+    pessoas: pf.portfolio.pessoas.filter(p => p.ativo),
+  };
 
   async function tentarDeNovo() {
     const falha = ultimaFalha.current;
@@ -686,8 +744,12 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     const obs = new ResizeObserver(medir);
     obs.observe(barra);
     return () => obs.disconnect();
-  }, [showLoading]);
+  }, [showLoading, view]);
 
+
+  const emSemana = view === 'semana' && autorId != null;
+  const semanaRows = useMemo(() => semana.flatMap(g => g.linhas), [semana]);
+  const tituloDaVista = emSemana ? tituloDaSemana(semana) : titulo;
 
   const emptyMessage = rows.length === 0
     ? 'Nenhuma tarefa cadastrada'
@@ -701,6 +763,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   return (
     <SemAgoraContext.Provider value={motivoSemAgora}>
     <EscolherAgoraContext.Provider value={setEscolhendoAgora}>
+    <CriarEmLinhaContext.Provider value={criarEmLinha}>
     <div className="tab-page tarefas-page" ref={paginaRef}>
 
       {showLoading ? (
@@ -710,7 +773,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
           <div className="page-bar">
             <div>
               <div className="page-title">
-                {titulo.destaque ? <em>{titulo.texto}</em> : titulo.texto}
+                {tituloDaVista.destaque ? <em>{tituloDaVista.texto}</em> : tituloDaVista.texto}
               </div>
             </div>
             {/* O subtítulo repetia o KPI Abertas ("58 abertas · 28 de risco e
@@ -721,6 +784,40 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             </div>
           </div>
 
+          {/* Semana é foco: sem KPIs, sem a faixa da Triagem, sem filtros —
+              só o que é de quem usa o app. */}
+          {emSemana ? (
+            <>
+              {dialogoConfirmacao}
+              <div className="filter-row semana-barra">
+                <AlternarVista view={view} onViewChange={setView} semanaDisponivel />
+                <div className="filter-count">
+                  Agora, atrasadas e o que vence em 7 dias · só as suas
+                </div>
+              </div>
+              <TarefasTable
+                rows={semanaRows}
+                colWidths={colWidths}
+                onColWidthChange={handleColWidthChange}
+                sortKey={null}
+                sortDir={sortDir}
+                onSort={() => {}}
+                onOpenEdit={handleOpenEdit}
+                onToggleConcluida={handleToggleConcluida}
+                emptyMessage=""
+                density={density}
+                grupos={semana}
+                porResponsavel
+                fechados={gruposFechados}
+                onToggleGrupo={handleToggleGrupo}
+                onFila={handleFila}
+                onDono={handleDono}
+                onPrazo={handlePrazo}
+                pessoas={pf.portfolio.pessoas}
+              />
+            </>
+          ) : (
+          <>
           <FaixaTriagem pf={pf} />
 
           {/* Quatro números, e cada um é um caminho: clicar recorta a lista
@@ -838,6 +935,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               busca={buscaAdiada}
             />
           )}
+          </>
+          )}
         </>
       )}
 
@@ -905,6 +1004,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
         />
       )}
     </div>
+    </CriarEmLinhaContext.Provider>
     </EscolherAgoraContext.Provider>
     </SemAgoraContext.Provider>
   );

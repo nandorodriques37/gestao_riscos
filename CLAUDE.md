@@ -354,6 +354,23 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     produção, 12/2026, ninguém passava do limite: o excesso só entra por fora
     da API (semeadura, SQL direto). O botão fica acima do `::after` esticado
     do nome da faixa (`z-index`), senão o clique recolhia o grupo.
+- **Fase 3 de Tarefas, Lote B (12/2026):**
+  - **Minha semana** (`lib/minhaSemana.ts`): terceira vista (Semana · Lista ·
+    Quadro), só para quem tem ficha (`pessoaDoAutor`). Três seções da pessoa:
+    Agora (aparece mesmo vazia), Atrasadas, Vence em 7 dias — uma linha numa
+    seção só, o Agora vence, pelas réguas da Lista (`atrasada`, `sinais`).
+    Sem KPIs, sem Triagem, sem filtros; título "Sua semana: N tarefas, M
+    atrasadas" (a atrasada do Agora conta). É o PADRÃO de quem tem ficha e não
+    escolheu vista: por isso a chave é `riskMatrix.tasks.view.v2`, gravada só
+    no clique (a v1 era gravada a cada montagem e não distinguia escolha de
+    padrão). "Quem aguarda de mim" entra com o campo, no Lote E.
+  - **Criação em linha** (`NovaTarefaEmLinha`, `CriarEmLinhaContext`): "+ Nova
+    tarefa" no topo de cada grupo aberto, na tabela e nos cartões. Título,
+    prazo (Hoje · Sexta · +7 dias ou data) e Enter; fila, dono e frente vêm do
+    grupo (`presetDoGrupo`). Grupo que não diz o dono (fila, frente) usa a
+    ficha de quem usa o app ou pede o dono. Não aparece em Encerradas, Sem
+    dono, Atrasadas da semana nem no Agora cheio. O prazo continua
+    obrigatório. Depois de criar, o título limpa e o prazo fica.
 - **Agora não se oferece quando vai ser recusado:** `SemAgoraContext`
   (`TarefasTab/semAgora.ts`) diz por que a tarefa não pode ir ao Agora ("cheio,
   9 de 3", "pede dono"), contando no quadro inteiro; o select da linha e o menu

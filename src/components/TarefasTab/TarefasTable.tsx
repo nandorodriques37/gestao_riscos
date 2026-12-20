@@ -7,6 +7,7 @@ import { onActivateKey } from '../../lib/a11y';
 import { EmptyState } from '../common/EmptyState';
 import { TarefaCardList } from './TarefaCardList';
 import { GrupoCabecalho, type GrupoLista } from './GrupoCabecalho';
+import { NovaTarefaEmLinha } from './NovaTarefaEmLinha';
 import type { AoDeclararDono, AoMudarFila } from './FilaControles';
 import type { AoDefinirPrazo } from './DefinirPrazo';
 import { useEstavel } from '../../hooks/useEstavel';
@@ -149,6 +150,7 @@ export function TarefasTable({
                   <GrupoCabecalho grupo={g} aberto={aberto} onToggle={() => onToggleGrupo(g.id)} controla={corpoId} />
                 </th>
               </tr>
+              {aberto && <NovaTarefaEmLinha grupo={g} colSpan={colunas.length} />}
               {aberto && g.linhas.map(linha)}
             </tbody>
           );

@@ -6,6 +6,7 @@ import type { Pessoa, StoredRiskRecord, StoredTask } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { useTasks } from '../../hooks/useTasks';
 import { TarefasTab } from './TarefasTab';
+import { hojeISO } from '../../lib/portfolioMetrics';
 
 // Aqui o hook é o de verdade e só o `fetch` é falso: o que se confere é o
 // caminho inteiro — a tela pede, o servidor recusa com 422, a tela volta.
@@ -83,7 +84,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Quadro({ onAbrirRisco }: { onAbrirRisco?: (id: string) => void }) {
+function Quadro({ onAbrirRisco, autor }: { onAbrirRisco?: (id: string) => void; autor?: string }) {
   const tarefas = useTasks();
   const [selecionada, setSelecionada] = useState<string | null>(null);
   return (
@@ -94,6 +95,7 @@ function Quadro({ onAbrirRisco }: { onAbrirRisco?: (id: string) => void }) {
       selecionada={selecionada}
       onSelecionar={setSelecionada}
       onAbrirRisco={onAbrirRisco}
+      autor={autor}
     />
   );
 }
@@ -432,5 +434,103 @@ describe('Fase 3 — aviso, frente e Escolher 3', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
     await screen.findAllByLabelText('Agora cheio: 3 de 3');
     expect(screen.queryByRole('button', { name: /^Escolher as 3/ })).toBeNull();
+  });
+});
+
+function diasDaqui(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return hojeISO(d);
+}
+
+describe('Minha semana', () => {
+  beforeEach(() => {
+    servidor = [
+      ...servidor,
+      tarefa({ id: 's1', tarefa: 'Fechar o S&OP', dono_id: 'p1', fila: 'agora', prazo: '2099-01-01' }),
+      tarefa({ id: 's2', tarefa: 'Relatório vencido', dono_id: 'p1', fila: 'depois', prazo: diasDaqui(-2) }),
+      tarefa({ id: 's3', tarefa: 'Cotação da semana', dono_id: 'p1', fila: 'proximo', prazo: diasDaqui(3) }),
+      tarefa({ id: 's4', tarefa: 'Do Hugo', dono_id: 'p2', fila: 'agora', prazo: diasDaqui(1) }),
+    ];
+  });
+
+  it('é o padrão de quem tem ficha: só o que é dela, em três seções, sem KPIs', async () => {
+    render(<Quadro autor="joao fernando" />);
+    expect(await screen.findByText('Sua semana: 3 tarefas, 1 atrasada')).toBeTruthy();
+    const tab = tabela();
+    for (const secao of ['Agora', 'Atrasadas', 'Vence em 7 dias']) {
+      expect(tab.getByRole('button', { name: secao, expanded: true })).toBeTruthy();
+    }
+    expect(tab.queryByText('Do Hugo')).toBeNull();
+    // Próximo com prazo longe não é da semana.
+    expect(tab.queryByText('Plano de excessos')).toBeNull();
+    expect(screen.queryByText('Sem prazo')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Semana' })).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('sem ficha não há Semana: abre na Lista e nem oferece', async () => {
+    await abrir();
+    expect(screen.queryByRole('button', { name: 'Semana' })).toBeNull();
+  });
+
+  it('quem escolhe Lista fica na Lista', async () => {
+    render(<Quadro autor="João Fernando" />);
+    await screen.findByText('Sua semana: 3 tarefas, 1 atrasada');
+    fireEvent.click(screen.getByRole('button', { name: 'Lista' }));
+    expect(localStorage.getItem('riskMatrix.tasks.view.v2')).toBe('"lista"');
+    cleanup();
+    render(<Quadro autor="João Fernando" />);
+    await screen.findByText('Plano de excessos', { selector: '.clamp-2' });
+    expect(screen.getByRole('button', { name: 'Lista' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('cria no Agora da semana com o dono e a fila da seção', async () => {
+    servidor = servidor.filter(t => t.id !== 's1');
+    render(<Quadro autor="João Fernando" />);
+    await screen.findByText(/^Sua semana/);
+    fireEvent.click(tabela().getByRole('button', { name: 'Nova tarefa em Agora' }));
+    const form = tabela().getByRole('form', { name: 'Nova tarefa em Agora' });
+    fireEvent.change(within(form).getByLabelText('Título da nova tarefa'), { target: { value: 'Ligar para o fornecedor' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Hoje' }));
+    fireEvent.submit(form);
+    await waitFor(() => expect(chamadas.some(c => c.metodo === 'POST')).toBe(true));
+    expect(chamadas.find(c => c.metodo === 'POST')?.corpo).toMatchObject({
+      tarefa: 'Ligar para o fornecedor', fila: 'agora', dono_id: 'p1', prazo: hojeISO(),
+    });
+  });
+});
+
+describe('criação em linha', () => {
+  it('no grupo da fila: título, prazo por atalho, dono escolhido e Enter', async () => {
+    await abrir();
+    fireEvent.click(tabela().getByRole('button', { name: 'Nova tarefa em Próximo' }));
+    const form = tabela().getByRole('form', { name: 'Nova tarefa em Próximo' });
+    fireEvent.change(within(form).getByLabelText('Título da nova tarefa'), { target: { value: 'Revisar parâmetros' } });
+    fireEvent.click(within(form).getByRole('button', { name: '+7 dias' }));
+    fireEvent.change(within(form).getByRole('combobox', { name: 'Dono' }), { target: { value: 'p2' } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(chamadas.some(c => c.metodo === 'POST')).toBe(true));
+    expect(chamadas.find(c => c.metodo === 'POST')?.corpo).toMatchObject({
+      tarefa: 'Revisar parâmetros', fila: 'proximo', dono_id: 'p2', prazo: diasDaqui(7),
+    });
+    // Fica aberto, com o título limpo, para a próxima.
+    await waitFor(() => expect((within(form).getByLabelText('Título da nova tarefa') as HTMLInputElement).value).toBe(''));
+  });
+
+  it('sem prazo não cria: diz o que falta', async () => {
+    await abrir();
+    fireEvent.click(tabela().getByRole('button', { name: 'Nova tarefa em Próximo' }));
+    const form = tabela().getByRole('form', { name: 'Nova tarefa em Próximo' });
+    fireEvent.change(within(form).getByLabelText('Título da nova tarefa'), { target: { value: 'Sem data' } });
+    fireEvent.submit(form);
+    expect(within(form).getByRole('alert').textContent).toBe('Escolha o prazo.');
+    expect(chamadas.some(c => c.metodo === 'POST')).toBe(false);
+  });
+
+  it('o grupo Sem dono não oferece criação', async () => {
+    await abrir();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
+    await screen.findAllByRole('button', { name: 'Nova tarefa em João Fernando' });
+    expect(screen.queryByRole('button', { name: 'Nova tarefa em Sem dono' })).toBeNull();
   });
 });

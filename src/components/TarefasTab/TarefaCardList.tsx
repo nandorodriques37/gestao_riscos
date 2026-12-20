@@ -7,6 +7,7 @@ import { VinculoChip } from './VinculoChip';
 import { PrazoCell } from './PrazoCell';
 import type { Pessoa } from '../../types';
 import { GrupoCabecalho, type GrupoLista } from './GrupoCabecalho';
+import { NovaTarefaEmLinha } from './NovaTarefaEmLinha';
 import { DeclararDono, FilaSelect, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
 
 interface TarefaCardListProps {
@@ -62,6 +63,7 @@ export function TarefaCardList({
             <section key={g.id} className="tarefa-card-grupo" aria-label={g.nome}>
               <GrupoCabecalho grupo={g} aberto={aberto} onToggle={() => onToggleGrupo(g.id)} controla={corpoId} />
               <div id={corpoId} className="tarefa-card-grupo-corpo" hidden={!aberto}>
+                {aberto && <NovaTarefaEmLinha grupo={g} />}
                 {aberto && g.linhas.map(cartao)}
               </div>
             </section>

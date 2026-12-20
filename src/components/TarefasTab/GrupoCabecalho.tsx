@@ -1,13 +1,14 @@
 import type { GrupoDono, VagasAgora } from '../../lib/agrupamentoDono';
 import type { GrupoFila } from '../../lib/agrupamentoFila';
 import type { GrupoFrente } from '../../lib/agrupamentoFrente';
+import type { GrupoSemana } from '../../lib/minhaSemana';
 import { initials } from '../../lib/taskRows';
 import { plural } from '../../lib/portfolioLabels';
 import { FaixaGrupo, type CorFaixa } from '../common/FaixaGrupo';
 import { useEscolherAgora } from './escolherAgora';
 
-/** Grupo da Lista: por pessoa, por fila ou por frente. O cabeçalho serve aos três. */
-export type GrupoLista = GrupoDono | GrupoFila | GrupoFrente;
+/** Grupo da Lista: por pessoa, por fila, por frente, ou seção da semana. */
+export type GrupoLista = GrupoDono | GrupoFila | GrupoFrente | GrupoSemana;
 
 function ehGrupoFila(g: GrupoLista): g is GrupoFila {
   return 'tipoGrupo' in g && g.tipoGrupo === 'fila';
@@ -15,6 +16,10 @@ function ehGrupoFila(g: GrupoLista): g is GrupoFila {
 
 function ehGrupoFrente(g: GrupoLista): g is GrupoFrente {
   return 'tipoGrupo' in g && g.tipoGrupo === 'frente';
+}
+
+function ehGrupoSemana(g: GrupoLista): g is GrupoSemana {
+  return 'tipoGrupo' in g && g.tipoGrupo === 'semana';
 }
 
 interface GrupoCabecalhoProps {
@@ -45,8 +50,11 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
   const { nome, semDono, inativa, linhas, atrasadas, riscoCritico } = grupo;
   const porFila = ehGrupoFila(grupo);
   const porFrente = ehGrupoFrente(grupo);
+  const semana = ehGrupoSemana(grupo) ? grupo : null;
   const agora = !porFila && !porFrente ? grupo.agora : null;
   const semDonoN = porFila || porFrente ? grupo.semDonoN : 0;
+  // Na semana o grupo é a seção; a pessoa é quem usa o app.
+  const donoDoGrupo = semana ? semana.donoId : grupo.id;
   const escolherAgora = useEscolherAgora();
   // Acima do limite, o cabeçalho oferece o conserto: escolher as 3 que ficam.
   const podeEscolher = agora?.excedido && !semDono && escolherAgora != null;
@@ -58,11 +66,14 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
   const cor: CorFaixa = semDono ? 'alerta'
     : porFila && grupo.id === 'agora' ? 'petroleo'
     : porFila && grupo.id === 'encerradas' ? 'objetivo'
+    : semana?.id === 'agora' ? 'petroleo'
+    : semana?.id === 'atrasadas' ? 'alerta'
     : 'trabalho';
 
   const alertas = (
     <>
-      {atrasadas > 0 && (
+      {/* Na seção Atrasadas da semana o nome já diz. */}
+      {atrasadas > 0 && semana?.id !== 'atrasadas' && (
         <span className="badge tabular" data-badge="risco">{plural(atrasadas, 'atrasada', 'atrasadas')}</span>
       )}
       {riscoCritico > 0 && (
@@ -87,7 +98,7 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
       className="grupo-faixa"
       cor={cor}
       // Por pessoa, as iniciais no círculo; por fila, o ponto na cor da faixa.
-      icone={porFila || porFrente ? undefined : <span className="grupo-iniciais">{semDono ? '?' : initials(nome)}</span>}
+      icone={porFila || porFrente || semana ? undefined : <span className="grupo-iniciais">{semDono ? '?' : initials(nome)}</span>}
       titulo={(
         <button
           type="button"
@@ -109,7 +120,7 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
             <button
               type="button"
               className="grupo-escolher"
-              onClick={() => escolherAgora(grupo.id)}
+              onClick={() => escolherAgora(donoDoGrupo)}
               aria-label={`Escolher as ${agora.limite} tarefas do Agora de ${nome}`}
             >
               Escolher {agora.limite}

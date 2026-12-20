@@ -32,9 +32,36 @@ const LIST_GROUP_OPTIONS: { value: ListGroupBy; label: string }[] = [
 ];
 
 const VIEW_OPTIONS: { value: TaskView; label: string; title: string }[] = [
+  { value: 'semana', label: 'Semana', title: 'Só o que é seu: Agora, atrasadas e o que vence em 7 dias' },
   { value: 'lista', label: 'Lista', title: 'Tabela com todas as colunas' },
   { value: 'kanban', label: 'Quadro', title: 'Quadro com colunas arrastáveis' },
 ];
+
+interface AlternarVistaProps {
+  view: TaskView;
+  onViewChange: (v: TaskView) => void;
+  /** "Semana" só aparece para quem tem ficha: sem ela não há "minhas". */
+  semanaDisponivel: boolean;
+}
+
+/** Semana · Lista · Quadro — o mesmo na barra de filtros e na barra da semana. */
+export function AlternarVista({ view, onViewChange, semanaDisponivel }: AlternarVistaProps) {
+  return (
+    <div className="view-toggle" role="group" aria-label="Modo de visualização">
+      {VIEW_OPTIONS.filter(o => o.value !== 'semana' || semanaDisponivel).map(opt => (
+        <button
+          key={opt.value}
+          className={view === opt.value ? 'active' : ''}
+          title={opt.title}
+          aria-pressed={view === opt.value}
+          onClick={() => onViewChange(opt.value)}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 interface TarefasFilterBarProps {
   search: string;
@@ -125,7 +152,9 @@ export function TarefasFilterBar({
               {' · '}
               {listGroupBy === 'fila'
                 ? `${grupos.length} ${grupos.length === 1 ? 'faixa' : 'faixas'}`
-                : `${grupos.length} ${grupos.length === 1 ? 'pessoa' : 'pessoas'}`} ·{' '}
+                : listGroupBy === 'frente'
+                  ? `${grupos.length} ${grupos.length === 1 ? 'frente' : 'frentes'}`
+                  : `${grupos.length} ${grupos.length === 1 ? 'pessoa' : 'pessoas'}`} ·{' '}
               <button
                 type="button"
                 className="filter-count-acao"
@@ -185,19 +214,7 @@ export function TarefasFilterBar({
         </select>
       )}
 
-      <div className="view-toggle" role="group" aria-label="Modo de visualização">
-        {VIEW_OPTIONS.map(opt => (
-          <button
-            key={opt.value}
-            className={view === opt.value ? 'active' : ''}
-            title={opt.title}
-            aria-pressed={view === opt.value}
-            onClick={() => onViewChange(opt.value)}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
+      <AlternarVista view={view} onViewChange={onViewChange} semanaDisponivel={autorId != null} />
 
       <button
         type="button"
