@@ -447,19 +447,79 @@
   font-weight: 600;
 }
 
+.barra-lote-grupo {
+  display: contents;
+}
+
+.barra-lote-prazo-toggle {
+  display: none;
+}
+
+/* Celular: a primeira linha leva contagem, marcar, concluir e sair; a segunda,
+   mover, passar e o botão do prazo. Os atalhos de prazo só abrem a pedido,
+   numa terceira linha. Com tudo à vista, a barra tomava ~45% da tela. */
 @media (max-width: 760px) {
   .barra-lote {
     bottom: calc(var(--nav-bottom-h) + env(safe-area-inset-bottom) + var(--sp-2));
+    padding: var(--sp-2);
+  }
+
+  .barra-lote-linha {
+    gap: var(--sp-1) var(--sp-2);
+  }
+
+  .barra-lote .btn {
+    padding-inline: var(--sp-2);
+  }
+
+  .barra-lote-conta {
+    margin-right: 0;
+    white-space: nowrap;
   }
 
   .barra-lote-sep {
     display: none;
   }
 
-  .barra-lote-select,
-  .barra-lote-data {
+  .barra-lote-sair {
+    margin-left: auto;
+  }
+
+  .barra-lote-grupo {
+    order: 10;
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: var(--sp-2);
+  }
+
+  .barra-lote-select {
     max-width: none;
-    flex: 1 1 10rem;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .barra-lote-prazo-toggle {
+    display: inline-flex;
+  }
+
+  .barra-lote-prazo {
+    order: 11;
+    flex: 1 1 100%;
+    display: none;
+  }
+
+  .barra-lote-prazo[data-aberto] {
+    display: flex;
+  }
+
+  .barra-lote-prazo .barra-lote-rotulo {
+    display: none;
+  }
+
+  .barra-lote-data {
+    flex: 1 1 9rem;
+    max-width: none;
   }
 }
 
