@@ -14,7 +14,7 @@ const acao = (triagem: string) => ({
 
 function servir(acoes: unknown[]) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    if (url === '/api/portfolio') return json({ pessoas: [], objetivos: [], medicoes: [], iniciativas: [], marcos: [], acoes_risco: acoes });
+    if (url === '/api/portfolio') return json({ pessoas: [], objetivos: [], krs: [], medicoes: [], iniciativas: [], marcos: [], acoes_risco: acoes });
     return json([]);
   }));
 }

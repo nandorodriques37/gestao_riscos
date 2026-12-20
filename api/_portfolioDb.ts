@@ -9,8 +9,9 @@ import { makeTable, type Tabela } from './_table.js';
 import { acoesRiscoSobreTasks } from './_trabalhoDb.js';
 import { notas, ensureNotasSchema, validarNota } from './_notasDb.js';
 import type {
-  Pessoa, Objetivo, Medicao, Iniciativa, Marco, AcaoRisco, Nota, PortfolioBundle,
+  Pessoa, Objetivo, Kr, Medicao, Iniciativa, Marco, AcaoRisco, Nota, PortfolioBundle,
 } from '../src/types.js';
+import { LIMITE_KRS } from '../src/types.js';
 
 export { notas };
 
@@ -42,6 +43,28 @@ export const objetivos: Tabela<Objetivo> = makeTable<Objetivo>({
 });
 
 /**
+ * Resultado-chave do objetivo, de 1 a 3. Antes dele o objetivo tinha um
+ * indicador só, em colunas próprias; `krsDoIndicador` (`_migracaoKrs.ts`)
+ * copiou esse indicador para o KR 1 de cada objetivo, uma vez.
+ */
+export const krs: Tabela<Kr> = makeTable<Kr>({
+  nome: 'krs',
+  ordenavel: true,
+  indices: ['objetivo_id'],
+  campos: [
+    { nome: 'objetivo_id', tipo: 'uuid', ref: { tabela: 'objetivos', onDelete: 'cascade' } },
+    { nome: 'titulo', tipo: 'text' },
+    { nome: 'descricao', tipo: 'text' },
+    { nome: 'fonte', tipo: 'text' },
+    { nome: 'unidade', tipo: 'text' },
+    { nome: 'baseline', tipo: 'numeric' },
+    { nome: 'meta', tipo: 'numeric' },
+    { nome: 'inicio', tipo: 'date' },
+    { nome: 'prazo', tipo: 'date' },
+  ],
+});
+
+/**
  * Leitura do indicador de um objetivo numa data. Linha por leitura, para a
  * série existir — um campo `valor_atual` no objetivo seria sobrescrito a cada
  * medição e apagaria a tendência, que é o que interessa.
@@ -51,6 +74,9 @@ export const medicoes: Tabela<Medicao> = makeTable<Medicao>({
   ordenavel: true,
   campos: [
     { nome: 'objetivo_id', tipo: 'uuid', ref: { tabela: 'objetivos', onDelete: 'cascade' } },
+    // A leitura é do KR: excluir o KR leva a série junto. Nulo = leitura de
+    // antes dos KRs, que conta para o primeiro KR do objetivo.
+    { nome: 'kr_id', tipo: 'uuid', ref: { tabela: 'krs', onDelete: 'cascade' } },
     { nome: 'data', tipo: 'date' },
     { nome: 'valor', tipo: 'numeric' },
     { nome: 'obs', tipo: 'text' },
@@ -65,6 +91,9 @@ export const iniciativas: Tabela<Iniciativa> = makeTable<Iniciativa>({
     // `restrict`: apagar um objetivo que ainda tem iniciativa deve falhar com
     // mensagem, não levar o portfólio junto em cascata.
     { nome: 'objetivo_id', tipo: 'uuid', ref: { tabela: 'objetivos', onDelete: 'restrict' } },
+    // `set null`: excluir o KR não apaga a iniciativa; ela volta a "não move
+    // nenhum KR" e ganha o pino de vínculo fraco.
+    { nome: 'kr_id', tipo: 'uuid', ref: { tabela: 'krs', onDelete: 'set null' } },
     { nome: 'nome', tipo: 'text' },
     { nome: 'descricao', tipo: 'text' },
     { nome: 'vetor', tipo: 'text' },
@@ -146,6 +175,7 @@ export const acoesRisco: Tabela<AcaoRisco> = acoesRiscoSobreTasks;
 export const ENTIDADES = {
   pessoas,
   objetivos,
+  krs,
   medicoes,
   iniciativas,
   marcos,
@@ -168,6 +198,8 @@ export function ehEntidade(nome: string): nome is NomeEntidade {
 export async function ensurePortfolioSchema(sql: Sql): Promise<void> {
   await pessoas.ensure(sql);
   await objetivos.ensure(sql);
+  // Antes de `medicoes` e `iniciativas`: as duas ganharam `kr_id`.
+  await krs.ensure(sql);
   await medicoes.ensure(sql);
   await iniciativas.ensure(sql);
   await marcos.ensure(sql);
@@ -179,15 +211,16 @@ export async function ensurePortfolioSchema(sql: Sql): Promise<void> {
 
 /** Todas as listas de uma vez — o front faz um polling só sobre este pacote. */
 export async function listPortfolio(sql: Sql): Promise<PortfolioBundle> {
-  const [p, o, med, i, m, a] = await Promise.all([
+  const [p, o, k, med, i, m, a] = await Promise.all([
     pessoas.list(sql),
     objetivos.list(sql),
+    krs.list(sql),
     medicoes.list(sql),
     iniciativas.list(sql),
     marcos.list(sql),
     acoesRisco.list(sql),
   ]);
-  return { pessoas: p, objetivos: o, medicoes: med, iniciativas: i, marcos: m, acoes_risco: a };
+  return { pessoas: p, objetivos: o, krs: k, medicoes: med, iniciativas: i, marcos: m, acoes_risco: a };
 }
 
 /* ------------------------------------------------------------------------ */
@@ -292,6 +325,63 @@ export function validarMedicao(
 }
 
 /**
+ * Regras do resultado-chave. Devolve a mensagem de erro, ou `null` quando passa.
+ *
+ * - nasce num objetivo e não muda de objetivo: as leituras e as iniciativas
+ *   que apontam para ele passariam a medir outro objetivo, caladas;
+ * - diz o que mede (título): KR sem título é uma barra sem nome;
+ * - no máximo `LIMITE_KRS` por objetivo — mais que isso dilui o foco que o KR
+ *   existe para dar;
+ * - o prazo não vem antes do ponto de partida, senão a trilha anda para trás.
+ *
+ * Ponto de partida e meta podem faltar: KR assim é "Meta vaga" na revisão, que
+ * cobra quem preenche. Travar a gravação impediria anotar o KR que ainda está
+ * sendo definido.
+ */
+export async function validarKr(
+  sql: Sql, patch: Record<string, unknown>, atual: Kr | null,
+): Promise<string | null> {
+  const registro = atual as unknown as Record<string, unknown> | null;
+  const objetivoId = efetivo(patch, registro, 'objetivo_id');
+  if (vazio(objetivoId)) return 'O KR precisa estar ligado a um objetivo.';
+  if (atual && 'objetivo_id' in patch && String(patch.objetivo_id ?? '') !== String(atual.objetivo_id ?? '')) {
+    return 'O KR não muda de objetivo: as leituras e as iniciativas dele iriam junto. Crie um KR no outro objetivo.';
+  }
+  if (vazio(efetivo(patch, registro, 'titulo'))) return 'Diga o que o KR mede.';
+  const inicio = efetivo(patch, registro, 'inicio');
+  const prazo = efetivo(patch, registro, 'prazo');
+  if (!vazio(inicio) && !vazio(prazo) && String(prazo) < String(inicio)) {
+    return 'O prazo do KR vem antes do ponto de partida.';
+  }
+  if (!atual) {
+    const rows = await sql('select count(*)::int as count from krs where objetivo_id = $1', [String(objetivoId)]);
+    if (Number(rows[0]?.count ?? 0) >= LIMITE_KRS) {
+      return `O objetivo já tem ${LIMITE_KRS} KRs. Junte ou exclua um antes de criar outro.`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Quem aponta para um KR (leitura, iniciativa) aponta para um KR do PRÓPRIO
+ * objetivo. Só confere quando o patch mexe no KR ou no objetivo — gravar o
+ * nome de uma iniciativa não relê o KR.
+ */
+async function krDeOutroObjetivo(
+  sql: Sql, patch: Record<string, unknown>, atual: Record<string, unknown> | null, quem: string,
+): Promise<string | null> {
+  if (!('kr_id' in patch) && !('objetivo_id' in patch)) return null;
+  const krId = efetivo(patch, atual, 'kr_id');
+  if (vazio(krId)) return null;
+  const kr = await krs.byId(sql, String(krId));
+  if (!kr) return 'KR não encontrado.';
+  if (kr.objetivo_id !== String(efetivo(patch, atual, 'objetivo_id') ?? '')) {
+    return `${quem} aponta para o KR de outro objetivo. Ao escolher o KR, mude o objetivo junto.`;
+  }
+  return null;
+}
+
+/**
  * Escolhe o validador da entidade. Ponto único de despacho de propósito: a rota
  * de produção e o plugin de dev montavam cada um a sua cadeia de `if`, e uma
  * regra nova entrava só em metade dos ambientes — foi exatamente o que
@@ -309,9 +399,16 @@ export async function validarEntidade(
       if (iniciativa.status === 'cancelada' || iniciativa.status === 'concluida') return 'Escolha uma iniciativa que ainda esteja ativa.';
     }
   }
-  if (nome === 'iniciativas') return validarIniciativa(sql, dados, atual as Iniciativa | null);
+  if (nome === 'iniciativas') {
+    return await validarIniciativa(sql, dados, atual as Iniciativa | null)
+      ?? krDeOutroObjetivo(sql, dados, atual as Record<string, unknown> | null, 'A iniciativa');
+  }
+  if (nome === 'krs') return validarKr(sql, dados, atual as Kr | null);
   if (nome === 'marcos') return validarMarco(dados, atual as Marco | null);
-  if (nome === 'medicoes') return validarMedicao(dados, atual as Medicao | null);
+  if (nome === 'medicoes') {
+    return validarMedicao(dados, atual as Medicao | null)
+      ?? krDeOutroObjetivo(sql, dados, atual as Record<string, unknown> | null, 'A leitura');
+  }
   if (nome === 'notas') return validarNota(dados, atual as Nota | null);
   return null;
 }

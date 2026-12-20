@@ -234,6 +234,35 @@ export interface Objetivo extends EntidadePortfolio {
   status: StatusObjetivo;
 }
 
+/** Quantos resultados-chave um objetivo aceita. O servidor recusa o quarto. */
+export const LIMITE_KRS = 3;
+
+/**
+ * Resultado-chave: o número que diz se o objetivo anda. De 1 a 3 por objetivo.
+ *
+ * Nasceu do indicador único do objetivo (`indicador`, `baseline`, `meta`), que
+ * virou o KR 1 de cada um na migração `krs_do_indicador`. A confiança (no
+ * ritmo, atenção, em risco) é CALCULADA pelo ritmo das leituras contra a
+ * trilha — não existe campo para alguém declarar.
+ */
+export interface Kr extends EntidadePortfolio {
+  /** Fixo depois de criado: as leituras e as iniciativas apontam para ele. */
+  objetivo_id: string | null;
+  /** O que se mede, em uma linha. */
+  titulo: string;
+  /** Como se mede: fórmula ou recorte. */
+  descricao: string;
+  /** De onde vem o número (relatório, painel, planilha). */
+  fonte: string;
+  unidade: string;
+  /** Ponto de partida. */
+  baseline: number | null;
+  meta: number | null;
+  /** Data do ponto de partida: onde a trilha esperada começa. */
+  inicio: string | null;
+  prazo: string | null;
+}
+
 /** Por que a iniciativa nasceu. Um valor, histórico — não muda. */
 export type FonteIniciativa = '' | 'risco' | 'gap_kpi' | 'maturidade' | 'externo';
 export const FONTES_INICIATIVA: readonly FonteIniciativa[] = ['risco', 'gap_kpi', 'maturidade', 'externo'];
@@ -261,6 +290,12 @@ export const STATUS_INICIATIVA: readonly StatusIniciativa[] = [
 export interface Iniciativa extends EntidadePortfolio {
   /** Obrigatório: iniciativa sem objetivo não é salva. */
   objetivo_id: string | null;
+  /**
+   * O resultado-chave que ela move. Nulo = não move nenhum (pino "Vínculo
+   * fraco"). Quando preenchido, é sempre um KR do próprio `objetivo_id` — o
+   * servidor recusa o KR de outro objetivo.
+   */
+  kr_id: string | null;
   nome: string;
   descricao: string;
   vetor: VetorIniciativa;
@@ -293,6 +328,11 @@ export interface Iniciativa extends EntidadePortfolio {
  */
 export interface Medicao extends EntidadePortfolio {
   objetivo_id: string | null;
+  /**
+   * O KR medido. Leitura antiga (ou gravada pela tela de antes dos KRs) tem
+   * `kr_id` nulo e conta para o PRIMEIRO KR do objetivo — `leiturasDoKr`.
+   */
+  kr_id: string | null;
   /** 'YYYY-MM-DD'. Duas leituras no mesmo dia: a última grava. */
   data: string | null;
   valor: number | null;
@@ -399,6 +439,7 @@ export interface NotaImagem {
 export interface PortfolioBundle {
   pessoas: Pessoa[];
   objetivos: Objetivo[];
+  krs: Kr[];
   medicoes: Medicao[];
   iniciativas: Iniciativa[];
   marcos: Marco[];

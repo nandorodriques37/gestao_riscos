@@ -6,9 +6,9 @@ import { fetchPortfolio, patchEntidadeApi, createEntidadeApi, deleteEntidadeApi,
 import { invalida, invalidarDados, observarDados } from '../lib/dataSync';
 const CACHE = 'riskMatrix.portfolio.v1';
 const CAMPO: Record<EntidadeUrl, keyof PortfolioBundle> = {
-  pessoas: 'pessoas', objetivos: 'objetivos', medicoes: 'medicoes', iniciativas: 'iniciativas', marcos: 'marcos', 'acoes-risco': 'acoes_risco',
+  pessoas: 'pessoas', objetivos: 'objetivos', krs: 'krs', medicoes: 'medicoes', iniciativas: 'iniciativas', marcos: 'marcos', 'acoes-risco': 'acoes_risco',
 };
-const VAZIO: PortfolioBundle = { pessoas: [], objetivos: [], medicoes: [], iniciativas: [], marcos: [], acoes_risco: [] };
+const VAZIO: PortfolioBundle = { pessoas: [], objetivos: [], krs: [], medicoes: [], iniciativas: [], marcos: [], acoes_risco: [] };
 type Entity = PortfolioBundle[keyof PortfolioBundle][number];
 function lerCache(): PortfolioBundle {
   try { return { ...VAZIO, ...JSON.parse(localStorage.getItem(CACHE) ?? '{}') }; } catch { return VAZIO; }

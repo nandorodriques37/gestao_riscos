@@ -16,6 +16,7 @@ import { ensurePortfolioSchema } from './_portfolioDb.js';
 import { ensureTasksSchema } from './_tasksDb.js';
 import { ensureVinculosFK, unificarTrabalho } from './_trabalhoDb.js';
 import { unificarDonos } from './_donos.js';
+import { krsDoIndicador } from './_migracaoKrs.js';
 
 import { ensureOperacoes } from './_operacoes.js';
 
@@ -23,9 +24,11 @@ export async function ensureTudo(sql: Sql, opts: OpcoesSchema = {}): Promise<voi
   // 1. `risk_records` primeiro: `acoes_risco.risco_id` e `tasks.risco_id` a referenciam.
   await ensureSchema(sql, opts);
   await ensureAuditoriaSchema(sql);
-  // 2. `pessoas`, `objetivos`, `medicoes`, `iniciativas`, `marcos` e a
+  // 2. `pessoas`, `objetivos`, `krs`, `medicoes`, `iniciativas`, `marcos` e a
   //    `acoes_risco` congelada, que é a origem da cópia única.
   await ensurePortfolioSchema(sql);
+  //    O indicador único de cada objetivo vira o KR 1 dele, uma vez, sob marca.
+  await krsDoIndicador(sql);
   // 3. `tasks`, anexos e as colunas de vínculo (sem referência ainda).
   await ensureTasksSchema(sql, opts);
   // 4. Agora que os três alvos existem, as chaves estrangeiras de `tasks`.

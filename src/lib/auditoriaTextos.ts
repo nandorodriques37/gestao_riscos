@@ -21,6 +21,9 @@ export const ROTULO_CAMPO: Record<string, string> = {
   dono_id: 'dono',
   objetivo_id: 'objetivo',
   iniciativa_id: 'iniciativa',
+  kr_id: 'KR',
+  titulo: 'título',
+  inicio: 'ponto de partida',
   // "impacto em R$" viraria "impacto em R$ como R$ 90.000,00" — o valor já
   // carrega a moeda desde que EM_REAIS passou a formatá-lo.
   impacto_rs: 'impacto financeiro',
@@ -40,6 +43,7 @@ export const ROTULO_TABELA: Record<string, string> = {
   risk_records: 'risco',
   objetivos: 'objetivo',
   medicoes: 'medição',
+  krs: 'KR',
   iniciativas: 'iniciativa',
   marcos: 'marco',
   acoes_risco: 'ação',

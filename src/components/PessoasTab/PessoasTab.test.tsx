@@ -17,7 +17,7 @@ const pessoa = (nome: string, o: Partial<Pessoa> = {}): Pessoa => ({
   id: `p-${nome}`, nome, papel: '', area: '', dias_projeto_mes: null, ativo: true, version: 1, updated_at: '', ...o,
 });
 const iniciativa = (dono: Pessoa | null, status: Iniciativa['status'] = 'em_execucao'): Iniciativa => ({
-  id: `i${++seq}`, objetivo_id: 'o1', nome: `Ini ${seq}`, descricao: '', vetor: 'evitar_perda', fonte: 'risco',
+  id: `i${++seq}`, objetivo_id: 'o1', kr_id: null, nome: `Ini ${seq}`, descricao: '', vetor: 'evitar_perda', fonte: 'risco',
   dono_id: dono?.id ?? null, recurso: '', esforco: null, impacto2: null, gravidade: null, esforco_dias: null,
   impacto_rs: null, confianca_impacto: '', inicio: null, fim_plano_original: null, fim_plano_atual: null, fim_real: null,
   status, resultado: '', obs: '', version: 1, updated_at: '',
@@ -28,7 +28,7 @@ const tarefa = (dono: Pessoa, fila: StoredTask['fila'], status = 'A fazer'): Sto
 
 function montar(pessoas: Pessoa[], iniciativas: Iniciativa[], patch = vi.fn(async () => true)) {
   const pf = {
-    portfolio: { pessoas, objetivos: [], medicoes: [], iniciativas, marcos: [], acoes_risco: [] },
+    portfolio: { pessoas, objetivos: [], krs: [], medicoes: [], iniciativas, marcos: [], acoes_risco: [] },
     loading: false, error: null, clearError: vi.fn(), createEntidade: vi.fn(), patchEntidade: patch,
     deleteEntidade: vi.fn(), mesclarPessoas: vi.fn(),
   } as unknown as UsePortfolio;

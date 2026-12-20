@@ -919,6 +919,24 @@ export interface ProgressoObjetivo {
 }
 
 /**
+ * Quanto do caminho entre o ponto de partida e a meta o valor já andou, de 0 a
+ * 1. A direção sai dos números: meta menor que o ponto de partida = descer é
+ * melhorar, e a mesma conta serve aos dois sentidos. Null quando falta um dos
+ * três ou quando partida e meta coincidem (não há caminho a medir).
+ *
+ * É a régua do objetivo e a do KR — uma conta só.
+ */
+export function fracaoDoCaminho(
+  atual: number | null, baseline: number | null, meta: number | null,
+): number | null {
+  if (atual == null || baseline == null || meta == null || baseline === meta) return null;
+  const bruto = (atual - baseline) / (meta - baseline);
+  // Passar da meta não vira 130% de progresso, e regredir não vira negativo:
+  // a barra mede o caminho andado, e caminho andado não passa de ponta a ponta.
+  return Math.max(0, Math.min(1, bruto));
+}
+
+/**
  * Onde o objetivo está, segundo o que foi medido.
  *
  * A direção da melhora vem dos próprios números: quando a meta é MENOR que o
@@ -939,13 +957,7 @@ export function progressoObjetivo(
   const anterior = penultima?.valor ?? null;
 
   const { baseline, meta } = objetivo;
-  let pct: number | null = null;
-  if (atual != null && baseline != null && meta != null && baseline !== meta) {
-    const bruto = (atual - baseline) / (meta - baseline);
-    // Passar da meta não vira 130% de progresso, e regredir não vira negativo:
-    // a barra mede o caminho andado, e caminho andado não passa de ponta a ponta.
-    pct = Math.max(0, Math.min(1, bruto));
-  }
+  const pct = fracaoDoCaminho(atual, baseline, meta);
 
   let tendencia: ProgressoObjetivo['tendencia'] = null;
   if (atual != null && anterior != null) {

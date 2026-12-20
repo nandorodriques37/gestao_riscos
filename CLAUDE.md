@@ -121,6 +121,33 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   `obs` fica fora de `CAMPOS_AUDITADOS` de propósito: a trilha guarda o que
   alguém pode ser cobrado depois, não observação que só um humano lê.
 - **Medição de objetivo:** `medicoes` é uma linha por leitura do indicador, nunca um campo `valor_atual` — sobrescrever o valor apaga a tendência, que é o que interessa. `progressoObjetivo` deriva atual, % do caminho e tendência; a direção da melhora sai dos próprios números (meta menor que baseline = descer é melhorar), sem campo de "quanto menor melhor".
+- **Resultado-chave (KR), Lote 2 do Plano:** `krs` é entidade da fábrica
+  (`/api/portfolio/krs`, no `PortfolioBundle`), de 1 a `LIMITE_KRS` (3) por
+  objetivo — o servidor recusa o quarto. O indicador único do objetivo virou
+  o KR 1 pela migração `krsDoIndicador` (`api/_migracaoKrs.ts`, marca
+  `krs_do_indicador_v1`): copia indicador, partida, meta e prazo, a partida
+  da trilha é a primeira leitura, e liga as leituras ao KR. As colunas do
+  objetivo **não foram apagadas**. Leitura (`medicoes.kr_id`, cascade) sem
+  `kr_id` conta para o PRIMEIRO KR do objetivo (`leiturasPorKr`) — é o que
+  mantém certa a tela que ainda grava só `objetivo_id`. O KR não muda de
+  objetivo. `iniciativas.kr_id` (`set null`) é sempre um KR do próprio
+  objetivo: o servidor recusa o de outro, então "ao vincular, a iniciativa
+  passa para o objetivo do KR" é a tela mandando os dois campos juntos.
+  Vincular é declaração do gestor: a migração **não** liga iniciativa a KR.
+  Regras puras em `src/lib/planoKr.ts`, sobre `fracaoDoCaminho`
+  (`portfolioMetrics.ts`, a mesma régua de `progressoObjetivo`):
+  - **Confiança é calculada, nunca declarada** (`ritmoDoKr`): trilha reta da
+    partida à meta no prazo; "esperado" é quanto dela o tempo cobriu HOJE.
+    No ritmo (andou o esperado ou mais, ou bateu a meta), Atenção (até
+    `PONTOS_ATENCAO` = 15 pontos atrás), Em risco, Sem leitura, Meta vaga
+    (falta título, partida, meta ou prazo, ou partida = meta). Leitura
+    vencida passa de `DIAS_LEITURA_VENCIDA` (45).
+  - **Pinos de revisão** (`revisaoDoPlano`), regra fixa, ordem da pauta:
+    meta vaga, lacuna (só iniciativa ABERTA do PRÓPRIO objetivo move o KR),
+    vínculo fraco, leitura (não para KR com meta vaga), datas (fim vencido,
+    fim antes do início, aprovada com início passado), dono. Escopo:
+    objetivos ativos e seus KRs; iniciativas abertas (backlog conta) de
+    qualquer objetivo. Devolve chave e id; o texto é da tela (Lote 3).
 - **Aba Objetivos (reformulada 09/2026):** a lista É o gráfico — uma linha por
   objetivo com indicador (hoje → meta), impacto (entregue + em jogo, numa
   escala COMPARTILHADA entre as linhas), riscos neutralizados e tendência;

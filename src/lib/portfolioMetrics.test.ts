@@ -29,7 +29,7 @@ function pessoa(p: Partial<Pessoa> = {}): Pessoa {
 
 function medicao(m: Partial<Medicao> = {}): Medicao {
   return {
-    id: id(), objetivo_id: null, data: null, valor: null, obs: '',
+    id: id(), objetivo_id: null, kr_id: null, data: null, valor: null, obs: '',
     version: 1, updated_at: '2026-01-01T00:00:00.000Z', ...m,
   };
 }
@@ -44,7 +44,7 @@ function objetivo(o: Partial<Objetivo> = {}): Objetivo {
 
 function iniciativa(i: Partial<Iniciativa> = {}): Iniciativa {
   return {
-    id: id(), objetivo_id: null, nome: 'Iniciativa', descricao: '',
+    id: id(), objetivo_id: null, kr_id: null, nome: 'Iniciativa', descricao: '',
     vetor: 'evitar_perda', fonte: 'risco', dono_id: null, recurso: '',
     esforco: null, impacto2: null, gravidade: null,
     esforco_dias: null, impacto_rs: null, confianca_impacto: '',
