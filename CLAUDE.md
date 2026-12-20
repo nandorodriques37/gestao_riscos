@@ -289,6 +289,21 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     pílula, vagas do Agora e alertas à direita. Cor: sem dono laranja, Agora
     petróleo, Encerradas verde, o resto trabalho. A barra de status de um
     segmento saiu.
+  - **Cabeçalho da aba e rolagem (Fase 2, Lote B):** título + "+ Adicionar
+    tarefa" (o subtítulo repetia o KPI Abertas). Os quatro KPIs são
+    `<KpiRow linha>` — cifra, rótulo e apoio numa linha, exceção só desta aba.
+    Filtros numa fileira: busca, situação, pessoas, agrupar (select), Lista ·
+    Quadro e **"Mais"** (origem, tipo, densidade, CSV), com selo dos recortes
+    escondidos e aberto de saída quando um deles vem da sessão. **Uma rolagem
+    só:** `.tarefas-table-wrap` sem `max-height`; a ≥1101px é `overflow: clip`
+    (clip não vira contêiner de rolagem, então o sticky mede a página) e o
+    cabeçalho das colunas fixa sob a barra de filtros, o do grupo sob ele. A
+    altura da barra é medida (`--filtros-h`, `ResizeObserver` em
+    `TarefasTab`). **Busca:** `useDeferredValue`, texto de busca normalizado
+    uma vez por linha (sem acento e sem caixa, `normalizarBusca`), linhas em
+    `memo` com handlers estáveis (`hooks/useEstavel.ts`) e, quando o termo não
+    está no título, o trecho que casou no lugar do detalhe ("Observações:
+    …ajustar **lead** time…", `lib/trechoBusca.ts`).
 - **Recortes da aba Tarefas** (`src/lib/recorteTarefas.ts`): a aba abre em
   **Abertas** (segmentado Abertas · Encerradas · Todas, `riskMatrix.tasks.situacao.v1`;
   as pílulas de status saíram). O grupo "Encerradas" abre recolhido. Os KPIs

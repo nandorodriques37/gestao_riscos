@@ -8,6 +8,7 @@ import { TarefaCardList } from './TarefaCardList';
 import { GrupoCabecalho, type GrupoLista } from './GrupoCabecalho';
 import type { AoDeclararDono, AoMudarFila } from './FilaControles';
 import type { AoDefinirPrazo } from './DefinirPrazo';
+import { useEstavel } from '../../hooks/useEstavel';
 
 interface TarefasTableProps {
   rows: EnrichedTaskRow[];
@@ -34,6 +35,8 @@ interface TarefasTableProps {
   /** ids dos grupos recolhidos. */
   fechados?: readonly string[];
   onToggleGrupo?: (id: string) => void;
+  /** Busca vigente, para a linha mostrar de onde veio o que casou. */
+  busca?: string;
 }
 
 function startColResize(e: React.MouseEvent, id: string, startWidth: number, onWidthChange: (id: string, w: number) => void) {
@@ -57,8 +60,15 @@ function startColResize(e: React.MouseEvent, id: string, startWidth: number, onW
 export function TarefasTable({
   rows, colWidths, onColWidthChange, sortKey, sortDir, onSort, onOpenEdit, onToggleConcluida,
   emptyMessage, emptyHint, density, grupos = null, porResponsavel = false, fechados = [], onToggleGrupo = () => {},
-  onFila, onDono, onPrazo, pessoas,
+  onFila, onDono, onPrazo, pessoas, busca = '',
 }: TarefasTableProps) {
+  // Identidade fixa: as linhas são memoizadas (ver `TarefasTableRow`).
+  const abrir = useEstavel(onOpenEdit);
+  const concluir = useEstavel(onToggleConcluida);
+  const fila = useEstavel(onFila);
+  const dono = useEstavel(onDono);
+  const prazo = useEstavel(onPrazo);
+
   const isEmpty = rows.length === 0 && !!emptyMessage;
   const agrupada = grupos != null;
   const colunas = porResponsavel ? TASK_COLUMNS.filter(c => c.id !== 'responsavel') : TASK_COLUMNS;
@@ -67,13 +77,14 @@ export function TarefasTable({
     <TarefasTableRow
       key={row.idx}
       row={row}
-      onOpen={onOpenEdit}
-      onToggleConcluida={onToggleConcluida}
+      onOpen={abrir}
+      onToggleConcluida={concluir}
       semResponsavel={porResponsavel}
-      onFila={onFila}
-      onDono={onDono}
-      onPrazo={onPrazo}
+      onFila={fila}
+      onDono={dono}
+      onPrazo={prazo}
       pessoas={pessoas}
+      busca={busca}
     />
   );
 

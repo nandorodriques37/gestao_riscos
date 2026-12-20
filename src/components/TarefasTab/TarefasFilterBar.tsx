@@ -7,6 +7,7 @@ import type { FiltroVinculo } from './TarefasTab';
 import type { OpcaoDono } from '../../lib/agrupamentoDono';
 import type { GrupoLista } from './GrupoCabecalho';
 import { EtiquetasPessoas, FiltroPessoas } from './FiltroPessoas';
+import { useId, useState } from 'react';
 
 /** Rótulos do recorte por origem. "Livres" e não "Tarefas": desde a unificação
  *  as duas coisas são tarefa, e o que muda é ter ou não risco atrás. */
@@ -23,10 +24,10 @@ const SITUACAO_OPTIONS: { value: Situacao; label: string; title: string }[] = [
   { value: 'todas', label: 'Todas', title: 'Abertas e encerradas' },
 ];
 
-const LIST_GROUP_OPTIONS: { value: ListGroupBy; label: string; title: string }[] = [
-  { value: 'fila', label: 'Por fila', title: 'Agora, Próximo e Depois, com o mais urgente de cada faixa no topo' },
-  { value: 'responsavel', label: 'Por responsável', title: 'Um grupo por pessoa, com as vagas do Agora, atrasadas e risco crítico de cada uma' },
-  { value: 'nenhum', label: 'Sem grupo', title: 'Uma lista corrida, na ordem da tabela' },
+const LIST_GROUP_OPTIONS: { value: ListGroupBy; label: string }[] = [
+  { value: 'fila', label: 'Agrupar por fila' },
+  { value: 'responsavel', label: 'Agrupar por responsável' },
+  { value: 'nenhum', label: 'Sem grupo' },
 ];
 
 const VIEW_OPTIONS: { value: TaskView; label: string; title: string }[] = [
@@ -65,6 +66,8 @@ interface TarefasFilterBarProps {
   grupos: GrupoLista[] | null;
   gruposFechados: string[];
   onGruposFechadosChange: (ids: string[]) => void;
+  /** "Exportar CSV" mora em "Mais": é ação de vez em quando, não de toda hora. */
+  onExportarCsv: () => void;
 }
 
 export function TarefasFilterBar({
@@ -76,8 +79,13 @@ export function TarefasFilterBar({
   vinculoFilter, onVinculoFilterChange, vinculadasCount,
   density, onDensityChange,
   pessoaOptions, pessoaFilter, onPessoaFilterChange, autorId,
-  listGroupBy, onListGroupByChange, grupos, gruposFechados, onGruposFechadosChange,
+  listGroupBy, onListGroupByChange, grupos, gruposFechados, onGruposFechadosChange, onExportarCsv,
 }: TarefasFilterBarProps) {
+  // Recortes escondidos em "Mais": o selo diz que continuam filtrando, e a
+  // aba abre com "Mais" aberto se um deles já vem da sessão.
+  const ativosEmMais = (tipoFilter !== 'Todos' ? 1 : 0) + (vinculoFilter !== 'todas' ? 1 : 0);
+  const [mais, setMais] = useState(() => ativosEmMais > 0);
+  const maisId = useId();
   const agrupada = view === 'lista' && grupos != null && grupos.length > 0;
   const todosFechados = agrupada && grupos.every(g => gruposFechados.includes(g.id));
   // Recortes ativos, para o selo do botão "Filtros" no celular. Modo de
@@ -131,25 +139,8 @@ export function TarefasFilterBar({
         </div>
       }
     >
-      {/* Mesmo segmentado do modo de visualização — o recorte por origem é da
-          mesma natureza: uma escolha entre poucas. */}
-      <div className="view-toggle" role="group" aria-label="Origem do trabalho">
-        {VINCULO_OPTIONS.map(o => (
-          <button
-            key={o.value}
-            className={vinculoFilter === o.value ? 'active' : ''}
-            onClick={() => onVinculoFilterChange(o.value)}
-            aria-pressed={vinculoFilter === o.value}
-            title={o.title}
-          >
-            {o.label}
-            {o.value === 'risco' && vinculadasCount > 0 && (
-              <span className="view-toggle-count tabular">{vinculadasCount}</span>
-            )}
-          </button>
-        ))}
-      </div>
-
+      {/* Uma fileira: o que se usa todo dia. Origem, tipo, densidade e CSV
+          ficam em "Mais" — eram duas fileiras de controle acima da lista. */}
       <div className="view-toggle" role="group" aria-label="Situação">
         {SITUACAO_OPTIONS.map(o => (
           <button
@@ -170,18 +161,7 @@ export function TarefasFilterBar({
         autorId={autorId}
       />
 
-      <select
-        className="select-filter"
-        value={tipoFilter}
-        onChange={e => onTipoFilterChange(e.target.value)}
-        aria-label="Tipo de tarefa"
-      >
-        <option value="Todos">Todos os tipos</option>
-        {tipoOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-      </select>
-
-      {/* Agrupamento só faz sentido quando há colunas para agrupar. */}
-      {view === 'kanban' && (
+      {view === 'kanban' ? (
         <select
           className="select-filter"
           value={groupBy}
@@ -192,24 +172,15 @@ export function TarefasFilterBar({
           <option value="status">Agrupar por status</option>
           <option value="responsavel">Agrupar por responsável</option>
         </select>
-      )}
-
-      {/* Agrupar a Lista: segmentado como o modo de visualização, porque é a
-          mesma natureza de escolha. O Quadro agrupa pelo select acima. */}
-      {view === 'lista' && (
-        <div className="view-toggle" role="group" aria-label="Agrupar a lista">
-          {LIST_GROUP_OPTIONS.map(o => (
-            <button
-              key={o.value}
-              className={listGroupBy === o.value ? 'active' : ''}
-              onClick={() => onListGroupByChange(o.value)}
-              aria-pressed={listGroupBy === o.value}
-              title={o.title}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
+      ) : (
+        <select
+          className="select-filter"
+          value={listGroupBy}
+          onChange={e => onListGroupByChange(e.target.value as ListGroupBy)}
+          aria-label="Agrupar a lista"
+        >
+          {LIST_GROUP_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
       )}
 
       <div className="view-toggle" role="group" aria-label="Modo de visualização">
@@ -226,10 +197,53 @@ export function TarefasFilterBar({
         ))}
       </div>
 
-      {/* Densidade só na lista, pelo mesmo motivo do agrupamento só no quadro:
-          é a tabela que fica mais apertada, e um controle que não faz nada na
-          vista aberta é ruído. */}
-      {view === 'lista' && <DensityToggle density={density} onChange={onDensityChange} />}
+      <button
+        type="button"
+        className="filtros-mais-toggle"
+        aria-expanded={mais}
+        aria-controls={maisId}
+        onClick={() => setMais(v => !v)}
+      >
+        Mais
+        {ativosEmMais > 0 && (
+          <span className="filtros-toggle-count tabular" aria-label={`${ativosEmMais} recortes em Mais`}>{ativosEmMais}</span>
+        )}
+        <span className="filtros-toggle-seta" aria-hidden="true">{mais ? '▲' : '▼'}</span>
+      </button>
+
+      <div id={maisId} className="filtros-mais" hidden={!mais}>
+        <div className="view-toggle" role="group" aria-label="Origem do trabalho">
+          {VINCULO_OPTIONS.map(o => (
+            <button
+              key={o.value}
+              className={vinculoFilter === o.value ? 'active' : ''}
+              onClick={() => onVinculoFilterChange(o.value)}
+              aria-pressed={vinculoFilter === o.value}
+              title={o.title}
+            >
+              {o.label}
+              {o.value === 'risco' && vinculadasCount > 0 && (
+                <span className="view-toggle-count tabular">{vinculadasCount}</span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        <select
+          className="select-filter"
+          value={tipoFilter}
+          onChange={e => onTipoFilterChange(e.target.value)}
+          aria-label="Tipo de tarefa"
+        >
+          <option value="Todos">Todos os tipos</option>
+          {tipoOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+        </select>
+
+        {/* Densidade só na lista: é a tabela que fica mais apertada. */}
+        {view === 'lista' && <DensityToggle density={density} onChange={onDensityChange} />}
+
+        <button type="button" className="btn btn-ghost" onClick={onExportarCsv}>↓ Exportar CSV</button>
+      </div>
     </FiltrosDobraveis>
   );
 }

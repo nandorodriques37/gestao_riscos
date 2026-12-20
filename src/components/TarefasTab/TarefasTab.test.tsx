@@ -151,7 +151,7 @@ describe('fila: o que se evita e o que se desfaz', () => {
     expect(agora.disabled).toBe(true);
     expect(agora.textContent).toBe('Agora — cheio, 4 de 3');
     // E o cabeçalho do grupo mostra o número real, não "cheio".
-    fireEvent.click(screen.getByRole('button', { name: 'Por responsável' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
     expect((await screen.findAllByLabelText('Agora acima do limite: 4 de 3')).length).toBeGreaterThan(0);
   });
 
@@ -200,12 +200,12 @@ describe('o que a aba afirma', () => {
     }
     expect(screen.queryByText(/GUT/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Guia GUT/ })).toBeNull();
-    expect(screen.getByText('1 mitigam risco crítico')).toBeTruthy();
+    expect(screen.getByText('1 em risco crítico')).toBeTruthy();
   });
 
   it('a Lista abre agrupada por fila, e o agrupamento mora na chave v2', async () => {
     await abrir();
-    expect(screen.getByRole('button', { name: 'Por fila' }).getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByRole('combobox', { name: 'Agrupar a lista' }) as HTMLSelectElement).value).toBe('fila');
     expect(localStorage.getItem('riskMatrix.tasks.listGroupBy.v2')).toBe('"fila"');
   });
 });

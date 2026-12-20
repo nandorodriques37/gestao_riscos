@@ -42,10 +42,11 @@ interface TabelaProps {
   onDono?: (idx: number, pessoaId: string) => void | Promise<unknown>;
   onPrazo?: (idx: number, prazo: string) => void | Promise<unknown>;
   onOpenEdit?: (idx: number) => void;
+  busca?: string;
 }
 
 function Tabela({
-  agrupada = false, porFila = false, rows = ROWS, onFila = nada, onDono = nada, onPrazo = nada, onOpenEdit = nada,
+  agrupada = false, porFila = false, rows = ROWS, onFila = nada, onDono = nada, onPrazo = nada, onOpenEdit = nada, busca = '',
 }: TabelaProps) {
   const [fechados, setFechados] = useState<string[]>([]);
   const grupos = agrupada ? agruparPorDono(rows, PESSOAS, rows) : porFila ? agruparListaPorFila(rows) : null;
@@ -60,6 +61,7 @@ function Tabela({
       onOpenEdit={onOpenEdit}
       onToggleConcluida={nada}
       onPrazo={onPrazo}
+      busca={busca}
       density="compact"
       grupos={grupos}
       porResponsavel={agrupada}
@@ -347,5 +349,25 @@ describe('definir prazo na linha', () => {
     expect(onPrazo).not.toHaveBeenCalled();
     fireEvent.change(campo, { target: { value: '2026-12-18' } });
     expect(onPrazo).toHaveBeenCalledWith(0, '2026-12-18');
+  });
+});
+
+describe('trecho da busca', () => {
+  const rows = () => linhasDe([
+    tarefa({ id: 'a', tarefa: 'Pedido DRYLOCK', dono_id: 'p1', detalhes: 'Primeira linha', obs: 'ajustar lead time do CD10' }),
+    tarefa({ id: 'b', tarefa: 'Revisar lead time', dono_id: 'p1', detalhes: 'Outra coisa' }),
+  ]);
+
+  it('termo fora do título: a linha mostra o campo e marca o termo no lugar do detalhe', () => {
+    render(<Tabela rows={rows()} busca="lead" />);
+    const marcas = tabela().getAllByText('lead', { selector: 'mark' });
+    expect(marcas).toHaveLength(1);
+    expect(marcas[0].closest('.tarefa-trecho')?.textContent).toContain('Observações:');
+    expect(tabela().queryByText('Primeira linha')).toBeNull();
+  });
+
+  it('termo no título: fica o detalhe de sempre', () => {
+    render(<Tabela rows={rows()} busca="lead" />);
+    expect(tabela().getByText('Outra coisa')).toBeTruthy();
   });
 });

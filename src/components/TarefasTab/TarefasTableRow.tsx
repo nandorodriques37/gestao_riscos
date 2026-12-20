@@ -7,6 +7,8 @@ import { DefinirPrazo, type AoDefinirPrazo } from './DefinirPrazo';
 import { DeclararDono, FilaSelect, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
 import { GlifoEstadoTarefa, type EstadoDaTarefa } from '../common/EstadoTarefa';
 import type { Pessoa } from '../../types';
+import { memo, useMemo } from 'react';
+import { trechoDaBusca } from '../../lib/trechoBusca';
 
 interface TarefasTableRowProps {
   row: EnrichedTaskRow;
@@ -21,6 +23,8 @@ interface TarefasTableRowProps {
   /** "definir prazo →" na célula vazia. */
   onPrazo: AoDefinirPrazo;
   pessoas: readonly Pessoa[];
+  /** Busca vigente: quando o termo não está no título, a linha mostra de onde veio. */
+  busca?: string;
 }
 
 /**
@@ -35,8 +39,13 @@ function estadoDaLinha(row: EnrichedTaskRow): EstadoDaTarefa {
   return 'a_fazer';
 }
 
-export function TarefasTableRow({
-  row, onOpen, onToggleConcluida, semResponsavel = false, onFila, onDono, onPrazo, pessoas,
+/**
+ * Memo: digitar na busca re-renderizava as 180 linhas a cada tecla. A linha
+ * (`EnrichedTaskRow`) só muda quando a tarefa muda, e quem chama passa
+ * handlers estáveis (`TarefasTable`).
+ */
+export const TarefasTableRow = memo(function TarefasTableRow({
+  row, onOpen, onToggleConcluida, semResponsavel = false, onFila, onDono, onPrazo, pessoas, busca = '',
 }: TarefasTableRowProps) {
   const { task: t, normSt, idx, vinculo, dono, atrasada, sinais, venceEmDias } = row;
   const concluida = normSt === 'Concluída';
@@ -46,6 +55,14 @@ export function TarefasTableRow({
   const titulo = t.tarefa || 'sem título';
   const detalhe = t.detalhes?.trim();
   const estado = estadoDaLinha(row);
+  const trecho = useMemo(() => trechoDaBusca(busca, t.tarefa, [
+    { rotulo: 'Detalhes', texto: t.detalhes },
+    { rotulo: 'Observações', texto: t.obs },
+    { rotulo: 'Risco', texto: vinculo?.risco },
+    { rotulo: 'Iniciativa', texto: vinculo?.iniciativa },
+    { rotulo: 'Responsável', texto: dono },
+    { rotulo: 'Tipo', texto: t.tipo },
+  ]), [busca, t.tarefa, t.detalhes, t.obs, vinculo?.risco, vinculo?.iniciativa, dono, t.tipo]);
 
   // Os controles da linha são dela: o clique não sobe para o <tr>, que abriria
   // o modal por cima da troca de fila ou do prazo.
@@ -100,7 +117,14 @@ export function TarefasTableRow({
           <SinaisChips row={row} />
           {semResponsavel && <DeclararDono row={row} pessoas={pessoas} onDono={onDono} />}
         </div>
-        {detalhe && <span className="tarefa-detalhe" title={detalhe}>{detalhe}</span>}
+        {/* A busca casou fora do título: a linha diz onde, com o termo marcado.
+            Senão, a primeira linha dos Detalhes. */}
+        {trecho ? (
+          <span className="tarefa-detalhe tarefa-trecho">
+            <span className="tarefa-trecho-rotulo">{trecho.rotulo}:</span>{' '}
+            {trecho.antes}<mark>{trecho.achado}</mark>{trecho.depois}
+          </span>
+        ) : detalhe && <span className="tarefa-detalhe" title={detalhe}>{detalhe}</span>}
       </td>
       <td>
         <FilaSelect row={row} onFila={onFila} />
@@ -127,4 +151,4 @@ export function TarefasTableRow({
       )}
     </tr>
   );
-}
+});

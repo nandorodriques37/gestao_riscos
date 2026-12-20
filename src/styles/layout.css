@@ -535,6 +535,37 @@
   box-shadow: inset 0 -3px 0 var(--brand);
 }
 
+/* ---------- Faixa de uma linha (`<KpiRow linha>`) ----------
+   Cifra, rótulo e apoio na mesma linha, num tile de ~44px. O apoio cede com
+   reticências; o número e o rótulo nunca. Só a aba Tarefas usa. */
+.kpi-strip[data-linha] .kpi-card {
+  min-height: 0;
+  padding: var(--sp-2) var(--sp-4);
+}
+
+.kpi-strip[data-linha] .kpi-body {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.kpi-strip[data-linha] .kpi-value {
+  font-size: var(--fs-xl);
+}
+
+.kpi-strip[data-linha] .kpi-label {
+  flex: none;
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+
+.kpi-strip[data-linha] .kpi-value-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---------- Barra de qualidade do cadastro ----------
    A melhor métrica do Registro estava enterrada como quinto KPI. Vira uma
    régua fina sob o título: quanto está preenchido, quais campos estão mais

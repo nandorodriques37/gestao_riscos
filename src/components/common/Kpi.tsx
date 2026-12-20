@@ -123,12 +123,18 @@ interface KpiRowProps {
    * ficariam espremidos em 320px.
    */
   colunas?: 3 | 4 | 5;
+  /**
+   * Faixa de uma linha: cifra, rótulo e apoio lado a lado, num tile baixo.
+   * Exceção da aba Tarefas (Fase 2), onde o indicador é caminho para a lista e
+   * a lista é o conteúdo: quatro tiles em pé custavam ~130px antes da 1ª tarefa.
+   */
+  linha?: boolean;
 }
 
 /** Faixa de KPIs. Uma grade só, para as abas pararem de inventar a sua. */
-export function KpiRow({ children, colunas }: KpiRowProps) {
+export function KpiRow({ children, colunas, linha }: KpiRowProps) {
   return (
-    <div className="kpi-strip" data-colunas={colunas}>
+    <div className="kpi-strip" data-colunas={colunas} data-linha={linha || undefined}>
       {children}
     </div>
   );
