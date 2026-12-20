@@ -1,7 +1,7 @@
 import type { EnrichedTaskRow } from '../../lib/taskRows';
 import { initials } from '../../lib/taskRows';
-import { taskStatusKind } from '../../lib/taskCalculations';
-import { onActivateKey } from '../../lib/a11y';
+import { GlifoEstadoTarefa } from '../common/EstadoTarefa';
+import { estadoDaLinha } from './estadoDaLinha';
 import { AnexosBadge } from './AnexosBadge';
 import { VinculoChip } from './VinculoChip';
 import { PrazoCell } from './PrazoCell';
@@ -37,8 +37,9 @@ interface TarefaCardListProps {
  * cartões nunca aparecem juntos, e o modo salvo (lista ⇄ quadro) continua
  * valendo, porque nenhum dos dois monta condicionalmente por largura.
  *
- * O que o cartão mostra é o que se escaneia numa lista — a fila, o prazo e os
- * sinais; os detalhes ficam no modal, que abre ao toque como na tabela.
+ * O que o cartão mostra é o que se escaneia numa lista — estado, título, fila,
+ * prazo, sinais e dono, em ~100px; tipo, status por extenso e detalhes ficam
+ * no modal, que abre ao toque como na tabela.
  */
 export function TarefaCardList({
   rows, onOpen, onToggleConcluida, grupos = null, fechados = [], onToggleGrupo = () => {},
@@ -85,58 +86,67 @@ interface TarefaCardProps {
 function TarefaCard({ row, onOpen, onToggleConcluida, onFila, onDono, pessoas }: TarefaCardProps) {
   const { task: t, normSt, idx, vinculo, dono, atrasada, sinais, venceEmDias } = row;
   const concluida = normSt === 'Concluída';
+  const estado = estadoDaLinha(row);
+  const titulo = t.tarefa || 'sem título';
 
+  // Sem `role="button"` no cartão: ele tem select e botões dentro, e um botão
+  // não pode conter outro. Quem abre pelo teclado é o TÍTULO; o toque no resto
+  // do cartão continua abrindo, como na linha da tabela.
   return (
     <div
-      className="risk-card"
+      className="risk-card tarefa-card"
       data-tier={sinais.includes('risco_critico') ? 'critico' : undefined}
       data-tarefa-id={t.id}
-      role="button"
-      tabIndex={0}
-      aria-label={`Editar tarefa: ${t.tarefa || 'sem título'}`}
       onClick={() => onOpen(idx)}
-      onKeyDown={onActivateKey(() => onOpen(idx))}
     >
-      <div className="risk-card-top">
-        <span className="risk-card-combo">{t.tipo || 'Sem tipo'}</span>
-        {/* Concluir sem abrir o modal: é a edição que mais se faz no
-            celular, e a que menos justifica um formulário inteiro. */}
+      {/* Concluir sem abrir o modal: é a edição que mais se faz no celular. O
+          glifo é o estado — a pílula de status repetia a mesma coisa. */}
+      <button
+        className="done-btn"
+        data-estado={estado}
+        aria-pressed={concluida}
+        aria-label={concluida ? `Reabrir tarefa: ${titulo}` : `Concluir tarefa: ${titulo}`}
+        title={`${normSt} · ${concluida ? 'Reabrir' : 'Concluir'}`}
+        onClick={e => { e.stopPropagation(); onToggleConcluida(idx); }}
+        onKeyDown={e => e.stopPropagation()}
+      >
+        <GlifoEstadoTarefa estado={estado} />
+        <span className="sr-only">{normSt}</span>
+      </button>
+
+      <div className="tarefa-card-corpo">
         <button
-          className="done-btn"
-          aria-pressed={concluida}
-          aria-label={concluida ? `Reabrir ${t.tarefa || 'tarefa'}` : `Concluir ${t.tarefa || 'tarefa'}`}
-          title={concluida ? 'Reabrir' : 'Concluir'}
-          onClick={e => { e.stopPropagation(); onToggleConcluida(idx); }}
-          onKeyDown={e => e.stopPropagation()}
+          type="button"
+          className="tarefa-card-titulo"
+          data-concluida={concluida || undefined}
+          aria-label={`Editar tarefa: ${titulo}`}
+          onClick={e => { e.stopPropagation(); onOpen(idx); }}
         >
-          <span className="done-check" aria-hidden="true" />
+          {t.tarefa || '(sem título)'}
         </button>
-      </div>
 
-      <div className="risk-card-risco" data-concluida={concluida || undefined}>
-        {t.tarefa || '(sem título)'}
-      </div>
-
-      <div className="risk-card-badges">
-        <FilaSelect row={row} onFila={onFila} />
-        <span className="badge" data-badge={taskStatusKind(normSt)}>{normSt}</span>
-        <PrazoCell prazo={t.prazo} atrasada={atrasada} rotina={!!vinculo?.rotina} venceEm={venceEmDias} />
-        <SinaisChips row={row} />
-      </div>
-
-      {vinculo && <VinculoChip vinculo={vinculo} />}
-
-      <div className="risk-card-meta">
-        {dono ? (
-          <span className="owner-cell">
-            <span className="owner-avatar" aria-hidden="true">{initials(dono)}</span>
-            <span className="owner-name">{dono}</span>
+        <div className="tarefa-card-meta">
+          <FilaSelect row={row} onFila={onFila} />
+          <PrazoCell prazo={t.prazo} atrasada={atrasada} rotina={!!vinculo?.rotina} venceEm={venceEmDias} />
+          <AnexosBadge quantidade={t.anexos?.length ?? 0} />
+          <span className="tarefa-card-dono">
+            {dono ? (
+              <span className="owner-cell" title={dono}>
+                <span className="owner-avatar" aria-hidden="true">{initials(dono)}</span>
+                <span className="owner-name">{dono.split(' ')[0]}</span>
+              </span>
+            ) : (
+              <DeclararDono row={row} pessoas={pessoas} onDono={onDono} />
+            )}
           </span>
-        ) : (
-          <span className="muted">Sem dono</span>
+        </div>
+
+        {vinculo && (
+          <div className="tarefa-card-risco">
+            <SinaisChips row={row} />
+            <VinculoChip vinculo={vinculo} />
+          </div>
         )}
-        <DeclararDono row={row} pessoas={pessoas} onDono={onDono} />
-        <AnexosBadge quantidade={t.anexos?.length ?? 0} />
       </div>
     </div>
   );

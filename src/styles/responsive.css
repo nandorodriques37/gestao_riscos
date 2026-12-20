@@ -393,7 +393,8 @@
      tela inteira e empurra o rodapé com "Salvar" para fora dela. */
   .modal-card,
   .modal-card[data-largo='true'],
-  .modal-card--editor {
+  .modal-card--editor,
+  .modal-card--tarefa {
     max-width: none;
     max-height: 94dvh;
     border-radius: var(--r-float) var(--r-float) 0 0;

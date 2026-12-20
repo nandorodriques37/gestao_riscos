@@ -270,6 +270,63 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   - **Compacto é linha única:** título, selo de anexo e chip do risco dividem
     a linha em `.tarefa-cell-corpo` (flex com `min-width: 0`). O título não é
     mais bloco que empurra os selos para baixo.
+  - **Linha da tarefa (Fase 2, 12/2026):** colunas Concluir · Tarefa · Fila ·
+    Prazo · Responsável (`columns.ts`, larguras em `colWidths.v2`). Sem coluna
+    Status: o estado é o `GlifoEstadoTarefa` do botão de concluir (atrasada
+    vence andamento; cancelada fica no círculo vazio, com a palavra no nome
+    acessível). Tipo é sobrelinha do título, Detalhes uma linha em `--ink-3`
+    (as duas somem no Compacto). **Excluir só no modal** — o × saiu da linha.
+    O `<tr>` não é mais `role="button"` (tinha select e botões dentro): o
+    TÍTULO é o botão "Editar tarefa: X"; o clique na linha segue abrindo para
+    o mouse. Fila é chip discreto de largura fixa, só o Agora com cor.
+    Aberta sem prazo (fora rotina) mostra **"definir prazo →"**
+    (`DefinirPrazo`), que abre na própria célula, sem popover: data e atalhos
+    Hoje · Sexta · +7 dias (`lib/prazoAtalhos.ts`; "Sexta" é a próxima a
+    partir de hoje). Grava na hora por `gravarJa`, como fila e dono; digitando,
+    só grava com ano ≥ 2000 (o Chrome entrega o ano aos pedaços).
+  - **Cabeçalho do grupo é `FaixaGrupo`** (`GrupoCabecalho`), o mesmo do resto
+    do app: o botão do nome recolhe e se estica sobre a faixa; contagem na
+    pílula, vagas do Agora e alertas à direita. Cor: sem dono laranja, Agora
+    petróleo, Encerradas verde, o resto trabalho. A barra de status de um
+    segmento saiu.
+  - **Modal da tarefa (Fase 2, Lote C):** `.modal-card--tarefa`, 720px (o
+    `--editor` de 1040px fica só para o risco). Ordem: vínculo, título
+    (`.modal-textarea--titulo`), faixa de estado `.modal-estado` (Status · Fila
+    · Responsável · Prazo, avisos numa linha embaixo), Tipo, Detalhes,
+    Observações, Imagens. Linha com `risco_id` chama-se **"Mitigação"** (título
+    e nome do diálogo), exclui como "Excluir mitigação" e leva a "Abrir o risco
+    →" (`onAbrirRisco`, pelo `navegarGuardado` do `App` — o rascunho pergunta
+    antes). Criando, "Criar e adicionar outra" grava e recomeça com o mesmo
+    tipo, fila, prazo, status e dono; a base do diff volta ao rascunho de
+    partida, senão o que ficou igual à tarefa recém-criada não iria no envio.
+  - **Cabeçalho da aba e rolagem (Fase 2, Lote B):** título + "+ Adicionar
+    tarefa" (o subtítulo repetia o KPI Abertas). Os quatro KPIs são
+    `<KpiRow linha>` — cifra, rótulo e apoio numa linha, exceção só desta aba.
+    Filtros numa fileira: busca, situação, pessoas, agrupar (select), Lista ·
+    Quadro e **"Mais"** (origem, tipo, densidade, CSV), com selo dos recortes
+    escondidos e aberto de saída quando um deles vem da sessão. **Uma rolagem
+    só:** `.tarefas-table-wrap` sem `max-height`; a ≥1101px é `overflow: clip`
+    (clip não vira contêiner de rolagem, então o sticky mede a página) e o
+    cabeçalho das colunas fixa sob a barra de filtros, o do grupo sob ele. A
+    altura da barra é medida (`--filtros-h`, `ResizeObserver` em
+    `TarefasTab`). **Busca:** `useDeferredValue`, texto de busca normalizado
+    uma vez por linha (sem acento e sem caixa, `normalizarBusca`), linhas em
+    `memo` com handlers estáveis (`hooks/useEstavel.ts`) e, quando o termo não
+    está no título, o trecho que casou no lugar do detalhe ("Observações:
+    …ajustar **lead** time…", `lib/trechoBusca.ts`).
+  - **Celular e tablet (Fase 2, Lote D):** o cartão (`TarefaCard`) tem
+    ~110px: glifo de estado (`estadoDaLinha`, o mesmo da linha), título em
+    duas linhas como botão "Editar tarefa: X" (o cartão não é mais
+    `role="button"`), meta numa linha (fila, prazo, anexo, dono à direita ou
+    "Declarar dono") e, na mitigação, risco crítico + chip do risco. Tipo e
+    pílula de status saíram do cartão. Fila e "Declarar dono" têm teto de
+    largura: o `<select>` mede a opção mais longa. Abaixo de 760px o título da
+    aba cai a `--fs-xl` e o apoio dos KPIs some só da vista. A tabela é
+    fluida em toda largura (`width: 100%`, `table-layout: fixed`): a coluna
+    Tarefa fica com o que sobra e não tem alça de redimensionar; as outras
+    guardam a largura em `--col-w`. Com larguras somadas ela passava da área
+    útil (tablet, e 1200px com o rail aberto) e o `overflow: clip` cortava o
+    Responsável. De 761 a 1100px os KPIs de uma linha ficam 2×2.
 - **Recortes da aba Tarefas** (`src/lib/recorteTarefas.ts`): a aba abre em
   **Abertas** (segmentado Abertas · Encerradas · Todas, `riskMatrix.tasks.situacao.v1`;
   as pílulas de status saíram). O grupo "Encerradas" abre recolhido. Os KPIs

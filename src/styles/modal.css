@@ -45,6 +45,12 @@
   max-width: 1040px;
 }
 
+/* A tarefa: um título e quatro campos de estado. 1040px abria uma tela larga
+   para um formulário de uma coluna, com a linha de leitura no dobro do ideal. */
+.modal-card--tarefa {
+  max-width: 720px;
+}
+
 /* Confirmação: curta, centralizada, nunca cobre a tela. */
 .modal-card[data-compact='true'] {
   width: min(440px, calc(100% - var(--sp-5) * 2));
@@ -783,6 +789,93 @@ select.modal-input {
 
 .modal-vinculo-ini {
   color: var(--ink-3);
+}
+
+/* Atalho do vínculo para o risco, à direita da faixa: é navegação, então
+   link, não botão cheio. */
+.modal-vinculo-abrir {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--fw-semibold);
+  color: var(--brand-text);
+  cursor: pointer;
+}
+
+.modal-vinculo-abrir:hover {
+  text-decoration: underline;
+}
+
+/* O título é o que se edita primeiro e o que se lê na lista: corpo maior e
+   peso de título, no lugar do rótulo "Identificação". */
+.modal-card .modal-textarea--titulo {
+  min-height: 64px;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+/* Faixa de estado: Status, Fila, Responsável e Prazo lado a lado, num painel
+   rebaixado — é o que se muda a cada revisão, e ficava espalhado em duas
+   seções. Os avisos ocupam a linha toda embaixo. */
+.modal-estado {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--r-card);
+  background: var(--bg-sunken);
+}
+
+.modal-estado-avisos {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.modal-estado-avisos:empty {
+  display: none;
+}
+
+.modal-estado-avisos .modal-field-hint,
+.modal-estado-avisos .campo-erro {
+  margin-top: 0;
+}
+
+/* Um formulário de uma coluna: o respiro entre blocos é o `gap` do corpo, sem
+   a margem de bloco somada a ele. */
+.modal-card--tarefa .modal-body {
+  gap: var(--sp-4);
+}
+
+.modal-card--tarefa .modal-bloco {
+  margin-top: 0;
+}
+
+.modal-card--tarefa .modal-vinculo {
+  margin-bottom: 0;
+}
+
+@media (max-width: 760px) {
+  .modal-estado {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Três botões não cabem numa linha: "Criar tarefa" sobe, inteiro, e os
+     outros dois dividem a linha de baixo. */
+  .modal-footer-actions[data-criar] {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .modal-footer-actions[data-criar] .modal-btn-save {
+    order: -1;
+    grid-column: 1 / -1;
+  }
 }
 
 .modal-field-hint {

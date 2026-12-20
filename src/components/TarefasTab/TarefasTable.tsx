@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { ColWidths, Density, Pessoa, TaskSortKey } from '../../types';
 import type { EnrichedTaskRow } from '../../lib/taskRows';
 import { TASK_COLUMNS } from './columns';
@@ -7,6 +8,8 @@ import { EmptyState } from '../common/EmptyState';
 import { TarefaCardList } from './TarefaCardList';
 import { GrupoCabecalho, type GrupoLista } from './GrupoCabecalho';
 import type { AoDeclararDono, AoMudarFila } from './FilaControles';
+import type { AoDefinirPrazo } from './DefinirPrazo';
+import { useEstavel } from '../../hooks/useEstavel';
 
 interface TarefasTableProps {
   rows: EnrichedTaskRow[];
@@ -17,7 +20,6 @@ interface TarefasTableProps {
   onSort: (key: NonNullable<TaskSortKey>) => void;
   onOpenEdit: (idx: number) => void;
   onToggleConcluida: (idx: number) => void;
-  onDeleteRow: (idx: number) => void;
   emptyMessage?: string;
   emptyHint?: string;
   density: Density;
@@ -28,10 +30,14 @@ interface TarefasTableProps {
   /** Troca de fila e declaração de dono, direto na linha. */
   onFila: AoMudarFila;
   onDono: AoDeclararDono;
+  /** "definir prazo →" na célula vazia. */
+  onPrazo: AoDefinirPrazo;
   pessoas: readonly Pessoa[];
   /** ids dos grupos recolhidos. */
   fechados?: readonly string[];
   onToggleGrupo?: (id: string) => void;
+  /** Busca vigente, para a linha mostrar de onde veio o que casou. */
+  busca?: string;
 }
 
 function startColResize(e: React.MouseEvent, id: string, startWidth: number, onWidthChange: (id: string, w: number) => void) {
@@ -53,10 +59,17 @@ function startColResize(e: React.MouseEvent, id: string, startWidth: number, onW
 }
 
 export function TarefasTable({
-  rows, colWidths, onColWidthChange, sortKey, sortDir, onSort, onOpenEdit, onToggleConcluida, onDeleteRow,
+  rows, colWidths, onColWidthChange, sortKey, sortDir, onSort, onOpenEdit, onToggleConcluida,
   emptyMessage, emptyHint, density, grupos = null, porResponsavel = false, fechados = [], onToggleGrupo = () => {},
-  onFila, onDono, pessoas,
+  onFila, onDono, onPrazo, pessoas, busca = '',
 }: TarefasTableProps) {
+  // Identidade fixa: as linhas são memoizadas (ver `TarefasTableRow`).
+  const abrir = useEstavel(onOpenEdit);
+  const concluir = useEstavel(onToggleConcluida);
+  const fila = useEstavel(onFila);
+  const dono = useEstavel(onDono);
+  const prazo = useEstavel(onPrazo);
+
   const isEmpty = rows.length === 0 && !!emptyMessage;
   const agrupada = grupos != null;
   const colunas = porResponsavel ? TASK_COLUMNS.filter(c => c.id !== 'responsavel') : TASK_COLUMNS;
@@ -65,13 +78,14 @@ export function TarefasTable({
     <TarefasTableRow
       key={row.idx}
       row={row}
-      onOpen={onOpenEdit}
-      onToggleConcluida={onToggleConcluida}
-      onDelete={onDeleteRow}
+      onOpen={abrir}
+      onToggleConcluida={concluir}
       semResponsavel={porResponsavel}
-      onFila={onFila}
-      onDono={onDono}
+      onFila={fila}
+      onDono={dono}
+      onPrazo={prazo}
       pessoas={pessoas}
+      busca={busca}
     />
   );
 
@@ -93,19 +107,26 @@ export function TarefasTable({
                 <th
                   key={col.id}
                   className={sortable ? 'sortable' : ''}
-                  style={{ width }}
-                  title={sortable ? 'Clique para ordenar · arraste a borda para redimensionar' : 'Arraste a borda direita para redimensionar'}
+                  data-col={col.id}
+                  // Por variável e não `width` direto: a coluna Tarefa solta a
+                  // largura gravada e a tabela cabe na tela (table.css).
+                  style={{ '--col-w': `${width}px` } as CSSProperties}
+                  title={col.id === 'tarefa' ? undefined : sortable ? 'Clique para ordenar · arraste a borda para redimensionar' : 'Arraste a borda direita para redimensionar'}
                   aria-sort={ariaSort}
                   tabIndex={sortable ? 0 : undefined}
                   onClick={sortable ? () => onSort(col.sortKey as NonNullable<TaskSortKey>) : undefined}
                   onKeyDown={sortable ? onActivateKey(() => onSort(col.sortKey as NonNullable<TaskSortKey>)) : undefined}
                 >
                   {col.label}{arrow}
-                  <div
-                    className="col-grip"
-                    onMouseDown={e => startColResize(e, col.id, width, onColWidthChange)}
-                    onClick={e => e.stopPropagation()}
-                  />
+                  {/* A Tarefa fica com o que sobra (table.css): arrastar a
+                      borda dela não teria efeito. */}
+                  {col.id !== 'tarefa' && (
+                    <div
+                      className="col-grip"
+                      onMouseDown={e => startColResize(e, col.id, width, onColWidthChange)}
+                      onClick={e => e.stopPropagation()}
+                    />
+                  )}
                 </th>
               );
             })}

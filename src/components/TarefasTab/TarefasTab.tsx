@@ -1,5 +1,6 @@
 import { useSessionState } from '../../hooks/useSessionState';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { normalizarBusca } from '../../lib/trechoBusca';
 import type { Density, Pessoa, StoredRiskRecord, Task, TaskStatus, TaskSortKey } from '../../types';
 import type { UseTasks } from '../../hooks/useTasks';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
@@ -34,7 +35,9 @@ import { TarefasKanban } from './TarefasKanban';
 import { TarefaEditModal } from './TarefaEditModal';
 
 const POLL_INTERVAL = 15000;
-const COL_WIDTHS_KEY = 'riskMatrix.tasks.colWidths.v1';
+// v2: as colunas mudaram na Fase 2 (sem Tipo, Status e ×); larguras velhas
+// da Tarefa (300px) espremeriam a linha nova.
+const COL_WIDTHS_KEY = 'riskMatrix.tasks.colWidths.v2';
 // Substitui `statusFilter.v1` (pílulas de status, padrão "todos"): a aba passou
 // a abrir nas abertas. Chave nova para ninguém herdar o padrão antigo.
 const SITUACAO_KEY = 'riskMatrix.tasks.situacao.v1';
@@ -119,9 +122,11 @@ interface TarefasTabProps {
    * argumento que já valia para `usePortfolio`.
    */
   tarefas: UseTasks;
+  /** "Abrir o risco →" do modal da mitigação. */
+  onAbrirRisco?: (riscoId: string) => void;
 }
 
-export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, idsDoRecorte, autor = '' }: TarefasTabProps) {
+export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, idsDoRecorte, autor = '', onAbrirRisco }: TarefasTabProps) {
   const {
     tasks, loading, error,
     hasPendingWrites, saveStatus, updateTaskById, saveTask, addTask, deleteTaskById,
@@ -132,6 +137,9 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   const editingId = selecionada;
   const setEditingId = onSelecionar;
   const [search, setSearch] = useSessionState('tarefas.busca', '');
+  // O campo responde na hora; a lista filtra quando o React tem folga. Com 180
+  // linhas, filtrar e redesenhar a cada tecla deixava o cursor para trás.
+  const buscaAdiada = useDeferredValue(search);
   // Abertas por padrão: abrir com as concluídas enterrava o que falta fazer.
   const [situacao, setSituacao] = useState<Situacao>(() => readEnumPref(SITUACAO_KEY, SITUACOES, 'abertas'));
   // Recorte aplicado pelo clique num KPI. Sessão, como os outros recortes.
@@ -175,6 +183,10 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   // Ref, não estado: só o efeito de polling lê isso, e re-renderizar o quadro no
   // meio de um arraste embaralharia os cards por baixo do cursor.
   const draggingRef = useRef(false);
+  // A barra de filtros é fixa (sticky) e muda de altura (quebra, "Mais"
+  // aberto): o cabeçalho da tabela e o do grupo fixam logo abaixo dela, então
+  // a altura vai para `--filtros-h` (table.css).
+  const paginaRef = useRef<HTMLDivElement>(null);
 
   // O drag de resize atualiza colWidths a cada mousemove; grava com debounce
   // para não escrever no localStorage dezenas de vezes por segundo.
@@ -263,7 +275,6 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   const total = tasks.length;
   const aFazer = useMemo(() => rows.filter(r => r.normSt === 'A fazer').length, [rows]);
   const emAndamento = useMemo(() => rows.filter(r => r.normSt === 'Em andamento').length, [rows]);
-  const concluidas = useMemo(() => rows.filter(r => r.normSt === 'Concluída').length, [rows]);
   const abertasDeRisco = useMemo(
     () => rows.filter(r => r.vinculo != null && r.normSt !== 'Concluída' && r.normSt !== 'Cancelada').length,
     [rows],
@@ -279,8 +290,16 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     total, atrasadas, semDono: saude.semDono, semDonoEmRiscoCritico: semDonoCritico,
   });
 
+  // O texto em que a busca procura, já sem acento e sem caixa, uma vez por
+  // linha — não a cada tecla. O nome do risco entra: procurar pelo risco é
+  // como se chega à mitigação.
+  const textoDeBusca = useMemo(() => new Map(rows.map(row => [row.idx, normalizarBusca([
+    row.task.tipo, row.task.tarefa, row.task.detalhes, row.dono, row.task.obs,
+    row.vinculo?.risco ?? '', row.vinculo?.iniciativa ?? '',
+  ].join(' ').replace(/\s+/g, ' '))])), [rows]);
+
   const visibleRows = useMemo(() => {
-    const q = search.toLowerCase().trim();
+    const q = normalizarBusca(buscaAdiada.trim());
     const pessoas = pessoasNoFiltro.length > 0 ? new Set(pessoasNoFiltro) : null;
     let result = rows.filter(row => {
       if (idsDoRecorte) return idsDoRecorte.has(row.task.id);
@@ -291,14 +310,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
       if (vinculoFilter === 'livres' && row.vinculo != null) return false;
       if (pessoas && !pessoas.has(grupoDaLinha(row))) return false;
       if (!q) return true;
-      // O nome do risco entra na busca: procurar pelo risco é como se chega à
-      // mitigação, e era o caminho que existia antes de as duas listas virarem
-      // uma.
-      const hay = [
-        row.task.tipo, row.task.tarefa, row.task.detalhes, row.dono, row.task.obs,
-        row.vinculo?.risco ?? '', row.vinculo?.iniciativa ?? '',
-      ].join(' ').toLowerCase();
-      return hay.includes(q);
+      return textoDeBusca.get(row.idx)?.includes(q) ?? false;
     });
     if (sortKey === 'fila') {
       const dir = sortDir === 'asc' ? 1 : -1;
@@ -315,7 +327,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
       });
     }
     return result;
-  }, [rows, idsDoRecorte, search, situacao, recorteKpi, tipoFilter, vinculoFilter, pessoasNoFiltro, sortKey, sortDir]);
+  }, [rows, textoDeBusca, idsDoRecorte, buscaAdiada, situacao, recorteKpi, tipoFilter, vinculoFilter, pessoasNoFiltro, sortKey, sortDir]);
 
   // Agrupar é só apresentação: os grupos saem das linhas que já passaram pela
   // busca, pelos filtros e pela ordenação — e o CSV continua sendo visibleRows.
@@ -441,6 +453,13 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     return gravarJa(t.id, { fila });
   }
 
+  /** "definir prazo →" na própria linha — mesma gravação imediata, mesma recusa. */
+  async function handlePrazo(idx: number, prazo: string): Promise<boolean> {
+    const t = tasks[idx];
+    if (!t || t.prazo === prazo) return true;
+    return gravarJa(t.id, { prazo });
+  }
+
   /** "Declarar dono" na própria linha — mesma gravação imediata, mesma recusa. */
   async function handleDono(idx: number, pessoaId: string): Promise<boolean> {
     const t = tasks[idx];
@@ -532,13 +551,6 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     });
   }
 
-  async function handleDeleteRow(idx: number) {
-    const t = tasks[idx];
-    if (!t) return;
-    if (!(await confirmarExclusao(idx))) return;
-    if (editingId === t.id) setEditingId(null);
-    await deleteTaskById(t.id);
-  }
 
   // Abre o modal com RASCUNHO. A linha só nasce no banco em `handleCriar`,
   // quando a pessoa confirma: criar antes deixava uma tarefa vazia para trás
@@ -621,6 +633,18 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   const editingRow = editingId != null ? rows.find(r => r.task.id === editingId) ?? null : null;
   const showLoading = loading && tasks.length === 0;
 
+  useLayoutEffect(() => {
+    const pagina = paginaRef.current;
+    const barra = pagina?.querySelector<HTMLElement>('.filter-row');
+    if (!pagina || !barra || typeof ResizeObserver === 'undefined') return;
+    const medir = () => pagina.style.setProperty('--filtros-h', `${barra.offsetHeight}px`);
+    medir();
+    const obs = new ResizeObserver(medir);
+    obs.observe(barra);
+    return () => obs.disconnect();
+  }, [showLoading]);
+
+
   const emptyMessage = rows.length === 0
     ? 'Nenhuma tarefa cadastrada'
     : visibleRows.length === 0
@@ -632,7 +656,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
 
   return (
     <SemAgoraContext.Provider value={motivoSemAgora}>
-    <div className="tab-page">
+    <div className="tab-page tarefas-page" ref={paginaRef}>
 
       {showLoading ? (
         <div className="app-loading">Carregando tarefas…</div>
@@ -643,12 +667,11 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               <div className="page-title">
                 {titulo.destaque ? <em>{titulo.texto}</em> : titulo.texto}
               </div>
-              <div className="page-subtitle">
-                {plural(aFazer + emAndamento, 'tarefa aberta', 'tarefas abertas')} · {abertasDeRisco} de risco e {aFazer + emAndamento - abertasDeRisco} livres
-              </div>
             </div>
+            {/* O subtítulo repetia o KPI Abertas ("58 abertas · 28 de risco e
+                30 livres") e o CSV foi para "Mais" na barra de filtros: o
+                cabeçalho é o título e a ação principal. */}
             <div className="actions-row">
-              <button className="btn btn-ghost" onClick={() => downloadTasksCSV(visibleRows)}>↓ Exportar CSV</button>
               <button className="btn btn-navy" onClick={() => handleAddRow()}>+ Adicionar tarefa</button>
             </div>
           </div>
@@ -659,11 +682,11 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               às linhas que ele conta (a mesma régua de `saudeTrabalho`), e
               clicar de novo limpa. Sem pílula que repete o rótulo — a cor do
               tile em alarme e o apoio já dizem o juízo. */}
-          <KpiRow colunas={4}>
+          <KpiRow colunas={4} linha>
             <Kpi
               label="Abertas"
               valor={aFazer + emAndamento}
-              sub={`${abertasDeRisco} de risco · ${aFazer + emAndamento - abertasDeRisco} livres — ${concluidas} concluídas de ${total}`}
+              sub={`${abertasDeRisco} de risco · ${aFazer + emAndamento - abertasDeRisco} livres`}
               acento="brand"
               onClick={handleKpiAbertas}
               ativo={recorteKpi == null && situacao === 'abertas' && !idsDoRecorte}
@@ -671,7 +694,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             />
             <Kpi
               label="Atrasadas" valor={atrasadas}
-              sub={atrasadas > 0 ? 'prazo vencido, ainda abertas' : 'nada com prazo vencido'}
+              sub={atrasadas > 0 ? 'prazo vencido' : 'nada vencido'}
               acento={atrasadas > 0 ? 'critico' : 'baixo'}
               onClick={() => handleRecorteKpi('atrasadas')}
               ativo={recorteKpi === 'atrasadas'}
@@ -679,7 +702,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             />
             <Kpi
               label="Sem dono" valor={saude.semDono}
-              sub={semDonoCritico > 0 ? `${semDonoCritico} mitigam risco crítico` : 'abertas sem responsável'}
+              sub={semDonoCritico > 0 ? `${semDonoCritico} em risco crítico` : 'sem responsável'}
               acento={saude.semDono > 0 ? 'critico' : 'baixo'}
               onClick={() => handleRecorteKpi('semDono')}
               ativo={recorteKpi === 'semDono'}
@@ -687,7 +710,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             />
             <Kpi
               label="Sem prazo" valor={saude.semPrazo}
-              sub="abertas sem data combinada"
+              sub="sem data combinada"
               acento={saude.semPrazo > 0 ? 'medio' : 'baixo'}
               onClick={() => handleRecorteKpi('semPrazo')}
               ativo={recorteKpi === 'semPrazo'}
@@ -726,6 +749,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             grupos={grupos}
             gruposFechados={gruposFechados}
             onGruposFechadosChange={setGruposFechados}
+            onExportarCsv={() => downloadTasksCSV(visibleRows)}
           />
 
           {view === 'kanban' ? (
@@ -754,7 +778,6 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               onSort={handleSort}
               onOpenEdit={handleOpenEdit}
               onToggleConcluida={handleToggleConcluida}
-              onDeleteRow={handleDeleteRow}
               emptyMessage={emptyMessage}
               emptyHint={emptyHint}
               density={density}
@@ -764,7 +787,9 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               onToggleGrupo={handleToggleGrupo}
               onFila={handleFila}
               onDono={handleDono}
+              onPrazo={handlePrazo}
               pessoas={pf.portfolio.pessoas}
+              busca={buscaAdiada}
             />
           )}
         </>
@@ -804,6 +829,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
           responsavelOptions={responsavelOptions}
           vinculo={editingRow?.vinculo ?? null}
           dono={editingRow?.dono ?? ''}
+          onAbrirRisco={onAbrirRisco}
         />
       )}
 

@@ -578,7 +578,7 @@ function App() {
             />
           )}
 
-          {tab === 'tarefas' && <TarefasTab records={records} pf={pf} tarefas={tarefas} idsDoRecorte={idsDoRecorte} autor={autor} selecionada={route.tarefa} onSelecionar={id => navigate({ ...route, tarefa: id })} />}
+          {tab === 'tarefas' && <TarefasTab records={records} pf={pf} tarefas={tarefas} idsDoRecorte={idsDoRecorte} autor={autor} selecionada={route.tarefa} onSelecionar={id => navigate({ ...route, tarefa: id })} onAbrirRisco={id => { void navegarGuardado({ ...readRoute(''), tab: 'registro', risco: id }); }} />}
 
           {tab === 'pessoas' && <PessoasTab pf={pf} onIrPara={irPara} />}
 
