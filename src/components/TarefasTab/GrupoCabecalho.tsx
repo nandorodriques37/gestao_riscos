@@ -7,6 +7,7 @@ import { plural } from '../../lib/portfolioLabels';
 import { FaixaGrupo, type CorFaixa } from '../common/FaixaGrupo';
 import { useEscolherAgora } from './escolherAgora';
 import { useCheckin } from './checkin';
+import { useSelecao } from './selecao';
 
 /** Grupo da Lista: por pessoa, por fila, por frente, ou seção da semana. */
 export type GrupoLista = GrupoDono | GrupoFila | GrupoFrente | GrupoSemana;
@@ -63,6 +64,10 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
   const checkin = useCheckin();
   const porPessoa = !porFila && !porFrente && !semana && !semDono;
   const nCheckin = porPessoa && checkin ? checkin.pendentes(grupo.id) : 0;
+  // Selecionando: marcar o grupo inteiro de uma vez.
+  const selecao = useSelecao();
+  const idsDoGrupo = linhas.map(r => r.task.id);
+  const grupoMarcado = idsDoGrupo.length > 0 && idsDoGrupo.every(id => selecao.marcadas.has(id));
   const temPrazoAberto = linhas.some(r => (
     r.normSt !== 'Concluída' && r.normSt !== 'Cancelada' && r.task.triagem !== 'rotina' && Boolean(r.task.prazo)
   ));
@@ -119,6 +124,17 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
       contagem={plural(linhas.length, 'tarefa', 'tarefas')}
       direita={(
         <span className="grupo-direita">
+          {selecao.ativa && idsDoGrupo.length > 0 && (
+            <button
+              type="button"
+              className="grupo-marcar"
+              aria-pressed={grupoMarcado}
+              onClick={() => selecao.alternarGrupo(idsDoGrupo)}
+              aria-label={grupoMarcado ? `Desmarcar as ${idsDoGrupo.length} de ${nome}` : `Marcar as ${idsDoGrupo.length} de ${nome}`}
+            >
+              {grupoMarcado ? 'Desmarcar' : 'Marcar'} <span className="tabular">{idsDoGrupo.length}</span>
+            </button>
+          )}
           {inativa && <span className="badge" data-badge="neutro">inativa</span>}
           {agora && <VagasDoAgora vagas={agora} />}
           {nCheckin > 0 && checkin && (

@@ -21,6 +21,10 @@ import { CheckinPrazoModal } from './CheckinPrazoModal';
 import { checkinVencido, pendentesDoCheckin, registrarCheckin, ultimoCheckin } from '../../lib/checkinPrazo';
 import { LIMITE_AGORA, contagemNoAgora, ehFila, podeIrParaAgora, type Fila } from '../../lib/filaTarefas';
 import { SemAgoraContext } from './semAgora';
+import { SelecaoContext, type Selecao } from './selecao';
+import { BarraLote } from './BarraLote';
+import { agoraNoLote, alternarNaSelecao, alternarVarias, resumoDoLote } from '../../lib/loteTarefas';
+import type { AcaoDoLote } from '../../lib/tasksApi';
 import { normTaskStatus } from '../../lib/taskCalculations';
 import { TAREFA_EM_BRANCO } from '../../lib/tarefaNova';
 import { tituloDeTarefas } from '../../lib/tarefasTitulo';
@@ -159,7 +163,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     tasks, loading, error,
     hasPendingWrites, saveStatus, updateTaskById, saveTask, addTask, deleteTaskById,
     addAttachment, removeAttachment,
-    refresh, flushPending, clearError,
+    refresh, flushPending, clearError, aplicarEmLote,
   } = tarefas;
 
   const editingId = selecionada;
@@ -742,6 +746,91 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     await deleteTaskById(id);
   }
 
+  // ---------- Seleção múltipla (Lista) ----------
+  // O modo vive só na tela: sair da Lista ou recarregar desliga. Marcadas
+  // escondidas pelo filtro não recebem a ação — a barra conta e aplica só às
+  // que estão na tela, para ninguém mexer no que não está vendo.
+  const [selecionando, setSelecionando] = useState(false);
+  const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(() => new Set());
+  const ancora = useRef<string | null>(null);
+  const [loteOcupado, setLoteOcupado] = useState(false);
+  const [loteErro, setLoteErro] = useState<string | null>(null);
+  const [loteAviso, setLoteAviso] = useState<string | null>(null);
+  const emLista = view === 'lista';
+  const selecaoAtiva = selecionando && emLista;
+  const idsVisiveis = useMemo(() => visibleRows.map(r => r.task.id), [visibleRows]);
+  // Ordem da tela para o Shift: grupos abertos, na ordem dos grupos.
+  const ordemNaTela = useMemo(() => (grupos
+    ? grupos.filter(g => !gruposFechados.includes(g.id)).flatMap(g => g.linhas.map(r => r.task.id))
+    : idsVisiveis), [grupos, gruposFechados, idsVisiveis]);
+  const marcadasNaTela = useMemo(() => idsVisiveis.filter(id => marcadas.has(id)), [idsVisiveis, marcadas]);
+
+  function alternarModoLote() {
+    setSelecionando(v => !v);
+    setMarcadas(new Set());
+    ancora.current = null;
+    setLoteErro(null);
+    setLoteAviso(null);
+  }
+
+  const selecao: Selecao = useMemo(() => ({
+    ativa: selecaoAtiva,
+    marcadas,
+    alternar: (id, intervalo) => {
+      // A âncora é lida AGORA: o updater roda depois, já com a nova.
+      const de = ancora.current;
+      setMarcadas(m => alternarNaSelecao(m, id, ordemNaTela, de, intervalo));
+      ancora.current = id;
+      setLoteErro(null);
+    },
+    alternarGrupo: ids => { setMarcadas(m => alternarVarias(m, ids)); setLoteErro(null); },
+  }), [selecaoAtiva, marcadas, ordemNaTela]);
+
+  // Esc sai da seleção — só sem diálogo aberto, que tem o próprio Esc.
+  useEffect(() => {
+    if (!selecaoAtiva) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector('[role="dialog"]')) return;
+      setSelecionando(false);
+      setMarcadas(new Set());
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selecaoAtiva]);
+
+  const motivoAgoraNoLote = (acao: { fila: Fila } | { dono_id: string }) =>
+    agoraNoLote(tasks, marcadasNaTela, acao, pf.portfolio.pessoas);
+
+  async function aplicarLote(acao: AcaoDoLote) {
+    const ids = marcadasNaTela;
+    if (ids.length === 0) return;
+    if ('status' in acao) {
+      const abertas = rows.filter(r => ids.includes(r.task.id) && r.normSt !== 'Concluída' && r.normSt !== 'Cancelada');
+      const mitigacoes = abertas.filter(r => r.task.risco_id).length;
+      const ok = await confirmar({
+        titulo: `Concluir ${plural(ids.length, 'tarefa', 'tarefas')}?`,
+        consequencia: mitigacoes > 0
+          ? `${plural(mitigacoes, 'delas é mitigação', 'delas são mitigações')} de risco: o estado de tratamento dos riscos muda junto.`
+          : 'Elas saem das abertas. Dá para reabrir uma a uma pelo glifo da linha.',
+        rotuloConfirmar: `Concluir ${ids.length}`,
+        perigo: false,
+      });
+      if (!ok) return;
+    }
+    setLoteOcupado(true);
+    setLoteErro(null);
+    setLoteAviso(null);
+    const erro = await aplicarEmLote(ids, acao);
+    setLoteOcupado(false);
+    if (erro) {
+      setLoteErro(erro);
+      return;
+    }
+    setLoteAviso(resumoDoLote(acao, ids.length, pf.portfolio.pessoas));
+    setMarcadas(new Set());
+    ancora.current = null;
+  }
+
   const editingTask = editingId != null ? tasks.find(t => t.id === editingId) ?? null : null;
   const editingRow = editingId != null ? rows.find(r => r.task.id === editingId) ?? null : null;
   const showLoading = loading && tasks.length === 0;
@@ -777,7 +866,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     <EscolherAgoraContext.Provider value={setEscolhendoAgora}>
     <CriarEmLinhaContext.Provider value={criarEmLinha}>
     <CheckinContext.Provider value={contexoCheckin}>
-    <div className="tab-page tarefas-page" ref={paginaRef}>
+    <SelecaoContext.Provider value={selecao}>
+    <div className="tab-page tarefas-page" ref={paginaRef} data-selecionando={selecaoAtiva || undefined}>
 
       {showLoading ? (
         <div className="app-loading">Carregando tarefas…</div>
@@ -915,6 +1005,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             gruposFechados={gruposFechados}
             onGruposFechadosChange={setGruposFechados}
             onExportarCsv={() => downloadTasksCSV(visibleRows)}
+            selecionando={selecaoAtiva}
+            onSelecionar={alternarModoLote}
           />
 
           {view === 'kanban' ? (
@@ -963,9 +1055,25 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
         </>
       )}
 
+      {selecaoAtiva && (
+        <BarraLote
+          marcadas={marcadasNaTela.length}
+          visiveis={idsVisiveis.length}
+          onMarcarTodas={() => setMarcadas(new Set(idsVisiveis))}
+          onDesmarcar={() => setMarcadas(new Set())}
+          onSair={alternarModoLote}
+          pessoas={pf.portfolio.pessoas.filter(p => p.ativo)}
+          motivoAgora={motivoAgoraNoLote}
+          onAplicar={acao => void aplicarLote(acao)}
+          ocupado={loteOcupado}
+          erro={loteErro}
+          aviso={loteAviso}
+        />
+      )}
+
       {/* Avisos fixos na base: a recusa do servidor (alerta) vence o desfazer.
-          Com um modal aberto, quem fala é o modal. */}
-      {!editingTask && !criando && !checkin && (error ? (
+          Com um modal aberto, quem fala é o modal; selecionando, a barra. */}
+      {!editingTask && !criando && !checkin && !selecaoAtiva && (error ? (
         <div className="undo-snackbar" data-alerta role="alert">
           <span>{error}</span>
           <button type="button" className="undo-snackbar-action" onClick={() => void tentarDeNovo()}>Tentar novamente</button>
@@ -1042,6 +1150,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
         />
       )}
     </div>
+    </SelecaoContext.Provider>
     </CheckinContext.Provider>
     </CriarEmLinhaContext.Provider>
     </EscolherAgoraContext.Provider>

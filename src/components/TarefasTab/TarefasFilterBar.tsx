@@ -96,6 +96,9 @@ interface TarefasFilterBarProps {
   onGruposFechadosChange: (ids: string[]) => void;
   /** "Exportar CSV" mora em "Mais": é ação de vez em quando, não de toda hora. */
   onExportarCsv: () => void;
+  /** Seleção múltipla (só na Lista): liga e desliga o modo de marcar. */
+  selecionando?: boolean;
+  onSelecionar?: () => void;
 }
 
 export function TarefasFilterBar({
@@ -108,6 +111,7 @@ export function TarefasFilterBar({
   density, onDensityChange,
   pessoaOptions, pessoaFilter, onPessoaFilterChange, autorId,
   listGroupBy, onListGroupByChange, grupos, gruposFechados, onGruposFechadosChange, onExportarCsv,
+  selecionando = false, onSelecionar,
 }: TarefasFilterBarProps) {
   // Recortes escondidos em "Mais": o selo diz que continuam filtrando, e a
   // aba abre com "Mais" aberto se um deles já vem da sessão.
@@ -215,6 +219,17 @@ export function TarefasFilterBar({
       )}
 
       <AlternarVista view={view} onViewChange={onViewChange} semanaDisponivel={autorId != null} />
+
+      {view === 'lista' && onSelecionar && (
+        <button
+          type="button"
+          className="btn btn-ghost filtros-selecionar"
+          aria-pressed={selecionando}
+          onClick={onSelecionar}
+        >
+          {selecionando ? 'Sair da seleção' : 'Selecionar'}
+        </button>
+      )}
 
       <button
         type="button"

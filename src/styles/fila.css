@@ -315,3 +315,150 @@
   margin: 0;
   color: var(--ink-1);
 }
+
+/* ---------- Seleção múltipla (Fase 3, Lote D) ---------- */
+.filtros-selecionar[aria-pressed='true'] {
+  border-color: var(--brand);
+  color: var(--brand-text);
+}
+
+.marcar-tarefa {
+  width: var(--sp-5);
+  height: var(--sp-5);
+  margin: 0;
+  accent-color: var(--brand);
+  cursor: pointer;
+}
+
+.tarefa-card-marcar {
+  display: inline-flex;
+  min-width: var(--tap-min);
+  justify-content: center;
+  padding-top: var(--sp-1);
+}
+
+/* Linha marcada: o mesmo fundo da seleção no resto do app. */
+.risk-table tr[data-marcada] > td,
+.tarefa-card[data-marcada] {
+  background: var(--brand-soft);
+}
+
+.tarefas-page[data-selecionando] .risk-table tbody tr:not(.grupo-linha):not(.nova-em-linha-tr) {
+  cursor: pointer;
+}
+
+.grupo-marcar {
+  /* Acima do ::after esticado do nome, que recolhe a faixa inteira. */
+  position: relative;
+  z-index: 1;
+  min-height: var(--tap-min);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-full);
+  background: var(--bg-surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.grupo-marcar[aria-pressed='true'] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+
+/* A barra fica presa à base da página enquanto a lista rola: sticky, e não
+   fixed, para não precisar saber a largura do rail. */
+.barra-lote {
+  position: sticky;
+  bottom: var(--sp-3);
+  z-index: 40;
+  margin-top: var(--sp-4);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-card);
+  background: var(--bg-surface);
+  box-shadow: var(--elev-2);
+}
+
+.barra-lote-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.barra-lote .btn {
+  min-height: var(--control-h);
+  padding-inline: var(--sp-3);
+}
+
+.barra-lote-conta {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  margin-right: var(--sp-1);
+}
+
+.barra-lote-conta strong {
+  color: var(--ink-1);
+}
+
+.barra-lote-sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--line-border);
+}
+
+.barra-lote-select,
+.barra-lote-data {
+  min-height: var(--control-h);
+  max-width: 14rem;
+}
+
+.barra-lote-prazo {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.barra-lote-rotulo {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-rotulo);
+}
+
+.barra-lote-sair {
+  margin-left: auto;
+}
+
+.barra-lote-msg {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.barra-lote-msg[data-alerta] {
+  color: var(--alerta-texto);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .barra-lote {
+    bottom: calc(var(--nav-bottom-h) + env(safe-area-inset-bottom) + var(--sp-2));
+  }
+
+  .barra-lote-sep {
+    display: none;
+  }
+
+  .barra-lote-select,
+  .barra-lote-data {
+    max-width: none;
+    flex: 1 1 10rem;
+  }
+}

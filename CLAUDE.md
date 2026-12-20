@@ -388,6 +388,29 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     cabeçalho da pessoa na Lista (`CheckinContext`). O último check-in fica no
     navegador (`riskMatrix.tasks.checkin.v1`); passados 7 dias, o botão da
     Semana fica em alerta.
+- **Fase 3 de Tarefas, Lote D (12/2026) — seleção múltipla:**
+  - "Selecionar" na barra da **Lista** (não no Quadro nem na Semana) liga o
+    modo: a frente da linha e do cartão vira caixa de marcar (`MarcarTarefa`),
+    o clique na linha marca em vez de abrir (o título continua editando),
+    Shift marca o intervalo na ordem da tela (grupos abertos) e o cabeçalho do
+    grupo ganha "Marcar N". Esc ou "Sair" desligam. Estado em `SelecaoContext`
+    (`TarefasTab/selecao.ts`); regras puras em `lib/loteTarefas.ts`.
+  - A ação vale só para as marcadas **na tela**: o filtro pode esconder uma
+    marcada, e ela não recebe nada. `BarraLote` (sticky na base da página, não
+    fixed): Mover para · Passar para · Prazo (Hoje · Sexta · +7 dias ou data +
+    "Definir") · Concluir (confirma, e avisa quando há mitigação) · Sair.
+  - **Uma ação, uma transação:** `POST /api/tasks/lote` (`api/_tasksLote.ts`,
+    rota antes do `:id` no roteador) com `{ chave, itens: [{id, version}],
+    acao }`, idempotente por `executarUmaVez`. Versão vencida → 409 e nada
+    grava; o Agora é conferido **no lote inteiro** antes de gravar a primeira
+    linha ("O Agora de X ficaria com N de 3") — tirar do Agora e concluir nunca
+    são barrados, mesmo acima do limite. Cada linha passa por `updateTaskById`
+    (mesmas regras, `fila_desde`, resumo do plano) e mitigação vai à
+    auditoria. A barra desabilita Agora e as pessoas que estourariam com o
+    motivo (`agoraNoLote`, a mesma conta); a recusa do servidor aparece na
+    barra e as marcadas ficam marcadas.
+  - `useTasks().aplicarEmLote` esvazia a fila de gravação antes (versão
+    certa), aceita as tarefas que voltam e relê a lista no 409/404.
 - **Agora não se oferece quando vai ser recusado:** `SemAgoraContext`
   (`TarefasTab/semAgora.ts`) diz por que a tarefa não pode ir ao Agora ("cheio,
   9 de 3", "pede dono"), contando no quadro inteiro; o select da linha e o menu

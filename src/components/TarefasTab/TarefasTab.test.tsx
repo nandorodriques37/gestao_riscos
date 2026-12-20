@@ -40,6 +40,7 @@ let servidor: StoredTask[];
 let chamadas: { metodo: string; url: string; corpo?: Record<string, unknown> }[];
 let recusarFila: boolean;
 let recusarCriacao: boolean;
+let recusarLote: string | null;
 
 function resposta(status: number, corpo: unknown) {
   return Promise.resolve(new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } }));
@@ -50,6 +51,7 @@ beforeEach(() => {
   sessionStorage.clear();
   recusarFila = false;
   recusarCriacao = false;
+  recusarLote = null;
   chamadas = [];
   servidor = [
     tarefa({ id: 'a', tarefa: 'Plano de excessos', dono_id: 'p1', fila: 'proximo', prazo: '2099-01-01' }),
@@ -60,6 +62,13 @@ beforeEach(() => {
     const corpo = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : undefined;
     chamadas.push({ metodo, url, corpo });
     if (metodo === 'GET') return resposta(200, servidor);
+    if (metodo === 'POST' && url.endsWith('/tasks/lote')) {
+      if (recusarLote) return resposta(422, { error: recusarLote, code: 'limite_agora' });
+      const { itens, acao } = corpo as { itens: { id: string }[]; acao: Partial<StoredTask> };
+      const ids = new Set(itens.map(i => i.id));
+      servidor = servidor.map(t => (ids.has(t.id) ? { ...t, ...acao, version: t.version + 1 } : t));
+      return resposta(200, { tarefas: servidor.filter(t => ids.has(t.id)) });
+    }
     if (metodo === 'POST') {
       if (recusarCriacao) return resposta(422, { error: CHEIO, code: 'limite_agora' });
       const nova = tarefa({ ...(corpo as Partial<StoredTask>), id: 'nova' });
@@ -567,5 +576,77 @@ describe('check-in de prazo e tempo parado', () => {
     servidor = [...servidor, tarefa({ id: 'pa', tarefa: 'Parada', dono_id: 'p1', fila: 'agora', prazo: '2099-01-01', fila_desde: velho })];
     await abrir();
     expect(tabela().getByText('há 12 dias no Agora')).toBeTruthy();
+  });
+});
+
+describe('seleção múltipla', () => {
+  const marcar = (titulo: string, shiftKey = false) =>
+    fireEvent.click(tabela().getByRole('checkbox', { name: `Marcar tarefa: ${titulo}` }), { shiftKey });
+
+  async function selecionando() {
+    servidor = [
+      ...servidor,
+      tarefa({ id: 'c', tarefa: 'Inventário', dono_id: 'p2', fila: 'depois', prazo: '2099-01-01' }),
+    ];
+    await abrir();
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }));
+    return screen.getByRole('region', { name: 'Ações nas tarefas marcadas' });
+  }
+
+  it('marca, move de fila num pedido só e diz o que mudou', async () => {
+    const barra = await selecionando();
+    marcar('Plano de excessos');
+    marcar('Inventário');
+    expect(within(barra).getByText('2')).toBeTruthy();
+    fireEvent.change(within(barra).getByRole('combobox', { name: 'Mover as marcadas para a fila' }), { target: { value: 'depois' } });
+    expect(await within(barra).findByText('2 tarefas movidas para Depois')).toBeTruthy();
+    const lote = chamadas.filter(c => c.url.endsWith('/tasks/lote'));
+    expect(lote).toHaveLength(1);
+    expect(lote[0].corpo).toMatchObject({ acao: { fila: 'depois' }, itens: [{ id: 'a', version: 1 }, { id: 'c', version: 1 }] });
+    expect(servidor.find(t => t.id === 'a')?.fila).toBe('depois');
+    expect(chamadas.some(c => c.metodo === 'PATCH')).toBe(false);
+    // Depois do lote, nada fica marcado.
+    expect((tabela().getByRole('checkbox', { name: 'Marcar tarefa: Inventário' }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('Agora sem dono vem desabilitado com o motivo', async () => {
+    const barra = await selecionando();
+    marcar('Mitigar ruptura');
+    const agora = within(barra).getByRole('option', { name: /^Agora/ }) as HTMLOptionElement;
+    expect(agora.disabled).toBe(true);
+    expect(agora.textContent).toContain('1 marcada sem dono');
+  });
+
+  it('a recusa do servidor aparece na barra e nada muda', async () => {
+    const barra = await selecionando();
+    recusarLote = 'O Agora de Hugo Braga ficaria com 4 de 3. Nada foi salvo.';
+    marcar('Inventário');
+    fireEvent.change(within(barra).getByRole('combobox', { name: 'Mover as marcadas para a fila' }), { target: { value: 'agora' } });
+    expect((await within(barra).findByRole('alert')).textContent).toContain('ficaria com 4 de 3');
+    expect(servidor.find(t => t.id === 'c')?.fila).toBe('depois');
+    expect((tabela().getByRole('checkbox', { name: 'Marcar tarefa: Inventário' }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('concluir pede confirmação e avisa quando há mitigação', async () => {
+    const barra = await selecionando();
+    marcar('Mitigar ruptura');
+    fireEvent.click(within(barra).getByRole('button', { name: 'Concluir' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Concluir 1 tarefa?' });
+    expect(within(dialogo).getByText(/mitigação de risco/)).toBeTruthy();
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Concluir 1' }));
+    await waitFor(() => expect(servidor.find(t => t.id === 'b')?.status).toBe('Concluída'));
+  });
+
+  it('Shift marca o intervalo, o clique na linha marca em vez de abrir, e Esc sai', async () => {
+    await selecionando();
+    const ordem = tabela().getAllByRole('checkbox').map(c => c.getAttribute('aria-label'));
+    marcar(ordem[0]!.replace('Marcar tarefa: ', ''));
+    marcar(ordem[2]!.replace('Marcar tarefa: ', ''), true);
+    expect(tabela().getAllByRole('checkbox').every(c => (c as HTMLInputElement).checked)).toBe(true);
+    fireEvent.click(tabela().getByText('Inventário', { selector: '.clamp-2' }).closest('tr')!.querySelector('td:nth-child(3)')!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Ações nas tarefas marcadas' })).toBeNull();
+    expect(tabela().queryAllByRole('checkbox')).toHaveLength(0);
   });
 });
