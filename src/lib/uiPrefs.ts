@@ -47,12 +47,12 @@ export type TaskView = 'lista' | 'kanban';
 export const TASK_VIEWS: readonly TaskView[] = ['lista', 'kanban'];
 
 /** Critério que vira coluna no quadro Kanban. */
-export type KanbanGroupBy = 'fila' | 'status' | 'responsavel';
-export const KANBAN_GROUP_BYS: readonly KanbanGroupBy[] = ['fila', 'status', 'responsavel'];
+export type KanbanGroupBy = 'fila' | 'status' | 'responsavel' | 'frente';
+export const KANBAN_GROUP_BYS: readonly KanbanGroupBy[] = ['fila', 'status', 'responsavel', 'frente'];
 
 /** Agrupamento da vista Lista. O Quadro tem o seu, porque lá vira coluna. */
-export type ListGroupBy = 'nenhum' | 'fila' | 'responsavel';
-export const LIST_GROUP_BYS: readonly ListGroupBy[] = ['fila', 'responsavel', 'nenhum'];
+export type ListGroupBy = 'nenhum' | 'fila' | 'responsavel' | 'frente';
+export const LIST_GROUP_BYS: readonly ListGroupBy[] = ['fila', 'responsavel', 'frente', 'nenhum'];
 
 /** Preferência de valor único (modo de visualização, agrupamento…) validada contra a lista permitida. */
 export function readEnumPref<T extends string>(key: string, allowed: readonly T[], fallback: T): T {

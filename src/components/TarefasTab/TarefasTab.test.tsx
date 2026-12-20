@@ -378,3 +378,59 @@ describe('cartão do celular', () => {
     expect(within(cartao).getByRole('combobox', { name: 'Declarar dono de: Mitigar ruptura' })).toBeTruthy();
   });
 });
+
+describe('Fase 3 — aviso, frente e Escolher 3', () => {
+  it('concluir a última mitigação aberta avisa que o risco fica pronto para fechar', async () => {
+    await abrir();
+    fireEvent.click(tabela().getByRole('button', { name: /^Concluir .*Mitigar ruptura$/ }));
+    expect(await screen.findByText('Era a última aberta: “Ruptura” fica pronto para fechar na aba Riscos.')).toBeTruthy();
+  });
+
+  it('agrupar por frente junta o tipo sem olhar caixa nem acento', async () => {
+    servidor = [
+      ...servidor,
+      tarefa({ id: 'c1', tarefa: 'Cotação A', tipo: 'Compras', dono_id: 'p1', prazo: '2099-01-01' }),
+      tarefa({ id: 'c2', tarefa: 'Cotação B', tipo: 'compras', dono_id: 'p2', prazo: '2099-01-01' }),
+      tarefa({ id: 'c3', tarefa: 'Cotação C', tipo: 'Compras', dono_id: 'p2', prazo: '2099-01-01' }),
+    ];
+    await abrir();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'frente' } });
+    // Um grupo só, com a grafia da maioria; na tabela e nos cartões do celular.
+    const grupos = await screen.findAllByRole('button', { name: /compras/i, expanded: true });
+    expect(grupos.map(b => b.textContent)).toEqual(['▾Compras', '▾Compras']);
+    expect(screen.getAllByText('Sem frente').length).toBeGreaterThan(0);
+  });
+
+  it('acima do limite, "Escolher 3" mantém três no Agora e passa o resto para Próximo', async () => {
+    servidor = [
+      ...servidor,
+      ...['x1', 'x2', 'x3', 'x4', 'x5'].map(id => tarefa({ id, tarefa: `Agora ${id}`, dono_id: 'p1', fila: 'agora', prazo: '2099-01-01' })),
+    ];
+    await abrir();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
+    const [botao] = await screen.findAllByRole('button', { name: 'Escolher as 3 tarefas do Agora de João Fernando' });
+    fireEvent.click(botao);
+    const modal = await screen.findByRole('dialog', { name: 'Agora de João Fernando' });
+    const caixas = within(modal).getAllByRole('checkbox') as HTMLInputElement[];
+    expect(caixas).toHaveLength(5);
+    expect(caixas.filter(c => c.checked)).toHaveLength(3);
+    // Com três marcadas, a quarta não se marca: o limite vale no modal também.
+    expect(caixas.filter(c => !c.checked).every(c => c.disabled)).toBe(true);
+    fireEvent.click(within(modal).getByRole('button', { name: 'Manter 3 e mover 2 para Próximo' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Agora de João Fernando' })).toBeNull());
+    const noAgora = servidor.filter(t => t.dono_id === 'p1' && t.fila === 'agora');
+    expect(noAgora).toHaveLength(3);
+    expect(chamadas.filter(c => c.metodo === 'PATCH').every(c => c.corpo?.fila === 'proximo')).toBe(true);
+  });
+
+  it('no limite, sem passar dele, não oferece "Escolher 3"', async () => {
+    servidor = [
+      ...servidor,
+      ...['x1', 'x2', 'x3'].map(id => tarefa({ id, tarefa: `Agora ${id}`, dono_id: 'p1', fila: 'agora', prazo: '2099-01-01' })),
+    ];
+    await abrir();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
+    await screen.findAllByLabelText('Agora cheio: 3 de 3');
+    expect(screen.queryByRole('button', { name: /^Escolher as 3/ })).toBeNull();
+  });
+});

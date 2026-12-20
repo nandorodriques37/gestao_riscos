@@ -1,14 +1,20 @@
 import type { GrupoDono, VagasAgora } from '../../lib/agrupamentoDono';
 import type { GrupoFila } from '../../lib/agrupamentoFila';
+import type { GrupoFrente } from '../../lib/agrupamentoFrente';
 import { initials } from '../../lib/taskRows';
 import { plural } from '../../lib/portfolioLabels';
 import { FaixaGrupo, type CorFaixa } from '../common/FaixaGrupo';
+import { useEscolherAgora } from './escolherAgora';
 
-/** Grupo da Lista: por pessoa ou por fila. O cabeçalho serve aos dois. */
-export type GrupoLista = GrupoDono | GrupoFila;
+/** Grupo da Lista: por pessoa, por fila ou por frente. O cabeçalho serve aos três. */
+export type GrupoLista = GrupoDono | GrupoFila | GrupoFrente;
 
 function ehGrupoFila(g: GrupoLista): g is GrupoFila {
   return 'tipoGrupo' in g && g.tipoGrupo === 'fila';
+}
+
+function ehGrupoFrente(g: GrupoLista): g is GrupoFrente {
+  return 'tipoGrupo' in g && g.tipoGrupo === 'frente';
 }
 
 interface GrupoCabecalhoProps {
@@ -38,8 +44,12 @@ interface GrupoCabecalhoProps {
 export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabecalhoProps) {
   const { nome, semDono, inativa, linhas, atrasadas, riscoCritico } = grupo;
   const porFila = ehGrupoFila(grupo);
-  const agora = !porFila ? grupo.agora : null;
-  const semDonoN = porFila ? grupo.semDonoN : 0;
+  const porFrente = ehGrupoFrente(grupo);
+  const agora = !porFila && !porFrente ? grupo.agora : null;
+  const semDonoN = porFila || porFrente ? grupo.semDonoN : 0;
+  const escolherAgora = useEscolherAgora();
+  // Acima do limite, o cabeçalho oferece o conserto: escolher as 3 que ficam.
+  const podeEscolher = agora?.excedido && !semDono && escolherAgora != null;
   const temPrazoAberto = linhas.some(r => (
     r.normSt !== 'Concluída' && r.normSt !== 'Cancelada' && r.task.triagem !== 'rotina' && Boolean(r.task.prazo)
   ));
@@ -77,7 +87,7 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
       className="grupo-faixa"
       cor={cor}
       // Por pessoa, as iniciais no círculo; por fila, o ponto na cor da faixa.
-      icone={porFila ? undefined : <span className="grupo-iniciais">{semDono ? '?' : initials(nome)}</span>}
+      icone={porFila || porFrente ? undefined : <span className="grupo-iniciais">{semDono ? '?' : initials(nome)}</span>}
       titulo={(
         <button
           type="button"
@@ -95,6 +105,16 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
         <span className="grupo-direita">
           {inativa && <span className="badge" data-badge="neutro">inativa</span>}
           {agora && <VagasDoAgora vagas={agora} />}
+          {podeEscolher && (
+            <button
+              type="button"
+              className="grupo-escolher"
+              onClick={() => escolherAgora(grupo.id)}
+              aria-label={`Escolher as ${agora.limite} tarefas do Agora de ${nome}`}
+            >
+              Escolher {agora.limite}
+            </button>
+          )}
           <span className="grupo-alertas">{alertas}</span>
         </span>
       )}

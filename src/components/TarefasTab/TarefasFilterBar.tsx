@@ -27,6 +27,7 @@ const SITUACAO_OPTIONS: { value: Situacao; label: string; title: string }[] = [
 const LIST_GROUP_OPTIONS: { value: ListGroupBy; label: string }[] = [
   { value: 'fila', label: 'Agrupar por fila' },
   { value: 'responsavel', label: 'Agrupar por responsável' },
+  { value: 'frente', label: 'Agrupar por frente' },
   { value: 'nenhum', label: 'Sem grupo' },
 ];
 
@@ -171,6 +172,7 @@ export function TarefasFilterBar({
           <option value="fila">Agrupar por fila</option>
           <option value="status">Agrupar por status</option>
           <option value="responsavel">Agrupar por responsável</option>
+          <option value="frente">Agrupar por frente</option>
         </select>
       ) : (
         <select

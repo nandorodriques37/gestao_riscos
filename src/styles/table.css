@@ -1130,3 +1130,8 @@ tr[data-encerrada] .tarefa-titulo {
 .tarefa-cell-corpo .declarar-dono {
   margin-left: var(--sp-2);
 }
+
+/* Agrupada por frente, o cabeçalho do grupo já diz o tipo. */
+.tarefas-table-wrap[data-por-frente] .tarefa-sobrelinha {
+  display: none;
+}

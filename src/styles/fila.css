@@ -121,6 +121,82 @@
   color: var(--alerta-texto);
 }
 
+/* "Escolher 3": o conserto ao lado do número que passou do limite. Botão
+   de faixa, do tamanho da pílula, para não empurrar os alertas. */
+.grupo-escolher {
+  /* Acima do ::after esticado do nome, que recolhe a faixa inteira. */
+  position: relative;
+  z-index: 1;
+  min-height: var(--tap-min);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--alerta);
+  border-radius: var(--r-full);
+  background: var(--bg-surface);
+  color: var(--alerta-texto);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.grupo-escolher:hover {
+  background: var(--alerta-fundo);
+}
+
+/* ---------- Modal "Escolher 3" ---------- */
+.escolher-agora-conta {
+  margin: 0 0 var(--sp-3);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.escolher-agora-lista {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line-hairline);
+}
+
+.escolher-agora-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--line-hairline);
+}
+
+.escolher-agora-item[data-desmarcada] .escolher-agora-nome {
+  color: var(--ink-3);
+}
+
+.escolher-agora-check {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: var(--tap-min);
+  cursor: pointer;
+}
+
+.escolher-agora-nome {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.escolher-agora-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
 /* ---------- Atalho no menu ⋯ do card ---------- */
 .move-menu-atalho {
   margin-left: auto;

@@ -39,7 +39,7 @@ export const DIAS_PARA_ZUMBI = 30;
 export const LIMITE_DEFENSIVO = 0.7;
 
 /** Situações finais do risco: saiu do radar, de um jeito ou de outro. */
-const SITUACOES_FINAIS = new Set(['mitigado', 'obsoleto', 'descartado']);
+export const SITUACOES_FINAIS: ReadonlySet<string> = new Set(['mitigado', 'obsoleto', 'descartado']);
 
 export function iniciativaAtiva(i: Iniciativa): boolean {
   return STATUS_ATIVOS.includes(i.status);
@@ -617,8 +617,8 @@ type RiscoComId = RiskRecord & { id: string };
  */
 export function estadoTratamento(
   risco: Pick<RiskRecord, 'resposta'>,
-  acoesDoRisco: AcaoRisco[],
-  iniciativas: Iniciativa[],
+  acoesDoRisco: readonly Pick<AcaoRisco, 'status' | 'iniciativa_id'>[],
+  iniciativas: readonly Pick<Iniciativa, 'id' | 'status'>[],
 ): EstadoTratamento {
   if (risco.resposta === 'Aceitar') return 'aceito';
 

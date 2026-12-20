@@ -771,6 +771,20 @@
   z-index: 50;
 }
 
+/* Conclusão de mitigação: a segunda linha diz o que mudou no risco. */
+.undo-snackbar-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: min(560px, 70vw);
+}
+
+.undo-snackbar-efeito {
+  font-size: var(--fs-xs);
+  opacity: 0.85;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .undo-snackbar {
     animation: snackbar-in var(--dur) var(--ease) both;

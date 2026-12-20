@@ -6,8 +6,12 @@ import type { UseTasks } from '../../hooks/useTasks';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { buildTaskRows, type EnrichedTaskRow } from '../../lib/taskRows';
 import { chaveDoNome } from '../../lib/nomes';
+import { SEM_FRENTE, agruparPorFrente } from '../../lib/agrupamentoFrente';
+import { efeitoDaConclusao, textoDoEfeito } from '../../lib/efeitoConclusao';
 import { SEM_DONO, agruparPorDono, grupoDaLinha, opcoesDeDono, pessoaDoAutor } from '../../lib/agrupamentoDono';
-import { agruparListaPorFila, compararPorFila } from '../../lib/agrupamentoFila';
+import { agruparListaPorFila, compararNaFaixa, compararPorFila } from '../../lib/agrupamentoFila';
+import { EscolherAgoraModal } from './EscolherAgoraModal';
+import { EscolherAgoraContext } from './escolherAgora';
 import { LIMITE_AGORA, contagemNoAgora, ehFila, podeIrParaAgora, type Fila } from '../../lib/filaTarefas';
 import { SemAgoraContext } from './semAgora';
 import { normTaskStatus } from '../../lib/taskCalculations';
@@ -64,11 +68,15 @@ const FILTROS_VINCULO: readonly FiltroVinculo[] = ['todas', 'risco', 'livres'];
 
 /** Quanto o "Concluída · Desfazer" fica na tela. */
 const DURACAO_AVISO = 6000;
+/** Com a frase sobre o risco há mais o que ler. */
+const DURACAO_AVISO_EFEITO = 10000;
 
 interface AvisoConclusao {
   id: string;
   nome: string;
   anterior: TaskStatus;
+  /** Mitigação: o que a conclusão fez com o risco dela. */
+  efeito: string | null;
 }
 
 /**
@@ -204,7 +212,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
 
   useEffect(() => {
     if (!aviso) return;
-    const timer = setTimeout(() => setAviso(a => (a === aviso ? null : a)), DURACAO_AVISO);
+    const timer = setTimeout(() => setAviso(a => (a === aviso ? null : a)), aviso.efeito ? DURACAO_AVISO_EFEITO : DURACAO_AVISO);
     return () => clearTimeout(timer);
   }, [aviso]);
 
@@ -338,6 +346,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     if (listGroupBy === 'responsavel') return agruparPorDono(visibleRows, pf.portfolio.pessoas, rows);
     // Quem ordenou por prazo pediu aquela ordem dentro de cada faixa.
     if (listGroupBy === 'fila') return agruparListaPorFila(visibleRows, { ordenar: sortKey === 'fila' || sortKey == null });
+    if (listGroupBy === 'frente') return agruparPorFrente(visibleRows, { ordenar: sortKey == null });
     return null;
   }, [listGroupBy, visibleRows, rows, pf.portfolio.pessoas, sortKey]);
 
@@ -399,7 +408,10 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     statusAntes.current.set(t.id, atual);
     updateTaskById(t.id, { status: 'Concluída' });
     void flushPending();
-    setAviso({ id: t.id, nome: t.tarefa || 'Tarefa sem título', anterior: atual });
+    // Calculado ANTES da gravação, sobre a lista como está: a régua é a da
+    // Fila de decisão (`estadoTratamento`).
+    const efeito = efeitoDaConclusao(t, tasks, records.find(r => r.id === t.risco_id), pf.portfolio.iniciativas);
+    setAviso({ id: t.id, nome: t.tarefa || 'Tarefa sem título', anterior: atual, efeito: efeito ? textoDoEfeito(efeito) : null });
   }
 
   function desfazerConclusao() {
@@ -426,6 +438,25 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     ultimaFalha.current = { id, patch };
     destacarRecusa(id);
     return false;
+  }
+
+  // "Escolher 3": as abertas da pessoa no Agora, no quadro TODO (não só na
+  // tela), na ordem da faixa — a sugestão é a mesma régua da Lista.
+  const [escolhendoAgora, setEscolhendoAgora] = useState<string | null>(null);
+  const linhasDoAgora = useMemo(() => (
+    escolhendoAgora == null ? [] : rows
+      .filter(r => r.task.dono_id === escolhendoAgora && r.fila === 'agora'
+        && r.normSt !== 'Concluída' && r.normSt !== 'Cancelada')
+      .sort(compararNaFaixa)
+  ), [rows, escolhendoAgora]);
+
+  /** Move uma por vez: a recusa de uma não desfaz as outras. Devolve as falhas. */
+  async function moverParaProximo(ids: string[]): Promise<number> {
+    let falhas = 0;
+    for (const id of ids) {
+      if (!(await gravarJa(id, { fila: 'proximo' }))) falhas += 1;
+    }
+    return falhas;
   }
 
   async function tentarDeNovo() {
@@ -483,6 +514,12 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
 
     if (groupBy === 'fila') {
       if (ehFila(columnId)) void handleFila(idx, columnId);
+      return;
+    }
+
+    // Por frente, o destino é a grafia que a coluna mostra; "Sem frente" limpa.
+    if (groupBy === 'frente') {
+      void gravarJa(t.id, { tipo: tipoDaColuna(columnId) });
       return;
     }
 
@@ -561,6 +598,12 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   }
 
   /** O que a coluna do quadro promete: nascer nela. */
+  /** A grafia da frente (coluna do quadro), a mesma que o cabeçalho mostra. */
+  function tipoDaColuna(columnId: string): string {
+    if (columnId === SEM_FRENTE) return '';
+    return agruparPorFrente(rows, { ordenar: false }).find(g => g.id === columnId)?.nome ?? '';
+  }
+
   function presetDaColuna(columnId: string): NovaTarefa {
     const base: NovaTarefa = { task: TAREFA_EM_BRANCO, donoId: null, donoNome: '' };
     if (view !== 'kanban') return base;
@@ -568,6 +611,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     if (groupBy === 'status') {
       return { ...base, task: { ...TAREFA_EM_BRANCO, status: columnId === 'A fazer' ? '' : columnId } };
     }
+    if (groupBy === 'frente') return { ...base, task: { ...TAREFA_EM_BRANCO, tipo: tipoDaColuna(columnId) } };
     if (groupBy === 'responsavel' && columnId !== SEM_DONO) {
       const pessoa = pf.portfolio.pessoas.find(p => p.id === columnId);
       if (pessoa) return { ...base, donoId: pessoa.id, donoNome: pessoa.nome };
@@ -656,6 +700,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
 
   return (
     <SemAgoraContext.Provider value={motivoSemAgora}>
+    <EscolherAgoraContext.Provider value={setEscolhendoAgora}>
     <div className="tab-page tarefas-page" ref={paginaRef}>
 
       {showLoading ? (
@@ -783,6 +828,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               density={density}
               grupos={grupos}
               porResponsavel={listGroupBy === 'responsavel'}
+              porFrente={grupos != null && listGroupBy === 'frente'}
               fechados={gruposFechados}
               onToggleGrupo={handleToggleGrupo}
               onFila={handleFila}
@@ -805,7 +851,10 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
         </div>
       ) : aviso && (
         <div className="undo-snackbar" role="status" aria-live="polite">
-          <span><strong>Concluída</strong> · {aviso.nome}</span>
+          <span className="undo-snackbar-texto">
+            <span><strong>Concluída</strong> · {aviso.nome}</span>
+            {aviso.efeito && <span className="undo-snackbar-efeito">{aviso.efeito}</span>}
+          </span>
           <button type="button" className="undo-snackbar-action" onClick={desfazerConclusao}>Desfazer</button>
           <button type="button" className="undo-snackbar-dismiss" onClick={() => setAviso(null)} aria-label="Fechar aviso">×</button>
         </div>
@@ -845,7 +894,18 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
           responsavelOptions={responsavelOptions}
         />
       )}
+
+      {escolhendoAgora != null && linhasDoAgora.length > 0 && (
+        <EscolherAgoraModal
+          key={escolhendoAgora}
+          pessoa={pf.portfolio.pessoas.find(p => p.id === escolhendoAgora)?.nome ?? linhasDoAgora[0].dono}
+          linhas={linhasDoAgora}
+          onConfirmar={moverParaProximo}
+          onClose={() => setEscolhendoAgora(null)}
+        />
+      )}
     </div>
+    </EscolherAgoraContext.Provider>
     </SemAgoraContext.Provider>
   );
 }

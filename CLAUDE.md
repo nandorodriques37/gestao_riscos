@@ -336,6 +336,24 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   rótulo. Tipos do filtro casam por `chaveDoNome` (`tiposDoRecorte`, só os que
   têm linha na situação). No painel de pessoas, a caixa SOMA e o NOME escolhe só
   aquela pessoa; "Minhas" fica na barra.
+- **Fase 3 de Tarefas, Lote A (12/2026):**
+  - **Aviso ao concluir mitigação** (`lib/efeitoConclusao.ts`): o snackbar de
+    "Concluída" diz o que muda no risco — "Era a última aberta: X fica pronto
+    para fechar", "X ainda tem N mitigações abertas" ou "X só muda quando a
+    iniciativa Y concluir" — simulando a conclusão sobre `estadoTratamento`, a
+    MESMA régua da Fila de decisão. Risco aceito ou já fechado não avisa. Com
+    aviso o snackbar dura 10 s.
+  - **Agrupar por frente** (Lista e Quadro): frente é o `tipo`, casado por
+    `chaveDoNome` (`lib/agrupamentoFrente.ts`), nome pela grafia da maioria,
+    "Sem frente" no fim. Arrastar no Quadro grava `tipo`; "+ Adicionar" da
+    coluna nasce com ele. Agrupada por frente, a sobrelinha do tipo some.
+  - **Escolher 3** (`EscolherAgoraModal`, aberto por `EscolherAgoraContext`):
+    só no cabeçalho de pessoa ACIMA do limite. Pré-marca as 3 primeiras de
+    `compararNaFaixa`, não deixa marcar uma quarta e move o resto para Próximo
+    uma por uma por `gravarJa` (a recusa de uma não desfaz as outras). Em
+    produção, 12/2026, ninguém passava do limite: o excesso só entra por fora
+    da API (semeadura, SQL direto). O botão fica acima do `::after` esticado
+    do nome da faixa (`z-index`), senão o clique recolhia o grupo.
 - **Agora não se oferece quando vai ser recusado:** `SemAgoraContext`
   (`TarefasTab/semAgora.ts`) diz por que a tarefa não pode ir ao Agora ("cheio,
   9 de 3", "pede dono"), contando no quadro inteiro; o select da linha e o menu

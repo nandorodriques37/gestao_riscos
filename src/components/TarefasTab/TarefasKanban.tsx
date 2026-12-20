@@ -7,6 +7,7 @@ import {
 import type { EnrichedTaskRow } from '../../lib/taskRows';
 import { TASK_STATUSES } from '../../types';
 import type { KanbanGroupBy } from '../../lib/uiPrefs';
+import { agruparPorFrente, frenteDaLinha } from '../../lib/agrupamentoFrente';
 import { KanbanColumn } from './KanbanColumn';
 import { KanbanCard, KanbanCardFace } from './KanbanCard';
 import type { MoveOption } from './MoveMenu';
@@ -82,6 +83,20 @@ function buildColumns(
     }));
   }
 
+  // Uma coluna por frente (tipo) com tarefa na tela, "Sem frente" no fim.
+  // Soltar noutra coluna troca o tipo da tarefa pela grafia da coluna.
+  if (groupBy === 'frente') {
+    return agruparPorFrente(ordenadas).map(g => ({
+      id: g.id,
+      label: g.nome,
+      rows: g.linhas,
+      sub: [
+        g.atrasadas > 0 ? plural(g.atrasadas, 'atrasada', 'atrasadas') : '',
+        g.riscoCritico > 0 ? `${g.riscoCritico} risco crítico` : '',
+      ].filter(Boolean).join(' · ') || undefined,
+    }));
+  }
+
   // Três colunas fixas, mesmo vazias: cada uma é um destino de drop, e o Agora
   // vazio é informação ("ninguém está tocando nada agora").
   if (groupBy === 'fila') {
@@ -121,6 +136,7 @@ const COLUNA_ENCERRADAS = 'encerradas';
 function dicaDeDrop(groupBy: KanbanGroupBy, label: string): string {
   if (groupBy === 'responsavel') return `Solte aqui para passar a tarefa para ${label}`;
   if (groupBy === 'status') return `Solte aqui para marcar como ${label}`;
+  if (groupBy === 'frente') return `Solte aqui para passar a tarefa para a frente ${label}`;
   return `Solte aqui para mover para ${label}`;
 }
 
@@ -181,6 +197,7 @@ export function TarefasKanban({
 
   function colunaDe(row: EnrichedTaskRow): string {
     if (groupBy === 'responsavel') return grupoDaLinha(row);
+    if (groupBy === 'frente') return frenteDaLinha(row);
     return groupBy === 'fila' ? row.fila : row.normSt;
   }
 

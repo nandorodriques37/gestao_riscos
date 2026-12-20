@@ -27,6 +27,8 @@ interface TarefasTableProps {
   grupos?: GrupoLista[] | null;
   /** Só o agrupamento por responsável tira a coluna Responsável: o cabeçalho já diz quem é. */
   porResponsavel?: boolean;
+  /** Agrupada por frente: o grupo já diz o tipo, e a sobrelinha o repetia. */
+  porFrente?: boolean;
   /** Troca de fila e declaração de dono, direto na linha. */
   onFila: AoMudarFila;
   onDono: AoDeclararDono;
@@ -60,7 +62,7 @@ function startColResize(e: React.MouseEvent, id: string, startWidth: number, onW
 
 export function TarefasTable({
   rows, colWidths, onColWidthChange, sortKey, sortDir, onSort, onOpenEdit, onToggleConcluida,
-  emptyMessage, emptyHint, density, grupos = null, porResponsavel = false, fechados = [], onToggleGrupo = () => {},
+  emptyMessage, emptyHint, density, grupos = null, porResponsavel = false, porFrente = false, fechados = [], onToggleGrupo = () => {},
   onFila, onDono, onPrazo, pessoas, busca = '',
 }: TarefasTableProps) {
   // Identidade fixa: as linhas são memoizadas (ver `TarefasTableRow`).
@@ -91,7 +93,10 @@ export function TarefasTable({
 
   return (
     <>
-      <div className={`tarefas-table-wrap${density === 'compact' ? ' density-compact' : ''}`}>
+      <div
+        className={`tarefas-table-wrap${density === 'compact' ? ' density-compact' : ''}`}
+        data-por-frente={porFrente || undefined}
+      >
       <table className="risk-table">
         <thead>
           <tr>
