@@ -4,7 +4,7 @@ import type { Sql } from './_db.js';
 import { ensureTudo } from './_schema.js';
 import { pessoas } from './_portfolioDb.js';
 import { createTask, type StoredTask } from './_tasksDb.js';
-import { atualizarTarefasEmLote } from './_tasksLote.js';
+import { atualizarTarefasEmLote, converterObservacoes } from './_tasksLote.js';
 import router from './_router.js';
 
 // O lote é tudo ou nada, e o Agora é conferido no lote inteiro: mandar quatro
@@ -146,5 +146,34 @@ describe('atualizarTarefasEmLote', () => {
       body: { chave: chave(), itens: itens(a), acao: { fila: 'agora' } } } as never, res as never, sql);
     expect(status).toBe(422);
     expect(corpo.code).toBe('limite_agora');
+  });
+});
+
+describe('converterObservacoes', () => {
+  const OBS = 'Urgência: Alta; Quem aguarda: V360, Graziela; Origem: Grupo Alta 16/12; João questionou o lead time';
+
+  it('preenche quem aguarda e origem e deixa as Observações como estavam', async () => {
+    const { ana } = await cenario();
+    const a = await nova(ana.id, { obs: OBS });
+    const r = await converterObservacoes(sql, { chave: chave(), itens: itens(a) }, 'x');
+    expect(r.tarefas[0]).toMatchObject({ quem_aguarda: 'V360, Graziela', origem: 'Grupo Alta 16/12', obs: OBS });
+  });
+
+  it('não sobrescreve campo já preenchido e ignora observação sem rótulo', async () => {
+    const { ana } = await cenario();
+    const a = await nova(ana.id, { obs: OBS, quem_aguarda: 'Diretoria' });
+    const b = await nova(ana.id, { obs: 'Pedidos não foram emitidos' });
+    const r = await converterObservacoes(sql, { chave: chave(), itens: itens(a, b) }, 'x');
+    expect(r.tarefas).toHaveLength(1);
+    expect(r.tarefas[0]).toMatchObject({ quem_aguarda: 'Diretoria', origem: 'Grupo Alta 16/12' });
+    expect((await ler(b.id)).version).toBe(1);
+  });
+
+  it('observação editada depois da prévia desfaz tudo (409)', async () => {
+    const { ana } = await cenario();
+    const a = await nova(ana.id, { obs: OBS }), b = await nova(ana.id, { obs: OBS });
+    await sql(`update tasks set obs = 'outra', version = version + 1 where id = $1`, [b.id]);
+    await expect(converterObservacoes(sql, { chave: chave(), itens: itens(a, b) }, 'x')).rejects.toMatchObject({ status: 409 });
+    expect((await ler(a.id)).quem_aguarda).toBe('');
   });
 });

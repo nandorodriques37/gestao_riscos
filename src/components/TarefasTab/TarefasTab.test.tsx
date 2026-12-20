@@ -62,6 +62,12 @@ beforeEach(() => {
     const corpo = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : undefined;
     chamadas.push({ metodo, url, corpo });
     if (metodo === 'GET') return resposta(200, servidor);
+    if (metodo === 'POST' && url.endsWith('/tasks/converter-obs')) {
+      const { itens } = corpo as { itens: { id: string }[] };
+      const ids = new Set(itens.map(i => i.id));
+      servidor = servidor.map(t => (ids.has(t.id) ? { ...t, quem_aguarda: 'V360', origem: 'Grupo Alta', version: t.version + 1 } : t));
+      return resposta(200, { tarefas: servidor.filter(t => ids.has(t.id)) });
+    }
     if (metodo === 'POST' && url.endsWith('/tasks/lote')) {
       if (recusarLote) return resposta(422, { error: recusarLote, code: 'limite_agora' });
       const { itens, acao } = corpo as { itens: { id: string }[]; acao: Partial<StoredTask> };
@@ -648,5 +654,31 @@ describe('seleção múltipla', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Ações nas tarefas marcadas' })).toBeNull();
     expect(tabela().queryAllByRole('checkbox')).toHaveLength(0);
+  });
+});
+
+describe('quem aguarda e origem', () => {
+  it('a linha diz quem aguarda', async () => {
+    servidor = [...servidor, tarefa({ id: 'w', tarefa: 'Planilha de volumes', dono_id: 'p1', prazo: '2099-01-01', quem_aguarda: 'Graziela' })];
+    await abrir();
+    expect(tabela().getByTitle('Quem aguarda: Graziela')).toBeTruthy();
+  });
+
+  it('Observações com rótulo: prévia por tarefa e preenchimento só depois de confirmar', async () => {
+    const obs = 'Urgência: Alta; Quem aguarda: V360; Origem: Grupo Alta; resto';
+    servidor = [...servidor, tarefa({ id: 'o', tarefa: 'Lead time no Cosmos', dono_id: 'p1', prazo: '2099-01-01', obs })];
+    await abrir();
+    fireEvent.click(screen.getByRole('button', { name: /^Mais/ }));
+    const botoes = screen.getAllByRole('button', { name: /Preencher a partir das Observações · 1/ });
+    fireEvent.click(botoes[0]);
+    const dialogo = await screen.findByRole('dialog', { name: 'Preencher a partir das Observações' });
+    expect(within(dialogo).getByText('Lead time no Cosmos')).toBeTruthy();
+    expect(within(dialogo).getByText('V360')).toBeTruthy();
+    expect(within(dialogo).getByText('Grupo Alta')).toBeTruthy();
+    expect(chamadas.some(c => c.url.endsWith('/converter-obs'))).toBe(false);
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Preencher 1 tarefa' }));
+    expect(await within(dialogo).findByText(/1 tarefa preenchida/)).toBeTruthy();
+    expect(chamadas.find(c => c.url.endsWith('/converter-obs'))?.corpo).toMatchObject({ itens: [{ id: 'o', version: 1 }] });
+    expect(servidor.find(t => t.id === 'o')?.obs).toBe(obs);
   });
 });

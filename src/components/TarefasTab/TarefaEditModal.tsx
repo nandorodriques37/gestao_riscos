@@ -358,6 +358,22 @@ export function TarefaEditModal({
               <label className="modal-field-label" htmlFor="campo-tipo">Tipo</label>
               <input id="campo-tipo" className="modal-input" list="dl-tipo" value={draft.tipo} onChange={e => setField({ tipo: e.target.value })} />
             </div>
+            <div>
+              <label className="modal-field-label" htmlFor="campo-aguarda">Quem aguarda</label>
+              <input
+                id="campo-aguarda" className="modal-input" value={draft.quem_aguarda ?? ''}
+                placeholder="Ex.: Graziela, Comercial"
+                onChange={e => setField({ quem_aguarda: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="modal-field-label" htmlFor="campo-origem">Origem</label>
+              <input
+                id="campo-origem" className="modal-input" value={draft.origem ?? ''}
+                placeholder="Ex.: Reunião S&OP 16/12"
+                onChange={e => setField({ origem: e.target.value })}
+              />
+            </div>
           </div>
           <div className="modal-bloco">
             <label className="modal-field-label" htmlFor="campo-detalhes">Detalhes</label>

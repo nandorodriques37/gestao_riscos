@@ -53,7 +53,10 @@ export const TarefasTableRow = memo(function TarefasTableRow({
     { rotulo: 'Iniciativa', texto: vinculo?.iniciativa },
     { rotulo: 'Responsável', texto: dono },
     { rotulo: 'Tipo', texto: t.tipo },
-  ]), [busca, t.tarefa, t.detalhes, t.obs, vinculo?.risco, vinculo?.iniciativa, dono, t.tipo]);
+    { rotulo: 'Quem aguarda', texto: t.quem_aguarda },
+    { rotulo: 'Origem', texto: t.origem },
+  ]), [busca, t.tarefa, t.detalhes, t.obs, vinculo?.risco, vinculo?.iniciativa, dono, t.tipo, t.quem_aguarda, t.origem]);
+  const aguarda = t.quem_aguarda?.trim();
 
   // Os controles da linha são dela: o clique não sobe para o <tr>, que abriria
   // o modal por cima da troca de fila ou do prazo.
@@ -115,6 +118,12 @@ export const TarefasTableRow = memo(function TarefasTableRow({
           <SinaisChips row={row} />
           {semResponsavel && <DeclararDono row={row} pessoas={pessoas} onDono={onDono} />}
         </div>
+        {/* Quem espera a entrega — o que se cobra antes de qualquer detalhe. */}
+        {aguarda && !encerrada && (
+          <span className="tarefa-aguarda" title={`Quem aguarda: ${aguarda}`}>
+            <span className="tarefa-aguarda-rotulo">Aguarda</span> {aguarda}
+          </span>
+        )}
         {/* A busca casou fora do título: a linha diz onde, com o termo marcado.
             Senão, a primeira linha dos Detalhes. */}
         {trecho ? (

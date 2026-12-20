@@ -86,6 +86,19 @@ export async function atualizarTarefasEmLoteApi(pedido: PedidoLoteTarefas): Prom
   }));
 }
 
+/**
+ * Preenche "Quem aguarda" e "Origem" a partir das Observações das tarefas da
+ * prévia. O servidor recalcula sobre a observação que tem; versão diferente
+ * devolve 409 e nada grava.
+ */
+export async function converterObservacoesApi(pedido: { chave: string; itens: { id: string; version: number }[] }): Promise<{ tarefas: StoredTask[] }> {
+  return parse(await fetch(`${BASE}/tasks/converter-obs`, {
+    method: 'POST',
+    headers: cabecalhosDeEscrita(),
+    body: JSON.stringify(pedido),
+  }));
+}
+
 // ---------- Anexos de imagem ----------
 
 function anexosBase(taskId: string): string {

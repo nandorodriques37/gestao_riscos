@@ -127,6 +127,14 @@ export interface Task {
    * `dono_id`, e é ele que a carga do Painel e a aba Pessoas enxergam.
    */
   dono_id: string | null;
+  /**
+   * Quem espera esta entrega — texto livre, quase sempre gente de fora do
+   * cadastro ("V360, Graziela"). Opcional no tipo: as tarefas montadas à mão
+   * (semeadura, testes) não precisam dizer; o servidor devolve sempre ''.
+   */
+  quem_aguarda?: string;
+  /** De onde a tarefa veio: reunião, mensagem, comitê. Texto livre. */
+  origem?: string;
 }
 
 /**

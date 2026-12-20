@@ -31,7 +31,8 @@ export default async function router(req: VercelRequest, res: VercelResponse, sq
     if (parts[1] === 'tasks') {
       if (parts.length === 2) return await tasks(req, res, sql);
       // Antes do id: "lote" não é uuid, e cairia no PATCH de uma tarefa.
-      if (parts.length === 3 && parts[2] === 'lote') return await tasksLote(req, res, sql);
+      if (parts.length === 3 && parts[2] === 'lote') return await tasksLote(req, res, sql, 'lote');
+      if (parts.length === 3 && parts[2] === 'converter-obs') return await tasksLote(req, res, sql, 'converter-obs');
       req.query.id = parts[2];
       if (parts.length === 3) return await task(req, res, sql);
       if (parts[3] === 'anexos' && parts.length === 4) return await attachments(req, res, sql);

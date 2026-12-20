@@ -411,6 +411,25 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     barra e as marcadas ficam marcadas.
   - `useTasks().aplicarEmLote` esvazia a fila de gravação antes (versão
     certa), aceita as tarefas que voltam e relê a lista no 409/404.
+- **Fase 3 de Tarefas, Lote E (12/2026) — quem aguarda e origem:**
+  - `tasks.quem_aguarda` e `tasks.origem` são texto livre (`text not null
+    default ''`, criadas em `ensureColunasDeVinculo`), em `TASK_FIELDS`: o
+    modal edita na fileira do Tipo e grava pelo PATCH de sempre. A linha e o
+    cartão mostram "Aguarda X" sob o título, só em tarefa aberta (some no
+    Compacto). Busca, trecho da busca e CSV leem os dois.
+  - A Semana ganhou a seção **"Aguardam de você"**: aberta, com
+    `quem_aguarda` preenchido e fora das outras três seções; conta no título.
+    Não tem criação em linha.
+  - **Conversão das Observações:** o parser é um só, `lib/camposDaObs.ts`
+    (trechos "Quem aguarda: …" e "Origem: …" separados por `;` ou linha), lido
+    pela prévia e pelo servidor. "Mais → Preencher a partir das Observações"
+    abre `ConverterObsModal`, que congela a prévia ao abrir; o envio vai por
+    `POST /api/tasks/converter-obs` (`converterObservacoes`, em
+    `api/_tasksLote.ts`): transação idempotente, `for update`, versão mudada
+    desde a prévia → 409 e nada grava. O servidor **recalcula** sobre a linha
+    do banco, **nunca sobrescreve** campo preenchido e **não mexe nas
+    Observações**. Em 12/2026, 50 das 233 tarefas de produção tinham o que
+    converter; quem roda é o usuário, pela tela.
 - **Agora não se oferece quando vai ser recusado:** `SemAgoraContext`
   (`TarefasTab/semAgora.ts`) diz por que a tarefa não pode ir ao Agora ("cheio,
   9 de 3", "pede dono"), contando no quadro inteiro; o select da linha e o menu

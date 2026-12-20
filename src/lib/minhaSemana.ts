@@ -11,12 +11,14 @@ import { plural } from './portfolioLabels';
  *   mesmo vazia: é o lugar onde se põe a próxima.
  * - **Atrasadas** — prazo vencido, fora do Agora.
  * - **Vence em 7 dias** — o sinal `vence_7d`, fora do Agora.
+ * - **Aguardam de você** — abertas com "Quem aguarda" preenchido, que não
+ *   caíram em nenhuma das três: alguém espera, mesmo sem data apertando.
  *
  * Uma linha mora numa seção só: o Agora vence as outras duas, e atrasada não
  * "vence em 7 dias". As réguas são as da Lista (`atrasada`, `sinais`), nunca
  * uma conta própria — o número daqui bate com o de lá.
  */
-export type IdSecaoSemana = 'agora' | 'atrasadas' | 'vence';
+export type IdSecaoSemana = 'agora' | 'atrasadas' | 'vence' | 'aguardam';
 
 export interface GrupoSemana extends ResumoGrupo {
   id: IdSecaoSemana;
@@ -32,6 +34,7 @@ const NOME_SECAO: Record<IdSecaoSemana, string> = {
   agora: 'Agora',
   atrasadas: 'Atrasadas',
   vence: 'Vence em 7 dias',
+  aguardam: 'Aguardam de você',
 };
 
 function secaoDaLinha(row: EnrichedTaskRow): IdSecaoSemana | null {
@@ -39,12 +42,13 @@ function secaoDaLinha(row: EnrichedTaskRow): IdSecaoSemana | null {
   if (row.fila === 'agora') return 'agora';
   if (row.atrasada) return 'atrasadas';
   if (row.sinais.includes('vence_7d')) return 'vence';
+  if (row.task.quem_aguarda?.trim()) return 'aguardam';
   return null;
 }
 
 export function montarSemana(rows: readonly EnrichedTaskRow[], donoId: string): GrupoSemana[] {
   const grupos = new Map<IdSecaoSemana, GrupoSemana>();
-  for (const id of ['agora', 'atrasadas', 'vence'] as const) {
+  for (const id of ['agora', 'atrasadas', 'vence', 'aguardam'] as const) {
     grupos.set(id, {
       id, tipoGrupo: 'semana', donoId, nome: NOME_SECAO[id],
       semDono: false, inativa: false, linhas: [], semDonoN: 0,
@@ -74,7 +78,7 @@ export function montarSemana(rows: readonly EnrichedTaskRow[], donoId: string): 
 /** O título da vista afirma o achado, como o resto do app. */
 export function tituloDaSemana(grupos: readonly GrupoSemana[]): { texto: string; destaque: boolean } {
   const n = (id: IdSecaoSemana) => grupos.find(g => g.id === id)?.linhas.length ?? 0;
-  const total = n('agora') + n('atrasadas') + n('vence');
+  const total = n('agora') + n('atrasadas') + n('vence') + n('aguardam');
   if (total === 0) return { texto: 'Sua semana está livre', destaque: false };
   // Atrasada no Agora também conta: o título fala da semana, não da seção.
   const atrasadas = grupos.reduce((s, g) => s + g.atrasadas, 0);

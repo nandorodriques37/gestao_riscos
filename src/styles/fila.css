@@ -462,3 +462,97 @@
     flex: 1 1 10rem;
   }
 }
+
+/* ---------- Quem aguarda e Origem (Fase 3, Lote E) ---------- */
+.tarefa-aguarda {
+  display: block;
+  max-width: 100%;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.tarefa-aguarda-rotulo {
+  font-weight: 700;
+  color: var(--camada-trabalho-texto);
+}
+
+.density-compact .tarefa-aguarda {
+  display: none;
+}
+
+.converter-obs-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.converter-obs-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line-hairline);
+}
+
+.converter-obs-item {
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--line-hairline);
+}
+
+.converter-obs-item[data-desmarcada] {
+  opacity: 0.6;
+}
+
+.converter-obs-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.converter-obs-check input {
+  margin-top: 3px;
+  accent-color: var(--brand);
+}
+
+.converter-obs-campos {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px var(--sp-3);
+  margin: 0 0 0 var(--sp-5);
+  font-size: var(--fs-sm);
+}
+
+.converter-obs-campos dt {
+  color: var(--ink-3);
+  font-weight: 700;
+}
+
+.converter-obs-campos dd {
+  margin: 0;
+  color: var(--ink-1);
+}
+
+.converter-obs-fonte {
+  margin: 0 0 0 var(--sp-5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+
+.converter-obs-feito {
+  margin: 0;
+  font-size: var(--fs-md);
+}

@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { EnrichedTaskRow } from './taskRows';
 import { montarSemana, tituloDaSemana } from './minhaSemana';
 
-function linha(id: string, p: Partial<EnrichedTaskRow> & { dono?: string | null; status?: string }): EnrichedTaskRow {
+function linha(id: string, p: Partial<EnrichedTaskRow> & { dono?: string | null; status?: string; aguarda?: string }): EnrichedTaskRow {
   return {
     idx: Number(id.replace(/\D/g, '')) || 0,
-    task: { id, dono_id: p.dono === undefined ? 'eu' : p.dono, prazo: null, tarefa: id },
+    task: { id, dono_id: p.dono === undefined ? 'eu' : p.dono, prazo: null, tarefa: id, quem_aguarda: p.aguarda ?? '' },
     normSt: p.status ?? 'A fazer',
     fila: p.fila ?? 'depois',
     atrasada: p.atrasada ?? false,
@@ -14,6 +14,18 @@ function linha(id: string, p: Partial<EnrichedTaskRow> & { dono?: string | null;
 }
 
 describe('montarSemana', () => {
+  it('Aguardam de você: abertas com quem aguarda que não caíram nas outras três', () => {
+    const g = montarSemana([
+      linha('t1', { aguarda: 'Graziela' }),
+      linha('t2', { fila: 'agora', aguarda: 'V360' }),
+      linha('t3', { aguarda: 'Lis', status: 'Concluída' }),
+      linha('t4', { aguarda: '  ' }),
+    ], 'eu');
+    expect(g.map(x => [x.id, x.linhas.map(r => r.task.id)])).toEqual([['agora', ['t2']], ['aguardam', ['t1']]]);
+    expect(g[1].nome).toBe('Aguardam de você');
+    expect(tituloDaSemana(g).texto).toBe('Sua semana: 2 tarefas');
+  });
+
   it('uma linha numa seção só: o Agora vence, atrasada não "vence em 7 dias"', () => {
     const g = montarSemana([
       linha('t1', { fila: 'agora', atrasada: true, sinais: ['atrasada'] }),

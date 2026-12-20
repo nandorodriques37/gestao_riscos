@@ -1,7 +1,7 @@
 import { useSessionState } from '../../hooks/useSessionState';
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { normalizarBusca } from '../../lib/trechoBusca';
-import type { Density, Pessoa, StoredRiskRecord, Task, TaskStatus, TaskSortKey } from '../../types';
+import type { Density, Pessoa, StoredRiskRecord, StoredTask, Task, TaskStatus, TaskSortKey } from '../../types';
 import type { UseTasks } from '../../hooks/useTasks';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { buildTaskRows, type EnrichedTaskRow } from '../../lib/taskRows';
@@ -23,6 +23,8 @@ import { LIMITE_AGORA, contagemNoAgora, ehFila, podeIrParaAgora, type Fila } fro
 import { SemAgoraContext } from './semAgora';
 import { SelecaoContext, type Selecao } from './selecao';
 import { BarraLote } from './BarraLote';
+import { ConverterObsModal } from './ConverterObsModal';
+import { previaDaConversao, type LinhaDaPrevia } from '../../lib/camposDaObs';
 import { agoraNoLote, alternarNaSelecao, alternarVarias, resumoDoLote } from '../../lib/loteTarefas';
 import type { AcaoDoLote } from '../../lib/tasksApi';
 import { normTaskStatus } from '../../lib/taskCalculations';
@@ -163,7 +165,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     tasks, loading, error,
     hasPendingWrites, saveStatus, updateTaskById, saveTask, addTask, deleteTaskById,
     addAttachment, removeAttachment,
-    refresh, flushPending, clearError, aplicarEmLote,
+    refresh, flushPending, clearError, aplicarEmLote, converterObservacoes,
   } = tarefas;
 
   const editingId = selecionada;
@@ -334,6 +336,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   // como se chega à mitigação.
   const textoDeBusca = useMemo(() => new Map(rows.map(row => [row.idx, normalizarBusca([
     row.task.tipo, row.task.tarefa, row.task.detalhes, row.dono, row.task.obs,
+    row.task.quem_aguarda ?? '', row.task.origem ?? '',
     row.vinculo?.risco ?? '', row.vinculo?.iniciativa ?? '',
   ].join(' ').replace(/\s+/g, ' '))])), [rows]);
 
@@ -500,7 +503,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     } else if ('tipoGrupo' in g && g.tipoGrupo === 'frente') {
       preset = { fila: 'depois', dono_id: autorId, tipo: g.id === SEM_FRENTE ? '' : g.nome };
     } else if ('tipoGrupo' in g && g.tipoGrupo === 'semana') {
-      preset = g.id === 'atrasadas' ? null
+      // Atrasadas e Aguardam não dizem o que a tarefa nova seria.
+      preset = g.id === 'atrasadas' || g.id === 'aguardam' ? null
         : { fila: g.id === 'agora' ? 'agora' : 'proximo', dono_id: g.donoId, tipo: '' };
     } else {
       preset = g.semDono ? null : { fila: 'depois', dono_id: g.id, tipo: '' };
@@ -831,6 +835,10 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     ancora.current = null;
   }
 
+  // Conversão das Observações: a prévia congela ao abrir.
+  const pendentesDaConversao = useMemo(() => previaDaConversao(tasks).length, [tasks]);
+  const [previaObs, setPreviaObs] = useState<LinhaDaPrevia<StoredTask>[] | null>(null);
+
   const editingTask = editingId != null ? tasks.find(t => t.id === editingId) ?? null : null;
   const editingRow = editingId != null ? rows.find(r => r.task.id === editingId) ?? null : null;
   const showLoading = loading && tasks.length === 0;
@@ -905,7 +913,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
                   </button>
                 )}
                 <div className="filter-count">
-                  Agora, atrasadas e o que vence em 7 dias · só as suas
+                  Agora, atrasadas, o que vence em 7 dias e o que alguém aguarda · só as suas
                 </div>
               </div>
               <TarefasTable
@@ -1007,6 +1015,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             onExportarCsv={() => downloadTasksCSV(visibleRows)}
             selecionando={selecaoAtiva}
             onSelecionar={alternarModoLote}
+            conversaoPendente={pendentesDaConversao}
+            onConverterObs={() => setPreviaObs(previaDaConversao(tasks))}
           />
 
           {view === 'kanban' ? (
@@ -1137,6 +1147,14 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
           erroDoServidor={error}
           onTerminar={() => registrarCheckin(checkin.donoId)}
           onClose={() => { setCheckin(null); clearError(); }}
+        />
+      )}
+
+      {previaObs && (
+        <ConverterObsModal
+          previa={previaObs}
+          onConfirmar={converterObservacoes}
+          onClose={() => setPreviaObs(null)}
         />
       )}
 

@@ -38,6 +38,8 @@ export const TASK_FIELDS = [
   // colunas físicas tasks.g/u/t continuam no banco (serão apagadas à parte),
   // mas ninguém mais lê nem escreve nelas.
   'fila',
+  // Quem espera a entrega e de onde ela veio — texto livre (Lote E).
+  'quem_aguarda', 'origem',
 ] as const;
 
 type TaskField = (typeof TASK_FIELDS)[number];
@@ -66,6 +68,8 @@ function rowToTask(row: Record<string, unknown>, anexos: TaskAttachment[] = []):
     dono_id: row.dono_id == null ? null : String(row.dono_id),
     // Só leitura: quem grava é o servidor, quando a fila muda.
     fila_desde: toIsoInstante(row.fila_desde),
+    quem_aguarda: (row.quem_aguarda as string) ?? '',
+    origem: (row.origem as string) ?? '',
     // Vínculo: só leitura por aqui. Quem edita é o plano de ação do risco, e
     // deixar de fora da allowlist é o que impede o quadro de desvincular uma
     // mitigação sem querer — inclusive por um PATCH que mande o objeto inteiro.

@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { Task } from '../types';
-import { fetchTasks, createTaskApi, patchTaskApi, deleteTaskApi, uploadTaskAttachmentApi, deleteTaskAttachmentApi, atualizarTarefasEmLoteApi, type AcaoDoLote } from '../lib/tasksApi';
+import { fetchTasks, createTaskApi, patchTaskApi, deleteTaskApi, uploadTaskAttachmentApi, deleteTaskAttachmentApi, atualizarTarefasEmLoteApi, converterObservacoesApi, type AcaoDoLote } from '../lib/tasksApi';
 import { prepareAttachment } from '../lib/imageAttachments';
 import { invalidarDados } from '../lib/dataSync';
 import { useStoredCollection } from './useStoredCollection';
@@ -53,8 +53,28 @@ export function useTasks() {
       return err instanceof Error && err.message ? err.message : 'Não foi possível aplicar às tarefas marcadas.';
     }
   }, [flushPending, accept, refresh]);
+  // Conversão das Observações: mesma disciplina do lote (fila esvaziada antes,
+  // chave pela carga, releitura no 409). Devolve quantas mudaram, ou o erro.
+  const converterObservacoes = useCallback(async (itens: { id: string; version: number }[]): Promise<{ n: number } | { erro: string }> => {
+    if (!(await flushPending())) return { erro: 'Há uma gravação pendente que não passou. Tente de novo em instantes.' };
+    const fingerprint = JSON.stringify({ tipo: 'converter-obs', itens });
+    const chave = loteKeys.current.get(fingerprint) ?? crypto.randomUUID();
+    loteKeys.current.set(fingerprint, chave);
+    try {
+      const r = await converterObservacoesApi({ chave, itens });
+      for (const t of r.tarefas) accept(t);
+      loteKeys.current.delete(fingerprint);
+      invalidarDados('tarefas');
+      return { n: r.tarefas.length };
+    } catch (err) {
+      const status = (err as { status?: unknown } | null)?.status;
+      if (typeof status === 'number' && status < 500) loteKeys.current.delete(fingerprint);
+      if (status === 409 || status === 404) void refresh();
+      return { erro: err instanceof Error && err.message ? err.message : 'Não foi possível converter as Observações.' };
+    }
+  }, [flushPending, accept, refresh]);
   return { tasks: c.items, loading: c.loading, error: c.error, saveStatus: c.saveStatus,
     updateTaskById: c.update, saveTask: c.saveNow, addTask, deleteTaskById: c.remove, addAttachment, removeAttachment,
-    refresh, flushPending: c.flushPending, aplicarEmLote, clearError: c.clearError, hasPendingWrites: c.hasPendingWrites };
+    refresh, flushPending: c.flushPending, aplicarEmLote, converterObservacoes, clearError: c.clearError, hasPendingWrites: c.hasPendingWrites };
 }
 export type UseTasks = ReturnType<typeof useTasks>;

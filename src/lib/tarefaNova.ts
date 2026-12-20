@@ -9,6 +9,7 @@ import type { Task } from '../types';
 export const TAREFA_EM_BRANCO: Task = {
   tipo: '', tarefa: '', detalhes: '',
   status: '', responsavel: '', obs: '', prazo: null, fila: 'depois', dono_id: null,
+  quem_aguarda: '', origem: '',
 };
 
 export type CampoDaNovaTarefa = 'tarefa' | 'dono' | 'prazo';

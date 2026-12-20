@@ -14,6 +14,7 @@ import { ErroOperacao, executarUmaVez } from './_operacoes.js';
 import { LIMITE_AGORA, updateTaskById, type StoredTask } from './_tasksDb.js';
 import { acoesRisco } from './_portfolioDb.js';
 import { registrarAlteracao } from './_auditoria.js';
+import { conversaoDaTarefa } from '../src/lib/camposDaObs.js';
 
 /** Teto do lote: a maior tela de tarefas tem ~200 linhas. */
 export const MAXIMO_DO_LOTE = 200;
@@ -165,5 +166,44 @@ export async function atualizarTarefasEmLote(sql: Sql, pedido: unknown, autor: s
     // Na ordem em que a tela mandou.
     const pos = new Map(itens.map((it, i) => [it.id, i]));
     return { tarefas: saida.sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0)) };
+  });
+}
+
+/**
+ * Conversão das Observações em "Quem aguarda" e "Origem" (Lote E).
+ *
+ * A tela mostra a prévia e manda só id + versão das tarefas que a pessoa
+ * deixou marcadas; o servidor recalcula o patch sobre a observação QUE ELE
+ * TEM, com a mesma função da prévia (`conversaoDaTarefa`). Versão diferente =
+ * a observação pode ter mudado desde a prévia: 409 e nada grava. Campo já
+ * preenchido nunca é sobrescrito, e as Observações ficam como estavam.
+ */
+export async function converterObservacoes(sql: Sql, pedido: unknown, autor: string): Promise<ResultadoLoteTarefas> {
+  const p = (pedido ?? {}) as Record<string, unknown>;
+  const itens = lerItens(p.itens);
+  return executarUmaVez(sql, String(p.chave ?? ''), { tipo: 'converter-obs', itens }, async tx => {
+    const saida: StoredTask[] = [];
+    for (const item of [...itens].sort((a, b) => a.id.localeCompare(b.id))) {
+      const row = (await tx('select * from tasks where id = $1 for update', [item.id]))[0];
+      if (!row) throw new ErroDoLote('nao_encontrada', 'Uma das tarefas da prévia não existe mais. Nada foi salvo.', 404);
+      if (Number(row.version) !== item.version) {
+        throw new ErroDoLote('conflito',
+          `"${String(row.tarefa || 'Tarefa sem título')}" mudou depois da prévia. Nada foi salvo; abra a prévia de novo.`, 409);
+      }
+      const patch = conversaoDaTarefa({
+        id: item.id, version: item.version, obs: String(row.obs ?? ''),
+        quem_aguarda: String(row.quem_aguarda ?? ''), origem: String(row.origem ?? ''),
+      });
+      if (!patch) continue;
+      const antes = await acoesRisco.byId(tx, item.id);
+      const r = await updateTaskById(tx, item.id, patch, item.version);
+      if (r.status !== 'ok') throw new ErroDoLote('conflito', 'Uma das tarefas mudou no meio da conversão. Nada foi salvo.', 409);
+      if (antes) {
+        const depois = await acoesRisco.byId(tx, item.id);
+        if (depois) await registrarAlteracao(tx, 'acoes_risco', antes, { ...depois }, autor);
+      }
+      saida.push(r.task);
+    }
+    return { tarefas: saida };
   });
 }

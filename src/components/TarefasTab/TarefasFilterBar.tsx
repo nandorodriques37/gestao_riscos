@@ -99,6 +99,9 @@ interface TarefasFilterBarProps {
   /** Seleção múltipla (só na Lista): liga e desliga o modo de marcar. */
   selecionando?: boolean;
   onSelecionar?: () => void;
+  /** Tarefas cujas Observações trazem "Quem aguarda"/"Origem" ainda não preenchidos. */
+  conversaoPendente?: number;
+  onConverterObs?: () => void;
 }
 
 export function TarefasFilterBar({
@@ -111,7 +114,7 @@ export function TarefasFilterBar({
   density, onDensityChange,
   pessoaOptions, pessoaFilter, onPessoaFilterChange, autorId,
   listGroupBy, onListGroupByChange, grupos, gruposFechados, onGruposFechadosChange, onExportarCsv,
-  selecionando = false, onSelecionar,
+  selecionando = false, onSelecionar, conversaoPendente = 0, onConverterObs,
 }: TarefasFilterBarProps) {
   // Recortes escondidos em "Mais": o selo diz que continuam filtrando, e a
   // aba abre com "Mais" aberto se um deles já vem da sessão.
@@ -277,6 +280,13 @@ export function TarefasFilterBar({
         {view === 'lista' && <DensityToggle density={density} onChange={onDensityChange} />}
 
         <button type="button" className="btn btn-ghost" onClick={onExportarCsv}>↓ Exportar CSV</button>
+
+        {/* Some quando não há o que converter: é uma faxina, não um recurso. */}
+        {conversaoPendente > 0 && onConverterObs && (
+          <button type="button" className="btn btn-ghost" onClick={onConverterObs}>
+            Preencher a partir das Observações · <span className="tabular">{conversaoPendente}</span>
+          </button>
+        )}
       </div>
     </FiltrosDobraveis>
   );

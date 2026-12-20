@@ -133,6 +133,11 @@ function TarefaCard({ row, onOpen, onToggleConcluida, onFila, onDono, pessoas }:
         >
           {t.tarefa || '(sem título)'}
         </button>
+        {t.quem_aguarda?.trim() && normSt !== 'Concluída' && normSt !== 'Cancelada' && (
+          <span className="tarefa-aguarda">
+            <span className="tarefa-aguarda-rotulo">Aguarda</span> {t.quem_aguarda}
+          </span>
+        )}
 
         <div className="tarefa-card-meta">
           <FilaSelect row={row} onFila={onFila} />
