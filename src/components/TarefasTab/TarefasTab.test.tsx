@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Pessoa, StoredRiskRecord, StoredTask } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
@@ -82,23 +83,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Quadro() {
+function Quadro({ onAbrirRisco }: { onAbrirRisco?: (id: string) => void }) {
   const tarefas = useTasks();
+  const [selecionada, setSelecionada] = useState<string | null>(null);
   return (
     <TarefasTab
       records={[RISCO_CRITICO]}
       pf={PF}
       tarefas={tarefas}
-      selecionada={null}
-      onSelecionar={() => {}}
+      selecionada={selecionada}
+      onSelecionar={setSelecionada}
+      onAbrirRisco={onAbrirRisco}
     />
   );
 }
 
 const tabela = () => within(screen.getByRole('table'));
 
-async function abrir() {
-  render(<Quadro />);
+async function abrir(onAbrirRisco?: (id: string) => void) {
+  render(<Quadro onAbrirRisco={onAbrirRisco} />);
   await screen.findByText('Plano de excessos', { selector: '.clamp-2' });
 }
 
@@ -304,5 +307,51 @@ describe('criação por rascunho', () => {
     expect((await within(modal).findByText(CHEIO)).id).toBe('erro-fila');
     expect(within(modal).queryByRole('button', { name: 'Recarregar versão atual' })).toBeNull();
     expect((within(modal).getByLabelText('Tarefa') as HTMLTextAreaElement).value).toBe('Revisar pedido');
+  });
+
+  it('"Criar e adicionar outra" grava, fica aberto e recomeça com o mesmo dono, fila e prazo', async () => {
+    const modal = await abrirNova();
+    fireEvent.change(within(modal).getByLabelText('Tarefa'), { target: { value: 'Primeira' } });
+    fireEvent.change(within(modal).getByLabelText('Responsável'), { target: { value: 'Hugo Braga' } });
+    fireEvent.change(within(modal).getByLabelText('Prazo'), { target: { value: '2026-12-21' } });
+    fireEvent.change(within(modal).getByLabelText('Fila'), { target: { value: 'proximo' } });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Criar e adicionar outra' }));
+
+    expect(await within(modal).findByText('1 tarefa criada — escreva a próxima')).toBeTruthy();
+    expect((within(modal).getByLabelText('Tarefa') as HTMLTextAreaElement).value).toBe('');
+    expect((within(modal).getByLabelText('Responsável') as HTMLInputElement).value).toBe('Hugo Braga');
+
+    fireEvent.change(within(modal).getByLabelText('Tarefa'), { target: { value: 'Segunda' } });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Criar tarefa' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nova tarefa' })).toBeNull());
+
+    const posts = chamadas.filter(c => c.metodo === 'POST').map(c => c.corpo);
+    expect(posts).toHaveLength(2);
+    // A segunda leva o que ficou igual à primeira: medir o patch contra a
+    // tarefa recém-criada mandaria só o título.
+    expect(posts[1]).toMatchObject({ tarefa: 'Segunda', dono_id: 'p2', prazo: '2026-12-21', fila: 'proximo' });
+  });
+});
+
+describe('modal da mitigação', () => {
+  async function abrirMitigacao(onAbrirRisco?: (id: string) => void) {
+    await abrir(onAbrirRisco);
+    fireEvent.click(tabela().getByRole('button', { name: 'Editar tarefa: Mitigar ruptura' }));
+    return screen.findByRole('dialog', { name: 'Mitigação' });
+  }
+
+  it('chama-se Mitigação, diz qual risco e exclui como mitigação', async () => {
+    const modal = await abrirMitigacao();
+    expect(within(modal).getByText('Ruptura')).toBeTruthy();
+    expect(within(modal).getByRole('button', { name: 'Excluir mitigação' })).toBeTruthy();
+    // Sem destino para o atalho, ele não aparece.
+    expect(within(modal).queryByRole('button', { name: 'Abrir o risco →' })).toBeNull();
+  });
+
+  it('"Abrir o risco →" leva ao risco da mitigação', async () => {
+    const abrirRisco = vi.fn();
+    const modal = await abrirMitigacao(abrirRisco);
+    fireEvent.click(within(modal).getByRole('button', { name: 'Abrir o risco →' }));
+    expect(abrirRisco).toHaveBeenCalledWith('rc');
   });
 });

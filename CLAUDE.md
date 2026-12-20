@@ -289,6 +289,16 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     pílula, vagas do Agora e alertas à direita. Cor: sem dono laranja, Agora
     petróleo, Encerradas verde, o resto trabalho. A barra de status de um
     segmento saiu.
+  - **Modal da tarefa (Fase 2, Lote C):** `.modal-card--tarefa`, 720px (o
+    `--editor` de 1040px fica só para o risco). Ordem: vínculo, título
+    (`.modal-textarea--titulo`), faixa de estado `.modal-estado` (Status · Fila
+    · Responsável · Prazo, avisos numa linha embaixo), Tipo, Detalhes,
+    Observações, Imagens. Linha com `risco_id` chama-se **"Mitigação"** (título
+    e nome do diálogo), exclui como "Excluir mitigação" e leva a "Abrir o risco
+    →" (`onAbrirRisco`, pelo `navegarGuardado` do `App` — o rascunho pergunta
+    antes). Criando, "Criar e adicionar outra" grava e recomeça com o mesmo
+    tipo, fila, prazo, status e dono; a base do diff volta ao rascunho de
+    partida, senão o que ficou igual à tarefa recém-criada não iria no envio.
   - **Cabeçalho da aba e rolagem (Fase 2, Lote B):** título + "+ Adicionar
     tarefa" (o subtítulo repetia o KPI Abertas). Os quatro KPIs são
     `<KpiRow linha>` — cifra, rótulo e apoio numa linha, exceção só desta aba.

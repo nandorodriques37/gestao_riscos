@@ -122,9 +122,11 @@ interface TarefasTabProps {
    * argumento que já valia para `usePortfolio`.
    */
   tarefas: UseTasks;
+  /** "Abrir o risco →" do modal da mitigação. */
+  onAbrirRisco?: (riscoId: string) => void;
 }
 
-export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, idsDoRecorte, autor = '' }: TarefasTabProps) {
+export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, idsDoRecorte, autor = '', onAbrirRisco }: TarefasTabProps) {
   const {
     tasks, loading, error,
     hasPendingWrites, saveStatus, updateTaskById, saveTask, addTask, deleteTaskById,
@@ -827,6 +829,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
           responsavelOptions={responsavelOptions}
           vinculo={editingRow?.vinculo ?? null}
           dono={editingRow?.dono ?? ''}
+          onAbrirRisco={onAbrirRisco}
         />
       )}
 
