@@ -39,6 +39,9 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
     { chave: 'concluida', n: concluidas, rotulo: concluidas === 1 ? 'concluída' : 'concluídas' },
   ];
   const composicao = status.filter(s => s.n > 0);
+  const temPrazoAberto = linhas.some(r => (
+    r.normSt !== 'Concluída' && r.normSt !== 'Cancelada' && r.task.triagem !== 'rotina' && Boolean(r.task.prazo)
+  ));
 
   return (
     <button
@@ -72,7 +75,9 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
         {semDonoN > 0 && (
           <span className="badge tabular" data-badge="risco">{semDonoN} sem dono</span>
         )}
-        {atrasadas === 0 && riscoCritico === 0 && semDonoN === 0 && aFazer + emAndamento > 0 && (
+        {/* "Nada atrasado" só diz algo quando há prazo para vencer: num grupo
+            sem nenhuma data o selo verde afirmava o que ninguém mediu. */}
+        {atrasadas === 0 && riscoCritico === 0 && semDonoN === 0 && temPrazoAberto && (
           <span className="badge" data-badge="ok">Nada atrasado</span>
         )}
       </span>
@@ -98,12 +103,15 @@ export function GrupoCabecalho({ grupo, aberto, onToggle, controla }: GrupoCabec
  * estado em que mover mais uma tarefa para o Agora é recusado.
  */
 function VagasDoAgora({ vagas }: { vagas: VagasAgora }) {
-  const { ocupadas, limite, cheio } = vagas;
+  const { ocupadas, limite, cheio, excedido } = vagas;
   return (
     <span
       className="grupo-agora tabular"
       data-cheio={cheio || undefined}
-      aria-label={cheio ? `Agora cheio: ${ocupadas} de ${limite}` : `Agora: ${ocupadas} de ${limite} vagas ocupadas`}
+      data-excedido={excedido || undefined}
+      aria-label={excedido
+        ? `Agora acima do limite: ${ocupadas} de ${limite}`
+        : cheio ? `Agora cheio: ${ocupadas} de ${limite}` : `Agora: ${ocupadas} de ${limite} vagas ocupadas`}
     >
       <span aria-hidden="true">
         Agora{' '}
@@ -111,7 +119,8 @@ function VagasDoAgora({ vagas }: { vagas: VagasAgora }) {
           {Array.from({ length: limite }, (_, i) => (i < ocupadas ? '▪' : '▫')).join('')}
         </span>
       </span>
-      <span aria-hidden="true">{cheio ? 'cheio' : `${ocupadas} de ${limite}`}</span>
+      {/* Acima do limite, o número real — "cheio" escondia 9 de 3. */}
+      <span aria-hidden="true">{excedido ? `${ocupadas} de ${limite}` : cheio ? 'cheio' : `${ocupadas} de ${limite}`}</span>
     </span>
   );
 }

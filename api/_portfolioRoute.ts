@@ -10,6 +10,7 @@ import { migrarAcoes } from './_migracaoAcoes.js';
 import { promoverTriagem } from './_promocaoTriagem.js';
 import { mesclarPessoas } from './_donos.js';
 import { reordenarObjetivos } from './_ordem.js';
+import { replanejarEmLote } from './_replanejar.js';
 import {
   autorDaRequisicao, listarAuditoria,
   registrarCriacao, registrarAlteracao, registrarExclusao,
@@ -21,6 +22,7 @@ import {
 //   GET    /api/portfolio                  → pacote das 5 listas
 //   GET    /api/portfolio/backup           → dump completo (?anexos=1 inclui bytes)
 //   POST   /api/portfolio/reordenar-objetivos → grava a ordem manual { ordem: id[] }
+//   POST   /api/portfolio/replanejar     → novo fim e novas datas de marco, um motivo, numa transação
 //   GET    /api/portfolio/:entidade        → uma lista
 //   POST   /api/portfolio/:entidade        → cria
 //   PATCH  /api/portfolio/:entidade/:id    → atualiza (409 em conflito de versão)
@@ -177,6 +179,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse, d
         return;
       }
       res.status(200).json(await reordenarObjetivos(sql, parseBody(req).ordem));
+      return;
+    }
+
+    // POST /api/portfolio/replanejar — o "Replanejar em lote" da aba
+    // Iniciativas. Tudo ou nada: uma versão vencida devolve 409 e nada grava.
+    if (partes.length === 1 && partes[0] === 'replanejar') {
+      if (method !== 'POST') {
+        res.setHeader('Allow', 'POST');
+        res.status(405).json({ error: 'Método não permitido' });
+        return;
+      }
+      res.status(200).json(await replanejarEmLote(sql, parseBody(req), autorDaRequisicao(req.headers as Record<string, unknown>)));
       return;
     }
 

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IniciativasTab } from './IniciativasTab';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
-import type { Iniciativa, Marco } from '../../types';
+import type { Iniciativa, Kr, Marco } from '../../types';
 import { proximoMarco, comecePorAqui } from './iniciativasUi';
 import { formaDoMarco } from '../../lib/marcos';
 vi.mock('../common/Historico', () => ({ Historico: () => null }));
@@ -14,7 +14,7 @@ const iniciativas = [
   { id: 'a', nome: 'Reformular BI de rupturas', objetivo_id: 'o', dono_id: 'p', fonte: 'risco', status: 'em_execucao' },
   { id: 'b', nome: 'Rever pedidos', objetivo_id: 'o', dono_id: 'p', fonte: 'risco', status: 'concluida' },
 ] as Iniciativa[];
-const pf = { portfolio: { iniciativas, objetivos: [{ id: 'o', descricao: 'Disponibilidade' }], pessoas: [{ id: 'p', nome: 'Ana' }], marcos: [], acoes_risco: [] }, loading: false } as unknown as UsePortfolio;
+const pf = { portfolio: { iniciativas, objetivos: [{ id: 'o', descricao: 'Disponibilidade' }], pessoas: [{ id: 'p', nome: 'Ana' }], marcos: [], acoes_risco: [], krs: [] }, loading: false } as unknown as UsePortfolio;
 function Harness({ recorte }: { recorte?: Set<string> }) {
   const [id, setId] = useState<string | null>(null);
   return <IniciativasTab riscos={[]} pf={pf} selecionada={id} onSelecionar={setId} onAbrirRisco={vi.fn()} idsDoRecorte={recorte} />;
@@ -80,4 +80,85 @@ it('marco sem data oferece "definir data" na linha e abre o modal do marco', () 
   const links = screen.getAllByRole('button', { name: /definir data/ });
   fireEvent.click(links[0]);
   expect(screen.getByRole('dialog')).toBeTruthy();
+});
+
+describe('Lote 4: visões, KR que move e replanejar em lote', () => {
+  // Relógio parado só no Date: o fim vencido depende do dia.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-20T12:00:00')); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const krs = [{ id: 'k1', objetivo_id: 'o', titulo: 'Ruptura', version: 1 }] as Kr[];
+  const lote = [
+    { id: 'x', nome: 'Vencida com KR', objetivo_id: 'o', kr_id: 'k1', dono_id: 'p', fonte: 'risco', status: 'em_execucao', fim_plano_original: '2026-12-18', fim_plano_atual: null, version: 3 },
+    { id: 'y', nome: 'Vencida sem KR', objetivo_id: 'o', kr_id: null, dono_id: 'p', fonte: 'risco', status: 'em_execucao', fim_plano_original: '2026-11-01', fim_plano_atual: '2026-12-01', version: 7 },
+    { id: 'z', nome: 'No prazo', objetivo_id: 'o', kr_id: null, dono_id: 'p', fonte: 'risco', status: 'backlog', fim_plano_original: '2027-03-01', fim_plano_atual: null, version: 1 },
+  ] as Iniciativa[];
+  const marcos = [{ id: 'm1', iniciativa_id: 'x', nome: 'Piloto', status: 'previsto', data_plano_original: '2026-12-10', data_plano_atual: null, version: 2 }] as Marco[];
+
+  function montar() {
+    const replanejar = vi.fn(async () => true);
+    const pfLote = {
+      ...pf, replanejar, patchEntidade: vi.fn(async () => true), error: null,
+      portfolio: { ...pf.portfolio, objetivos: [{ id: 'o', descricao: 'Disponibilidade', status: 'ativo' }], iniciativas: lote, marcos, krs },
+    } as unknown as UsePortfolio;
+    render(<IniciativasTab riscos={[]} pf={pfLote} selecionada={null} onSelecionar={vi.fn()} onAbrirRisco={vi.fn()} />);
+    return { replanejar, pfLote };
+  }
+  const nomes = () => ['Vencida com KR', 'Vencida sem KR', 'No prazo'].filter(n => screen.queryByRole('button', { name: n }));
+
+  it('as visões contam e recortam pela mesma regra', () => {
+    montar();
+    const visoes = screen.getByRole('group', { name: 'Visões salvas' });
+    expect(within(visoes).getByRole('button', { name: /Fim vencido/ }).textContent).toContain('2');
+    expect(within(visoes).getByRole('button', { name: /Sem KR/ }).textContent).toContain('2');
+    fireEvent.click(within(visoes).getByRole('button', { name: /Fim vencido/ }));
+    expect(nomes()).toEqual(['Vencida com KR', 'Vencida sem KR']);
+    fireEvent.click(within(visoes).getByRole('button', { name: /Sem KR/ }));
+    expect(nomes()).toEqual(['Vencida sem KR', 'No prazo']);
+    fireEvent.click(within(visoes).getByRole('button', { name: /^Todas/ }));
+    expect(nomes()).toHaveLength(3);
+  });
+
+  it('a linha diz o KR que move e o fim vencido, e "escolher" abre o vínculo', () => {
+    const { pfLote } = montar();
+    expect(screen.getByText('Move KR 1 · Ruptura')).toBeTruthy();
+    expect(screen.getByText(/venceu há 2 dias/)).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Não move KR · escolher →' })[0]);
+    const modal = screen.getByRole('dialog', { name: /Escolher o KR/ });
+    fireEvent.click(within(modal).getByLabelText(/KR 1 · Ruptura/));
+    fireEvent.click(within(modal).getByRole('button', { name: 'Vincular' }));
+    expect(pfLote.patchEntidade).toHaveBeenCalledWith('iniciativas', expect.any(String), { kr_id: 'k1', objetivo_id: 'o' }, expect.any(Number));
+  });
+
+  it('replanejar em lote manda só o que mudou, com um motivo', async () => {
+    const { replanejar } = montar();
+    fireEvent.click(screen.getByRole('button', { name: 'Replanejar em lote · 2' }));
+    const modal = screen.getByRole('dialog', { name: 'Replanejar em lote' });
+    const salvar = within(modal).getByRole('button', { name: 'Replanejar' }) as HTMLButtonElement;
+    fireEvent.change(within(modal).getByLabelText('Novo fim de Vencida com KR'), { target: { value: '2027-02-28' } });
+    fireEvent.change(within(modal).getByLabelText('Nova data de Piloto'), { target: { value: '2027-01-31' } });
+    expect(salvar.disabled).toBe(true);
+    fireEvent.change(within(modal).getByLabelText('Motivo do replanejamento'), { target: { value: 'Fornecedor atrasou' } });
+    expect(salvar.disabled).toBe(false);
+    fireEvent.click(salvar);
+    await waitFor(() => expect(replanejar).toHaveBeenCalledWith({
+      motivo: 'Fornecedor atrasou',
+      iniciativas: [{ id: 'x', version: 3, fim_plano_atual: '2027-02-28' }],
+      marcos: [{ id: 'm1', version: 2, data_plano_atual: '2027-01-31' }],
+    }));
+  });
+
+  it('"Mesmo fim" preenche as marcadas e desmarcar tira do lote', async () => {
+    const { replanejar } = montar();
+    fireEvent.click(screen.getByRole('button', { name: 'Replanejar em lote · 2' }));
+    const modal = screen.getByRole('dialog', { name: 'Replanejar em lote' });
+    fireEvent.click(within(modal).getByRole('checkbox', { name: 'Vencida com KR' }));
+    fireEvent.change(within(modal).getByLabelText('Mesmo fim para as marcadas'), { target: { value: '2027-03-31' } });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Aplicar' }));
+    fireEvent.change(within(modal).getByLabelText('Motivo do replanejamento'), { target: { value: 'Escopo' } });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Replanejar' }));
+    await waitFor(() => expect(replanejar).toHaveBeenCalledWith({
+      motivo: 'Escopo', iniciativas: [{ id: 'y', version: 7, fim_plano_atual: '2027-03-31' }], marcos: [],
+    }));
+  });
 });

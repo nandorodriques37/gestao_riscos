@@ -1,6 +1,6 @@
 import { useDraftGuard } from '../../hooks/useDraftGuard';
 import { useRef, useState } from 'react';
-import type { Iniciativa, Objetivo, Pessoa } from '../../types';
+import type { Iniciativa, Kr, Objetivo, Pessoa } from '../../types';
 import { CONFIANCAS, FONTES_INICIATIVA, STATUS_INICIATIVA, VETORES } from '../../types';
 import {
   ROTULO_CONFIANCA, ROTULO_FONTE, ROTULO_STATUS_INICIATIVA, ROTULO_VETOR,
@@ -13,6 +13,8 @@ interface IniciativaModalProps {
   iniciativa?: Iniciativa;
   objetivoInicial?: string | null;
   objetivos: Objetivo[];
+  /** Para o "KR que move": só os do objetivo escolhido aparecem. */
+  krs: Kr[];
   pessoas: Pessoa[];
   /** Segura a regra 2: a partir de "aprovada" o status exige pelo menos um marco. */
   qtdMarcos: number;
@@ -26,10 +28,11 @@ interface IniciativaModalProps {
 const EXIGE_MARCO = new Set(['aprovada', 'em_execucao', 'pausada', 'concluida']);
 
 export function IniciativaModal({
-  iniciativa, objetivos, pessoas, qtdMarcos, objetivoInicial, onSalvar, onExcluir, onClose, erro,
+  iniciativa, objetivos, krs, pessoas, qtdMarcos, objetivoInicial, onSalvar, onExcluir, onClose, erro,
 }: IniciativaModalProps) {
   const [d, setD] = useState(() => ({
     objetivo_id: iniciativa?.objetivo_id ?? objetivoInicial ?? null,
+    kr_id: iniciativa?.kr_id ?? null,
     nome: iniciativa?.nome ?? '',
     descricao: iniciativa?.descricao ?? '',
     vetor: iniciativa?.vetor ?? ('' as Iniciativa['vetor']),
@@ -46,6 +49,7 @@ export function IniciativaModal({
     fim_plano_original: iniciativa?.fim_plano_original ?? '',
     fim_plano_atual: iniciativa?.fim_plano_atual ?? '',
     fim_real: iniciativa?.fim_real ?? '',
+    motivo_replanejamento: '',
     status: iniciativa?.status ?? ('backlog' as Iniciativa['status']),
     resultado: iniciativa?.resultado ?? '',
     obs: iniciativa?.obs ?? '',
@@ -59,17 +63,40 @@ export function IniciativaModal({
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD(p => ({ ...p, [k]: v }));
 
   const prioriz = computePrioriz(d);
-  const semMarco = EXIGE_MARCO.has(d.status) && qtdMarcos === 0;
+  const krsDoObjetivo = krs.filter(k => k.objetivo_id === d.objetivo_id);
+  // O KR é sempre do próprio objetivo (o servidor recusa o de outro): trocar
+  // o objetivo solta o KR que não pertence a ele.
+  function trocarObjetivo(v: string | null) {
+    setD(p => ({ ...p, objetivo_id: v, kr_id: krs.some(k => k.id === p.kr_id && k.objetivo_id === v) ? p.kr_id : null }));
+  }
+
+  // A mesma régua do servidor (`validarIniciativa`, regra 3): mover um fim já
+  // planejado é replanejar, e pede o porquê. Preencher pela primeira vez não.
+  const fimAntes = !iniciativa ? ''
+    : iniciativa.fim_plano_atual
+      ? iniciativa.fim_plano_atual
+      : (d.fim_plano_atual ? iniciativa.fim_plano_original ?? '' : '');
+  const replanejando = fimAntes !== '' && d.fim_plano_atual !== fimAntes;
+  const faltaMotivo = replanejando && d.motivo_replanejamento.trim() === '';
+  // A mesma régua do servidor (regra 2): só cobra o marco de quem cria já
+  // nesse status ou MUDA para ele. A iniciativa antiga que nasceu sem marco
+  // continua editável enquanto ninguém mexe no status.
+  const semMarco = EXIGE_MARCO.has(d.status) && qtdMarcos === 0 && (!iniciativa || d.status !== iniciativa.status);
 
   async function salvar() {
     if (busy.current) return;
     busy.current = true; setFalha('');
     setSalvando(true);
     let ok = false;
+    const { motivo_replanejamento: motivo, ...resto } = d;
     try { ok = await onSalvar({
-      ...d,
+      ...resto,
+      // O motivo só viaja quando o fim muda: mandar vazio apagaria o da vez anterior.
+      ...(replanejando ? { motivo_replanejamento: motivo.trim() } : {}),
       inicio: d.inicio || null,
-      fim_plano_original: d.fim_plano_original || null,
+      // Replanejar guarda o plano original, como o lote: com o original vazio,
+      // a data que vigorava vira o original, senão o atraso perde a régua.
+      fim_plano_original: d.fim_plano_original || (replanejando ? fimAntes : '') || null,
       fim_plano_atual: d.fim_plano_atual || null,
       fim_real: d.fim_real || null,
     });
@@ -78,7 +105,7 @@ export function IniciativaModal({
     if (ok) onClose(); else setFalha('Não foi possível salvar. Revise os campos e tente novamente.');
   }
 
-  const podeSalvar = d.nome.trim().length > 0 && d.objetivo_id != null && !semMarco && !salvando;
+  const podeSalvar = d.nome.trim().length > 0 && d.objetivo_id != null && !semMarco && !faltaMotivo && !salvando;
 
   return (
     <>
@@ -120,11 +147,22 @@ export function IniciativaModal({
         <CampoRef
           label="Objetivo"
           valor={d.objetivo_id}
-          onChange={v => set('objetivo_id', v)}
+          onChange={trocarObjetivo}
           opcoes={objetivos.map(o => ({ id: o.id, nome: o.descricao || 'Objetivo sem descrição' }))}
           vazio="Escolha um objetivo"
           ajuda="Obrigatório. Iniciativa sem objetivo é trabalho sem destino — o servidor recusa."
         />
+        <CampoRef
+          label="KR que move"
+          valor={d.kr_id}
+          onChange={v => set('kr_id', v)}
+          opcoes={krsDoObjetivo.map((k, n) => ({ id: k.id, nome: `KR ${n + 1} · ${k.titulo || 'sem título'}` }))}
+          vazio={d.objetivo_id == null ? 'Escolha o objetivo antes' : krsDoObjetivo.length === 0 ? 'O objetivo ainda não tem KR' : 'Não move nenhum KR'}
+          ajuda="Sem KR, ela entra na revisão do Plano como vínculo fraco."
+        />
+      </div>
+
+      <div className="form-grid-2">
         <CampoRef
           label="Responsável"
           valor={d.dono_id}
@@ -266,6 +304,16 @@ export function IniciativaModal({
           onChange={v => set('fim_real', v)}
         />
       </div>
+
+      {replanejando && (
+        <CampoArea
+          label="Motivo do replanejamento"
+          valor={d.motivo_replanejamento}
+          onChange={v => set('motivo_replanejamento', v)}
+          linhas={2}
+          ajuda={`O fim sai de ${fimAntes.split('-').reverse().join('/')}. Obrigatório: fica na trilha de quem mudou e por quê.`}
+        />
+      )}
 
       <CampoTexto
         label="Recurso"

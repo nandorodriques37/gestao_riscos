@@ -3,7 +3,7 @@ import type { Pessoa, StoredRiskRecord, StoredTask } from '../types';
 import { buildTaskRows } from './taskRows';
 import { saudeTrabalho } from './portfolioMetrics';
 import {
-  SEM_DONO, agruparPorDono, alternarDono, filtrarPorDono, grupoDaLinha, opcoesDeDono, pessoaDoAutor,
+  SEM_DONO, agruparPorDono, alternarDono, filtrarPorDono, grupoDaLinha, opcoesDeDono, pessoaDoAutor, vagasDoAgora,
 } from './agrupamentoDono';
 
 function tarefa(p: Partial<StoredTask> = {}): StoredTask {
@@ -44,7 +44,7 @@ describe('agruparPorDono — vagas do Agora', () => {
     ]);
     // A tela mostra só a tarefa do Depois (o filtro escondeu as do Agora).
     const [g] = agruparPorDono(todas.filter(r => r.task.id === 'c'), PESSOAS, todas);
-    expect(g.agora).toEqual({ ocupadas: 2, limite: 3, vagas: 1, cheio: false });
+    expect(g.agora).toEqual({ ocupadas: 2, limite: 3, vagas: 1, cheio: false, excedido: false });
   });
 
   it('com três abertas no Agora está cheio; concluída libera a vaga', () => {
@@ -192,5 +192,12 @@ describe('pessoaDoAutor', () => {
   it('devolve nulo para autor vazio ou sem ficha', () => {
     expect(pessoaDoAutor('', PESSOAS)).toBeNull();
     expect(pessoaDoAutor('Fulano', PESSOAS)).toBeNull();
+  });
+});
+
+describe('vagasDoAgora', () => {
+  it('acima do limite marca excedido, para a tela mostrar o número real', () => {
+    expect(vagasDoAgora(9)).toEqual({ ocupadas: 9, limite: 3, vagas: 0, cheio: true, excedido: true });
+    expect(vagasDoAgora(3)).toMatchObject({ cheio: true, excedido: false });
   });
 });

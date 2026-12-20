@@ -123,8 +123,8 @@ describe('troca de fila pela linha', () => {
     const seletor = tabela().getByRole('combobox', { name: 'Fila de: Plano de excessos' }) as HTMLSelectElement;
     fireEvent.change(seletor, { target: { value: 'agora' } });
 
-    // O aviso de erro de gravação da aba traz o texto do servidor, sem tradução.
-    expect(await screen.findByText(CHEIO)).toBeTruthy();
+    // O aviso fixo na base (role=alert) traz o texto do servidor, sem tradução.
+    expect((await screen.findByRole('alert')).textContent).toContain(CHEIO);
     expect((tabela().getByRole('combobox', { name: 'Fila de: Plano de excessos' }) as HTMLSelectElement).value).toBe('proximo');
     // E não tentou de novo: 422 não se resolve repetindo.
     await new Promise(r => setTimeout(r, 50));
@@ -136,6 +136,54 @@ describe('troca de fila pela linha', () => {
     fireEvent.change(tabela().getByRole('combobox', { name: 'Declarar dono de: Mitigar ruptura' }), { target: { value: 'p2' } });
     await waitFor(() => expect(servidor.find(t => t.id === 'b')?.dono_id).toBe('p2'));
     await waitFor(() => expect(tabela().queryByRole('combobox', { name: /Declarar dono de: Mitigar/ })).toBeNull());
+  });
+});
+
+describe('fila: o que se evita e o que se desfaz', () => {
+  it('com o Agora da pessoa cheio, a opção Agora vem desabilitada e diz o porquê', async () => {
+    servidor = [
+      ...servidor,
+      ...['x1', 'x2', 'x3', 'x4'].map(id => tarefa({ id, tarefa: `Agora ${id}`, dono_id: 'p1', fila: 'agora', prazo: '2099-01-01' })),
+    ];
+    await abrir();
+    const seletor = tabela().getByRole('combobox', { name: 'Fila de: Plano de excessos' });
+    const agora = within(seletor).getByRole('option', { name: /Agora/ }) as HTMLOptionElement;
+    expect(agora.disabled).toBe(true);
+    expect(agora.textContent).toBe('Agora — cheio, 4 de 3');
+    // E o cabeçalho do grupo mostra o número real, não "cheio".
+    fireEvent.click(screen.getByRole('button', { name: 'Por responsável' }));
+    expect((await screen.findAllByLabelText('Agora acima do limite: 4 de 3')).length).toBeGreaterThan(0);
+  });
+
+  it('"Tentar novamente" reenvia a troca de fila que falhou', async () => {
+    recusarFila = true;
+    await abrir();
+    fireEvent.change(tabela().getByRole('combobox', { name: 'Fila de: Plano de excessos' }), { target: { value: 'agora' } });
+    const alerta = await screen.findByRole('alert');
+    recusarFila = false;
+    fireEvent.click(within(alerta).getByRole('button', { name: 'Tentar novamente' }));
+    await waitFor(() => expect(servidor.find(t => t.id === 'a')?.fila).toBe('agora'));
+    expect(chamadas.filter(c => c.metodo === 'PATCH')).toHaveLength(2);
+  });
+
+  it('concluir oferece desfazer, e desfazer devolve o status de antes', async () => {
+    servidor = servidor.map(t => (t.id === 'a' ? { ...t, status: 'Em andamento' } : t));
+    await abrir();
+    fireEvent.click(tabela().getByRole('button', { name: 'Concluir tarefa: Plano de excessos' }));
+    const aviso = (await screen.findByText('Concluída', { selector: 'strong' })).closest('.undo-snackbar') as HTMLElement;
+    await waitFor(() => expect(servidor.find(t => t.id === 'a')?.status).toBe('Concluída'));
+    fireEvent.click(within(aviso).getByRole('button', { name: 'Desfazer' }));
+    await waitFor(() => expect(servidor.find(t => t.id === 'a')?.status).toBe('Em andamento'));
+  });
+
+  it('"+ Adicionar" de uma coluna do quadro nasce naquela fila', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    await abrir();
+    fireEvent.click(screen.getByRole('button', { name: 'Quadro' }));
+    const proximo = await screen.findByRole('region', { name: /^Próximo:/ });
+    fireEvent.click(within(proximo).getByRole('button', { name: '+ Adicionar tarefa' }));
+    const modal = await screen.findByRole('dialog', { name: 'Nova tarefa' });
+    expect((within(modal).getByLabelText('Fila') as HTMLSelectElement).value).toBe('proximo');
   });
 });
 
@@ -159,6 +207,38 @@ describe('o que a aba afirma', () => {
     await abrir();
     expect(screen.getByRole('button', { name: 'Por fila' }).getAttribute('aria-pressed')).toBe('true');
     expect(localStorage.getItem('riskMatrix.tasks.listGroupBy.v2')).toBe('"fila"');
+  });
+});
+
+describe('recortes da aba', () => {
+  beforeEach(() => {
+    servidor = [
+      ...servidor,
+      tarefa({ id: 'c', tarefa: 'Relatório entregue', dono_id: 'p1', status: 'Concluída' }),
+      tarefa({ id: 'd', tarefa: 'Conferir prazo vencido', dono_id: 'p1', prazo: '2020-01-01' }),
+    ];
+  });
+
+  it('abre só nas abertas, com a situação gravada na chave nova', async () => {
+    await abrir();
+    expect(screen.getByRole('button', { name: 'Abertas', pressed: true })).toBeTruthy();
+    expect(tabela().queryByText('Relatório entregue')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Todas', pressed: false, description: 'Abertas e encerradas' }));
+    // Encerradas abre recolhido: o grupo existe, as linhas não aparecem.
+    expect(await tabela().findByRole('button', { name: /Encerradas/, expanded: false })).toBeTruthy();
+    expect(tabela().queryByText('Relatório entregue')).toBeNull();
+    expect(localStorage.getItem('riskMatrix.tasks.situacao.v1')).toBe('"todas"');
+  });
+
+  it('o KPI recorta a lista às linhas que conta, e clicar de novo limpa', async () => {
+    await abrir();
+    const kpi = screen.getByRole('button', { name: /Atrasadas/, pressed: false });
+    fireEvent.click(kpi);
+    expect(kpi.getAttribute('aria-pressed')).toBe('true');
+    expect(tabela().getByText('Conferir prazo vencido')).toBeTruthy();
+    expect(tabela().queryByText('Plano de excessos')).toBeNull();
+    fireEvent.click(kpi);
+    expect(tabela().getByText('Plano de excessos')).toBeTruthy();
   });
 });
 
@@ -220,7 +300,9 @@ describe('criação por rascunho', () => {
     fireEvent.change(within(modal).getByLabelText('Prazo'), { target: { value: '2026-12-20' } });
     fireEvent.change(within(modal).getByLabelText('Fila'), { target: { value: 'agora' } });
     fireEvent.click(within(modal).getByRole('button', { name: 'Criar tarefa' }));
-    expect(await within(modal).findByText(CHEIO)).toBeTruthy();
+    // A recusa do Agora fica junto do campo Fila, e não oferece "Recarregar".
+    expect((await within(modal).findByText(CHEIO)).id).toBe('erro-fila');
+    expect(within(modal).queryByRole('button', { name: 'Recarregar versão atual' })).toBeNull();
     expect((within(modal).getByLabelText('Tarefa') as HTMLTextAreaElement).value).toBe('Revisar pedido');
   });
 });

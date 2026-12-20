@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PortfolioBundle } from '../types';
 import { fetchPortfolio, patchEntidadeApi, createEntidadeApi, deleteEntidadeApi,
-  migrarAcoesApi, promoverTriagemApi, mesclarPessoasApi, salvarRiscoApi, criarIniciativaDaAcaoApi, reordenarObjetivosApi,
-  type EntidadeUrl, type SalvarRiscoPedido } from '../lib/portfolioApi';
+  migrarAcoesApi, promoverTriagemApi, mesclarPessoasApi, salvarRiscoApi, criarIniciativaDaAcaoApi, reordenarObjetivosApi, replanejarApi,
+  type EntidadeUrl, type SalvarRiscoPedido, type PedidoReplanejar } from '../lib/portfolioApi';
 import { invalida, invalidarDados, observarDados } from '../lib/dataSync';
 const CACHE = 'riskMatrix.portfolio.v1';
 const CAMPO: Record<EntidadeUrl, keyof PortfolioBundle> = {
-  pessoas: 'pessoas', objetivos: 'objetivos', medicoes: 'medicoes', iniciativas: 'iniciativas', marcos: 'marcos', 'acoes-risco': 'acoes_risco',
+  pessoas: 'pessoas', objetivos: 'objetivos', krs: 'krs', medicoes: 'medicoes', iniciativas: 'iniciativas', marcos: 'marcos', 'acoes-risco': 'acoes_risco',
 };
-const VAZIO: PortfolioBundle = { pessoas: [], objetivos: [], medicoes: [], iniciativas: [], marcos: [], acoes_risco: [] };
+const VAZIO: PortfolioBundle = { pessoas: [], objetivos: [], krs: [], medicoes: [], iniciativas: [], marcos: [], acoes_risco: [] };
 type Entity = PortfolioBundle[keyof PortfolioBundle][number];
 function lerCache(): PortfolioBundle {
   try { return { ...VAZIO, ...JSON.parse(localStorage.getItem(CACHE) ?? '{}') }; } catch { return VAZIO; }
@@ -98,6 +98,21 @@ export function usePortfolio() {
     const objetivos = await reordenarObjetivosApi(ordem);
     commit({ ...current.current, objetivos }); return true;
   })) === true, [mutate, commit]);
+  // A chave da operação segue a carga: reenviar o mesmo lote depois de uma
+  // queda de rede reaproveita a resposta; mudar uma data gera outra chave.
+  const replanejar = useCallback(async (dados: Omit<PedidoReplanejar, 'chave'>) => {
+    const fingerprint = JSON.stringify({ tipo: 'replanejar', dados });
+    const chave = keys.current.get(fingerprint) ?? crypto.randomUUID();
+    keys.current.set(fingerprint, chave);
+    const ok = (await mutate(async () => {
+      const r = await replanejarApi({ ...dados, chave });
+      for (const i of r.iniciativas) accept('iniciativas', i as unknown as Entity);
+      for (const m of r.marcos) accept('marcos', m as unknown as Entity);
+      return true;
+    })) === true;
+    if (ok) keys.current.delete(fingerprint);
+    return ok;
+  }, [mutate, accept]);
   const clearError = useCallback(() => setError(null), []);
   useEffect(() => {
     mounted.current = true; void refresh().finally(() => { if (mounted.current) setLoading(false); });
@@ -105,6 +120,6 @@ export function usePortfolio() {
     return () => { mounted.current = false; stop(); };
   }, [refresh]);
   return { portfolio, loading, saving, error, refresh, clearError, patchEntidade, patchVarios, createEntidade, criarERetornar,
-    deleteEntidade, salvarRisco, criarIniciativaDaAcao, migrarAcoes, promoverTriagem, mesclarPessoas, reordenarObjetivos };
+    deleteEntidade, salvarRisco, criarIniciativaDaAcao, migrarAcoes, promoverTriagem, mesclarPessoas, reordenarObjetivos, replanejar };
 }
 export type UsePortfolio = ReturnType<typeof usePortfolio>;

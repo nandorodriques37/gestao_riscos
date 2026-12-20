@@ -7,6 +7,7 @@ import { MoveMenu, type MoveOption } from './MoveMenu';
 import { AnexosBadge } from './AnexosBadge';
 import { VinculoChip } from './VinculoChip';
 import { PrazoCell } from './PrazoCell';
+import { useSemAgora } from './semAgora';
 import { DeclararDono, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
 import { DICA_ATALHOS_FILA, filaDaTecla, ROTULO_FILA } from '../../lib/filaRotulos';
 import type { Pessoa, TaskStatus } from '../../types';
@@ -48,6 +49,7 @@ export function KanbanCardFace({
   const { task: t, normSt, idx, vinculo, dono, atrasada, venceEmDias } = row;
   const concluida = normSt === 'Concluída';
   const titulo = t.tarefa || 'sem título';
+  const semAgora = useSemAgora(row);
 
   return (
     <>
@@ -93,6 +95,7 @@ export function KanbanCardFace({
             titulo={moveTitulo}
             status={onStatus ? { atual: normSt, onEscolher: st => onStatus(idx, st) } : undefined}
             fila={porFila ? undefined : { atual: row.fila, onEscolher: f => { void onFila(idx, f); } }}
+            semAgora={row.fila === 'agora' ? null : semAgora}
           />
           <button
             className="done-btn"
@@ -135,6 +138,7 @@ export function KanbanCard(props: KanbanCardProps) {
       className="kanban-card"
       data-tier={row.sinais.includes('risco_critico') ? 'critico' : undefined}
       data-dragging={isDragging || undefined}
+      data-tarefa-id={row.task.id}
       data-concluida={row.normSt === 'Concluída' || undefined}
       onClick={() => onOpen(row.idx)}
       onKeyDown={aoTeclar}

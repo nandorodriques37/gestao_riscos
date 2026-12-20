@@ -24,7 +24,8 @@ import type { Sql } from './_db.js';
 export const CAMPOS_AUDITADOS: Record<string, readonly string[]> = {
   risk_records: ['situacao', 'data_situacao', 'resposta', 'probab', 'impact', 'exposicao_rs'],
   objetivos: ['status', 'baseline', 'meta', 'prazo', 'dono_id'],
-  iniciativas: ['status', 'objetivo_id', 'dono_id', 'impacto_rs', 'esforco_dias', 'fim_plano_atual'],
+  krs: ['titulo', 'baseline', 'meta', 'inicio', 'prazo'],
+  iniciativas: ['status', 'objetivo_id', 'kr_id', 'dono_id', 'impacto_rs', 'esforco_dias', 'fim_plano_atual', 'motivo_replanejamento'],
   marcos: ['status', 'data_plano_atual', 'data_real', 'motivo_replanejamento'],
   acoes_risco: ['status', 'iniciativa_id', 'dono_id', 'prazo'],
   pessoas: ['nome', 'ativo', 'dias_projeto_mes'],
@@ -117,6 +118,7 @@ function rotuloDe(tabela: string, registro: Registro | null): string {
     ? ['risco']
     : tabela === 'objetivos' ? ['descricao']
       : tabela === 'medicoes' ? ['data']
+        : tabela === 'krs' ? ['titulo']
         : tabela === 'notas' ? ['titulo']
           : ['nome', 'descricao'];
   for (const c of candidatos) {

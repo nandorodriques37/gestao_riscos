@@ -92,3 +92,24 @@ it('a etiqueta tira a pessoa do recorte sem abrir o painel', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Tirar Hugo Braga do filtro' }));
   expect(f.selecao()).toEqual(['p2']);
 });
+
+it('clicar no NOME escolhe só aquela pessoa e fecha o painel; a caixa continua somando', () => {
+  const f = montar();
+  abrir();
+  fireEvent.click(screen.getByRole('button', { name: 'Só Hugo Braga' }));
+  expect(f.selecao()).toEqual(['p1']);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  abrir();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'João Fernando' }));
+  expect(f.selecao()).toEqual(['p1', 'p2']);
+});
+
+it('"Minhas" na barra alterna o recorte do autor em um clique', () => {
+  const f = montar();
+  const minhas = screen.getByRole('button', { name: 'Minhas' });
+  fireEvent.click(minhas);
+  expect(f.selecao()).toEqual(['p2']);
+  expect(minhas.getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(minhas);
+  expect(f.selecao()).toEqual([]);
+});

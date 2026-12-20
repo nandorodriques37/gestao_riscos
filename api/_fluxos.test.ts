@@ -42,6 +42,12 @@ async function request<T = Record<string, unknown>>(method: string, url: string,
   return { status, data: data!, headers };
 }
 
+/** Ficha de dono para criar tarefa pela rota, que exige título, dono e prazo. */
+async function donoDeTeste(): Promise<string> {
+  const rows = await sql(`insert into pessoas (nome) values ('Dono de teste ' || gen_random_uuid()) returning id`);
+  return String(rows[0].id);
+}
+
 async function fixture() {
   const risk = await createRecord(sql, { risco: 'Falha no processo', obs: 'Original' });
   const objective = await objetivos.create(sql, { descricao: 'Aumentar confiabilidade', status: 'ativo' });
@@ -140,6 +146,20 @@ describe('gravações completas em transação', () => {
   });
 });
 
+describe('criação de tarefa pela rota', () => {
+  it('exige título, dono e prazo (422 com o código de cada um), e cria com os três', async () => {
+    const dono = await donoDeTeste();
+    const semTitulo = await request<{ code: string }>('POST', '/api/tasks', { dono_id: dono, prazo: '2099-01-01' });
+    expect(semTitulo).toMatchObject({ status: 422, data: { code: 'sem_titulo' } });
+    const semDono = await request<{ code: string }>('POST', '/api/tasks', { tarefa: 'X', prazo: '2099-01-01' });
+    expect(semDono).toMatchObject({ status: 422, data: { code: 'sem_dono' } });
+    const semPrazo = await request<{ code: string }>('POST', '/api/tasks', { tarefa: 'X', dono_id: dono });
+    expect(semPrazo).toMatchObject({ status: 422, data: { code: 'sem_prazo' } });
+    const ok = await request<StoredTask>('POST', '/api/tasks', { tarefa: 'X', dono_id: dono, prazo: '2099-01-01' });
+    expect(ok.status).toBe(201);
+  });
+});
+
 describe('roteador que serve desenvolvimento e produção', () => {
   it('preserva métodos, erro 404/405 e valida URL malformada em qualquer profundidade', async () => {
     expect((await request('GET', '/api/health')).status).toBe(200);
@@ -148,14 +168,14 @@ describe('roteador que serve desenvolvimento e produção', () => {
     expect((await request('GET', '/api/tasks/x/anexos/y/extra')).status).toBe(404);
     expect((await request('GET', '/api/tasks/%ZZ')).status).toBe(400);
     expect((await request('GET', '/api/restore')).headers.Allow).toBe('POST');
-    const response = await request<StoredTask>('POST', '/api?__route=tasks', { tarefa: 'Criada via rewrite' });
+    const response = await request<StoredTask>('POST', '/api?__route=tasks', { tarefa: 'Criada via rewrite', dono_id: await donoDeTeste(), prazo: '2099-01-01' });
     expect(response.status).toBe(201);
     expect((await request('GET', '/api/tasks/' + response.data.id)).status).toBe(405);
     expect((await request('DELETE', '/api/tasks/' + response.data.id)).status).toBe(200);
   });
 
   it('serve anexos binários, backup com bytes e exclusão pela URL profunda reescrita', async () => {
-    const task = (await request<StoredTask>('POST', '/api/tasks', { tarefa: 'Anexos' })).data;
+    const task = (await request<StoredTask>('POST', '/api/tasks', { tarefa: 'Anexos', dono_id: await donoDeTeste(), prazo: '2099-01-01' })).data;
     const created = await request<TaskAttachment>('POST', '/api/tasks/' + task.id + '/anexos', { nome: 'imagem.png', mime: 'image/png', dados: PNG });
     expect(created.status).toBe(201);
     const url = '/api?__route=tasks/' + task.id + '/anexos/' + created.data.id;

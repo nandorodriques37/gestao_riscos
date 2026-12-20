@@ -121,6 +121,76 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   `obs` fica fora de `CAMPOS_AUDITADOS` de propósito: a trilha guarda o que
   alguém pode ser cobrado depois, não observação que só um humano lê.
 - **Medição de objetivo:** `medicoes` é uma linha por leitura do indicador, nunca um campo `valor_atual` — sobrescrever o valor apaga a tendência, que é o que interessa. `progressoObjetivo` deriva atual, % do caminho e tendência; a direção da melhora sai dos próprios números (meta menor que baseline = descer é melhorar), sem campo de "quanto menor melhor".
+- **Resultado-chave (KR), Lote 2 do Plano:** `krs` é entidade da fábrica
+  (`/api/portfolio/krs`, no `PortfolioBundle`), de 1 a `LIMITE_KRS` (3) por
+  objetivo — o servidor recusa o quarto. O indicador único do objetivo virou
+  o KR 1 pela migração `krsDoIndicador` (`api/_migracaoKrs.ts`, marca
+  `krs_do_indicador_v1`): copia indicador, partida, meta e prazo, a partida
+  da trilha é a primeira leitura, e liga as leituras ao KR. As colunas do
+  objetivo **não foram apagadas**. Leitura (`medicoes.kr_id`, cascade) sem
+  `kr_id` conta para o PRIMEIRO KR do objetivo (`leiturasPorKr`) — é o que
+  mantém certa a tela que ainda grava só `objetivo_id`. O KR não muda de
+  objetivo. `iniciativas.kr_id` (`set null`) é sempre um KR do próprio
+  objetivo: o servidor recusa o de outro, então "ao vincular, a iniciativa
+  passa para o objetivo do KR" é a tela mandando os dois campos juntos.
+  Vincular é declaração do gestor: a migração **não** liga iniciativa a KR.
+  Regras puras em `src/lib/planoKr.ts`, sobre `fracaoDoCaminho`
+  (`portfolioMetrics.ts`, a mesma régua de `progressoObjetivo`):
+  - **Confiança é calculada, nunca declarada** (`ritmoDoKr`): trilha reta da
+    partida à meta no prazo; "esperado" é quanto dela o tempo cobriu HOJE.
+    No ritmo (andou o esperado ou mais, ou bateu a meta), Atenção (até
+    `PONTOS_ATENCAO` = 15 pontos atrás), Em risco, Sem leitura, Meta vaga
+    (falta título, partida, meta ou prazo, ou partida = meta). Leitura
+    vencida passa de `DIAS_LEITURA_VENCIDA` (45).
+  - **Pinos de revisão** (`revisaoDoPlano`), regra fixa, ordem da pauta:
+    meta vaga, lacuna (só iniciativa ABERTA do PRÓPRIO objetivo move o KR),
+    vínculo fraco, leitura (não para KR com meta vaga), datas (fim vencido,
+    fim antes do início, aprovada com início passado), dono. Escopo:
+    objetivos ativos e seus KRs; iniciativas abertas (backlog conta) de
+    qualquer objetivo. Devolve chave e id; o texto é da tela (Lote 3).
+- **Aba Plano (Lote 3, 12/2026) — é a antiga Objetivos:** o id da aba
+  continua `objetivos`; o rótulo no trilho é "Plano". Título por
+  `tituloDoPlano` e faixa "Confiança dos N KRs" (`Composicao`, séries
+  `conf_*` — `risco` já era a série da camada) contam pela MESMA
+  `contarConfianca(ritmosDoPlano(...))`. Duas vistas (`plano.vista`):
+  **Árvore** — a lista de objetivos de antes; a linha mostra o KR 1
+  (`KrBarra` + pílula; sem KR, "Definir KR") e o detalhe abre com
+  `KrsDoObjetivo` (régua, ritmo, o que move, leitura, vínculo) acima de
+  Impacto e Riscos — e **Revisão** (`RevisaoPlano`), os pinos de
+  `revisaoDoPlano` por tipo, com o texto e o verbo de `planoUi.ts`
+  (`acaoDoPino`). O objetivo **não edita mais o indicador**: indicador,
+  unidade, baseline e meta saíram do `ObjetivoModal` e as colunas ficam
+  congeladas. Progresso e tendência da linha são do KR 1
+  (`progressoPeloKr`); **pronto para atingir = todo KR com 100%**; "sem
+  número" = sem KR (`semIndicador`) ou com KR e sem leitura. Leitura é
+  sempre de um KR (`MedicaoModal` grava `kr_id`). Vincular manda `kr_id` e
+  `objetivo_id` juntos; excluir KR confirma com as leituras que vão junto
+  e relê o pacote (cascade no servidor).
+- **Aba Iniciativas (Lote 4 do Plano, 12/2026):** visões Todas · Minhas ·
+  Fim vencido · Paradas · Sem KR · Este trimestre (`naVisao`, a mesma regra
+  conta e filtra; Paradas = `zumbis`; visão gravada que não existe mais volta
+  a Todas). A linha diz **que KR move** ("Move KR n · título") ou oferece
+  "Não move KR · escolher →", que abre o `VinculoKrModal` do Plano. Situação
+  mostra o fim planejado e, vencido, "▲ fim … · venceu há N dias". O modal
+  ganhou "KR que move" (só KRs do objetivo; trocar de objetivo solta o KR).
+  **Iniciativa também tem `motivo_replanejamento`** (auditado): mover
+  `fim_plano_atual` de uma data já gravada exige motivo, como no marco (regra 3
+  de `validarIniciativa`); a primeira data e regravar a mesma não pedem. A
+  regra 2 (aprovada ou além exige marco) só vale na criação e quando o status
+  MUDA — senão travava o replanejamento de iniciativa antiga sem marco.
+  **Replanejar em lote** (`ReplanejarModal`, botão com as iniciativas de fim
+  vencido do recorte): um motivo para o lote, novo fim por iniciativa (ou
+  "Mesmo fim para as marcadas"), nova data por marco pendente; campo em branco
+  não muda. O modal **congela lista e versões ao abrir** (as props vêm do
+  polling: lidas no envio, a edição de outra pessoa passaria sem 409); depois
+  de um 409, fechar e reabrir relê. O modal da iniciativa faz o mesmo que o
+  lote com o original (vazio recebe o fim que vigorava) e só cobra marco de
+  quem cria ou muda o status, como a regra 2. Vai inteiro por `POST /api/portfolio/replanejar`
+  (`api/_replanejar.ts`): uma transação idempotente (`executarUmaVez`), `for
+  update`, versão vencida desfaz tudo (409), marco entregue ou cancelado é
+  recusado, e o original (`fim_plano_original`, `data_plano_original`) é
+  preenchido com a data vigente quando estava vazio — nunca sobrescrito. Cada
+  linha passa por `validarEntidade` e `registrarAlteracao`.
 - **Aba Objetivos (reformulada 09/2026):** a lista É o gráfico — uma linha por
   objetivo com indicador (hoje → meta), impacto (entregue + em jogo, numa
   escala COMPARTILHADA entre as linhas), riscos neutralizados e tendência;
@@ -200,6 +270,31 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   - **Compacto é linha única:** título, selo de anexo e chip do risco dividem
     a linha em `.tarefa-cell-corpo` (flex com `min-width: 0`). O título não é
     mais bloco que empurra os selos para baixo.
+- **Recortes da aba Tarefas** (`src/lib/recorteTarefas.ts`): a aba abre em
+  **Abertas** (segmentado Abertas · Encerradas · Todas, `riskMatrix.tasks.situacao.v1`;
+  as pílulas de status saíram). O grupo "Encerradas" abre recolhido. Os KPIs
+  Atrasadas, Sem dono e Sem prazo **são o filtro**: clicar recorta a lista às
+  linhas que o número conta (`noRecorteKpi`, a régua de `saudeTrabalho`) e
+  clicar de novo limpa; "Abertas" volta ao começo. Sem pílula que repete o
+  rótulo. Tipos do filtro casam por `chaveDoNome` (`tiposDoRecorte`, só os que
+  têm linha na situação). No painel de pessoas, a caixa SOMA e o NOME escolhe só
+  aquela pessoa; "Minhas" fica na barra.
+- **Agora não se oferece quando vai ser recusado:** `SemAgoraContext`
+  (`TarefasTab/semAgora.ts`) diz por que a tarefa não pode ir ao Agora ("cheio,
+  9 de 3", "pede dono"), contando no quadro inteiro; o select da linha e o menu
+  ⋯ desabilitam a opção com o motivo. Acima do limite, a tela mostra o número
+  real em alerta (`vagasDoAgora().excedido`), nunca só "cheio". Recusa do
+  servidor vai para o aviso fixo na base (`role="alert"`, "Tentar novamente"
+  reenvia a gravação que falhou) e a linha recusada pisca (`data-recusada`).
+  Concluir pela linha oferece "Desfazer"; reabrir devolve o status de antes.
+  "+ Adicionar" da coluna do quadro nasce nela (fila, status ou dono). O Quadro
+  por fila não mistura encerradas nas faixas: elas vão para a coluna
+  "Encerradas", só leitura. No modal, o erro é o DESTA tarefa; a recusa do
+  Agora aparece junto do campo Fila e só o conflito oferece "Recarregar".
+- **`POST /api/tasks` exige título, dono e prazo** (`checarNovaTarefaLivre`,
+  422 `sem_titulo`/`sem_dono`/`sem_prazo`), na rota e não em `createTask` — a
+  semeadura e a unificação criam linhas por outros caminhos. Rotina e
+  mitigação não nascem por essa rota.
 - **Sequência de esquema:** só existe em `api/_schema.ts` (`ensureTudo`). A ordem é dependência, não gosto — `risk_records` antes das FKs de `tasks`, `acoes_risco` congelada antes da cópia. Produção, `vite-plugin-dev-api.ts` e os testes chamam a mesma função; uma segunda versão da sequência faz o teste passar sobre um esquema que a produção não tem.
 - **Dev:** `npm run dev` sobe a mesma API com Postgres embarcado (pglite) via `vite-plugin-dev-api.ts` — sem precisar de banco. Produção usa Neon (`DATABASE_URL`).
 - Sem lib de charts obrigatória — heatmap/donuts/barras são CSS (grid, conic-gradient, larguras %).
@@ -261,9 +356,12 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
   Marco sem data oferece "definir data →". A matriz da Priorização é dispersão
   real: pontos no mesmo (esforço, impacto) viram uma bolha com contagem
   (`matrixPoints.ts`); clicar filtra a lista aos itens do ponto.
-- **Pendente do redesign:** revisão visual do escuro e de Pessoas/Anotações com
-  dados reais; lista de Iniciativas a 390px (vão acima do título; nome do
-  objetivo quebra em 3 linhas na faixa).
+- **Revisão do redesign (Lote 5, 12/2026):** escuro e claro conferidos a 1440 e
+  390px nas oito abas com dados reais. Na lista de Iniciativas a ≤760px a seta
+  do cartão é `position: absolute` (na célula própria abria ~60px vazios acima
+  do título) e a faixa do grupo não quebra: o nome cede, a contagem desce e o
+  recolher fica à direita. No escuro a escala de criticidade/priorização sobe
+  em CLAREZA (baixo escuro, crítico claro) — é de propósito, não falta de cor.
 
 ### Identidade Pague Menos (redesign de 10/2026 — superada pelo Atlas onde divergir)
 A tese: o app é um **registro de governança** — guarda decisões, cobra donos e
@@ -383,8 +481,8 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   o título e o KPI nunca contam a mesma coisa por duas contas.
 - **Triagem usa `.page-bar` e `<KpiRow>`** como as outras abas; os KPIs continuam
   clicando para filtrar (`.kpi-strip button.kpi-card`, em `triagem.css`).
-- **Visões salvas de Iniciativas** mostram a contagem (`Em risco 5`); filtro e
-  contagem usam a MESMA regra (`naVisao`).
+- **Visões salvas de Iniciativas** mostram a contagem (`Fim vencido 19`); filtro e
+  contagem usam a MESMA regra (`naVisao`). As visões são as do Lote 4.
 - **Paleta de comando** (`common/PaletaComando.tsx`, Ctrl/⌘+K): o listener mora
   no `App`, indexa os destinos de `NavRail/secoes.tsx`, os registros das
   camadas e as páginas de Anotações (tipo "Página", para a nota "Triagem" não
@@ -473,14 +571,15 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   precisam da mesma medida: a coluna, a cópia levantada no arraste e a
   redefinição de 82vw do celular. Eram dois literais (288px e 272px) e já
   divergiam.
-- **A coluna do quadro tem piso de quatro cards** (`--kanban-col-h`, derivado de
-  `--kanban-card-h`), e cresce além disso quando a viewport permite. O piso
-  anterior, 260px, era herança de quando a aba tinha menos cromo acima: com sete
-  KPIs e a barra de filtros, `100dvh - --kanban-offset` sobra ~160px numa janela
-  baixa, e a coluna mostrava um card e meio. Quatro cards passam da altura da
-  tela nessas janelas — quem rola é a página, como já acontecia no celular.
-  `--kanban-card-h` é o card REPRESENTATIVO (medido: 136px a 212px, conforme
-  linhas de título e chip de vínculo); não travar a altura do card com ele.
+- **A coluna do quadro ocupa o que sobra da viewport** (`100dvh -
+  --kanban-offset`, medido pelo componente), com piso de três cards
+  (`--kanban-col-h`, derivado de `--kanban-card-h`); numa janela baixa quem
+  rola é a página. Era uma janela fixa de cinco cards de 172px (984px), mais
+  alta que a tela. O card **não tem altura mínima** — o piso de 172px deixava
+  32 a 49px vazios em todo card. `--kanban-card-h` (136px) é o card
+  REPRESENTATIVO; não travar a altura do card com ele. Até quatro colunas
+  (fila, status), elas dividem a largura (`flex: 1`, teto de 480px); por
+  responsável continua a largura fixa e o quadro rola na horizontal.
 - **Camada fixa não tolera `transform` em contêiner de página.** `transform`,
   `filter`, `contain` ou `will-change` num ancestral — mesmo identidade, mesmo
   residual de `animation-fill-mode: both` — tornam o elemento o bloco recipiente
@@ -543,8 +642,8 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   mínima e ajustável. A completude é uma régua sob o título (`.qualidade-bar`)
   com os campos mais vazios e o botão que recorta a lista só ao que falta
   preencher — não um quinto KPI. Iniciativas não virou tabela (a tela tem
-  teste próprio): as linhas adensaram, quatro **visões salvas** (Minhas, Em
-  risco, Sem dono, Este trimestre), `/` foca a busca, os selects dobram atrás
+  teste próprio): as linhas adensaram, as **visões salvas** do Lote 4
+  (Todas, Minhas, Fim vencido, Paradas, Sem KR, Este trimestre), `/` foca a busca, os selects dobram atrás
   de "Filtros", cada linha tem o stepper de marcos e a prioridade é `6,5 /10`
   sem pill — prioridade não é severidade. Tarefas tem quatro KPIs. Em Pessoas
   a linha inteira abre a ficha.

@@ -51,7 +51,7 @@ describe('schema', () => {
   it('listPortfolio devolve todas as listas do pacote', async () => {
     const pacote = await listPortfolio(sql);
     expect(Object.keys(pacote).sort()).toEqual(
-      ['acoes_risco', 'iniciativas', 'marcos', 'medicoes', 'objetivos', 'pessoas'],
+      ['acoes_risco', 'iniciativas', 'krs', 'marcos', 'medicoes', 'objetivos', 'pessoas'],
     );
   });
 });

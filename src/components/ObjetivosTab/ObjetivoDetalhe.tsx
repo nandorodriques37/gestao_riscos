@@ -1,23 +1,21 @@
 import type { Iniciativa } from '../../types';
 import { scoreTier } from '../../lib/calculations';
 import {
-  BADGE_STATUS_INICIATIVA, ROTULO_STATUS_INICIATIVA, formatarData, formatarMoeda,
-  formatarMoedaCheia, formatarPct, nomeRisco, plural,
+  BADGE_STATUS_INICIATIVA, ROTULO_STATUS_INICIATIVA, formatarMoeda,
+  formatarMoedaCheia, nomeRisco, plural,
 } from '../../lib/portfolioLabels';
 import { BADGE_AMEACA, ROTULO_AMEACA, SERIE_AMEACA } from '../../lib/portfolioUi';
 import { Composicao, type Fatia } from '../common/Composicao';
-import { SerieIndicador } from './SerieIndicador';
-import {
-  ROTULO_TENDENCIA, SETA_TENDENCIA, numeroIndicador, type LinhaObjetivo,
-} from './objetivosUi';
+import { KrsDoObjetivo, type AcoesKr } from './KrsDoObjetivo';
+import type { LinhaObjetivo } from './objetivosUi';
 
 interface ObjetivoDetalheProps {
   /** Id do painel — é o alvo do `aria-controls` do chevron e do título. */
   id: string;
   linha: LinhaObjetivo;
   onEditar: () => void;
-  onMedir: () => void;
-  onDeclarar: () => void;
+  /** Ações dos KRs: criar, editar, medir, vincular. */
+  acoesKr: AcoesKr;
   onCriarIniciativa: () => void;
   onAbrirIniciativa: (id: string) => void;
   onAbrirRisco: (id: string) => void;
@@ -37,18 +35,25 @@ function porValorDesc(a: Iniciativa, b: Iniciativa): number {
 /**
  * O objetivo aberto: três perguntas lado a lado, cada uma com a sua prova.
  *
- * O número andou (a série do indicador), quanto as entregas renderam (as
+ * O número andou (os resultados-chave, cada um contra a sua trilha), quanto as entregas renderam (as
  * iniciativas, com o valor de cada uma) e o que ainda ameaça (os riscos que
  * chegam aqui pelas iniciativas). A ordem é a da cadeia: o porquê, o quê e o
  * que pode dar errado — e cada seção leva ao lugar onde o dado se corrige.
  */
 export function ObjetivoDetalhe({
-  id, linha, onEditar, onMedir, onDeclarar, onCriarIniciativa, onAbrirIniciativa, onAbrirRisco,
+  id, linha, onEditar, acoesKr, onCriarIniciativa, onAbrirIniciativa, onAbrirRisco,
 }: ObjetivoDetalheProps) {
   return (
     <div className="objetivo-detalhe" id={id} role="region" aria-label={`Detalhe de ${linha.nome}`}>
-      <div className="objetivo-detalhe-grade">
-        <SecaoIndicador id={id} linha={linha} onEditar={onEditar} onMedir={onMedir} onDeclarar={onDeclarar} />
+      {linha.balde ? (
+        <p className="bento-sub objetivo-balde-det">
+          Balde temporário da migração. Reclassifique as iniciativas daqui para objetivos de
+          verdade — depois ele pode ser excluído.
+        </p>
+      ) : (
+        <KrsDoObjetivo id={id} linha={linha} acoes={acoesKr} />
+      )}
+      <div className="objetivo-detalhe-grade" data-colunas="2">
         <SecaoImpacto
           id={id} linha={linha}
           onCriarIniciativa={onCriarIniciativa} onAbrirIniciativa={onAbrirIniciativa}
@@ -68,111 +73,6 @@ function Cabecalho({ id, rotulo, pergunta }: { id: string; rotulo: string; pergu
       <div className="objetivo-rotulo">{rotulo}</div>
       <h3 className="objetivo-secao-titulo" id={id}>{pergunta}</h3>
     </>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* 1. Indicador                                                        */
-/* ------------------------------------------------------------------ */
-
-function SecaoIndicador({
-  id, linha, onEditar, onMedir, onDeclarar,
-}: Pick<ObjetivoDetalheProps, 'id' | 'linha' | 'onEditar' | 'onMedir' | 'onDeclarar'>) {
-  const { objetivo: o, progresso, semMeta, sufixo, balde, pronto } = linha;
-  const tituloId = `${id}-indicador`;
-
-  if (balde) {
-    return (
-      <section className="objetivo-secao" aria-labelledby={tituloId}>
-        <Cabecalho id={tituloId} rotulo="Balde da migração" pergunta="O que falta aqui?" />
-        <p className="bento-sub">
-          Balde temporário da migração. Reclassifique as iniciativas daqui para objetivos de
-          verdade — depois ele pode ser excluído.
-        </p>
-      </section>
-    );
-  }
-
-  return (
-    <section className="objetivo-secao" aria-labelledby={tituloId}>
-      <Cabecalho id={tituloId} rotulo="Indicador" pergunta="O número andou?" />
-
-      {!o.indicador.trim() ? (
-        <>
-          <p className="bento-sub">Sem indicador. Objetivo sem número vira opinião no fim do trimestre.</p>
-          <div className="actions-row objetivo-secao-acoes">
-            <button type="button" className="btn btn-ghost" onClick={onEditar}>Definir indicador</button>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="objetivo-det-indicador">{o.indicador}</p>
-
-          {progresso.serie.length === 0 ? (
-            // Sem série não há gráfico em zero: há uma área tracejada que diz
-            // por que está vazia. "Não andou" e "ninguém mediu" são fracassos
-            // diferentes, e só o primeiro é do objetivo.
-            <div className="serie-vazia">
-              <strong>Nenhuma medição ainda</strong>
-              <span>
-                {semMeta
-                  ? 'E sem baseline e meta a série não teria caminho contra o qual ser lida.'
-                  : 'Sem leitura não dá para dizer se o número andou — a primeira já vale.'}
-              </span>
-            </div>
-          ) : (
-            <>
-              <div className="objetivo-det-numeros">
-                <div className="objetivo-det-numero">
-                  <span className="objetivo-det-valor">{numeroIndicador(progresso.atual)}{sufixo}</span>
-                  <span className="objetivo-det-legenda">
-                    hoje{o.meta != null ? <> · meta <span className="tabular">{numeroIndicador(o.meta)}{sufixo}</span></> : null}
-                  </span>
-                </div>
-                <div className="objetivo-det-numero">
-                  {progresso.pct == null ? (
-                    <span className="objetivo-det-legenda">Sem meta definida — não há caminho para medir</span>
-                  ) : (
-                    <>
-                      <span className="objetivo-det-valor objetivo-det-valor-2">{formatarPct(progresso.pct)}</span>
-                      <span className="objetivo-det-legenda">do caminho entre baseline e meta</span>
-                    </>
-                  )}
-                </div>
-                {progresso.tendencia && (
-                  <span className="tendencia" data-t={progresso.tendencia}>
-                    <span aria-hidden="true">{SETA_TENDENCIA[progresso.tendencia]}</span>
-                    {ROTULO_TENDENCIA[progresso.tendencia]}
-                  </span>
-                )}
-              </div>
-              <SerieIndicador serie={progresso.serie} baseline={o.baseline} meta={o.meta} sufixo={sufixo} />
-            </>
-          )}
-
-          <div className="actions-row objetivo-secao-acoes">
-            {semMeta && (
-              <button type="button" className="btn btn-ghost" onClick={onEditar}>Definir meta</button>
-            )}
-            <button type="button" className="btn btn-ghost" onClick={onMedir}>
-              {progresso.serie.length === 0 ? 'Registrar 1ª medição' : `Medições · ${progresso.serie.length}`}
-            </button>
-            {progresso.data && (
-              <span className="objetivo-nota">última: <span className="tabular">{formatarData(progresso.data)}</span></span>
-            )}
-          </div>
-
-          {/* O sistema prova que a meta foi alcançada; declarar é sempre de
-              quem responde pelo objetivo. Nada aqui muda o status sozinho. */}
-          {pronto && (
-            <div className="objetivo-pronto">
-              <span>A série já cobriu todo o caminho entre baseline e meta.</span>
-              <button type="button" className="btn btn-navy" onClick={onDeclarar}>Declarar atingido</button>
-            </div>
-          )}
-        </>
-      )}
-    </section>
   );
 }
 

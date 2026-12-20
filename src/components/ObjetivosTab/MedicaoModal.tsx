@@ -1,8 +1,8 @@
 import { useDraftGuard } from '../../hooks/useDraftGuard';
 import { useState } from 'react';
-import type { Medicao, Objetivo } from '../../types';
+import type { Kr, Medicao, Objetivo } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
-import { progressoObjetivo, hojeISO } from '../../lib/portfolioMetrics';
+import { hojeISO, leiturasPorKr, progressoDeSerie } from '../../lib/portfolioMetrics';
 import { formatarData, formatarNumero } from '../../lib/portfolioLabels';
 import { ModalShell } from '../common/ModalShell';
 import { useConfirmacao } from '../common/Confirmacao';
@@ -10,6 +10,12 @@ import { CampoTexto, CampoNumero } from '../common/Campo';
 
 interface MedicaoModalProps {
   objetivo: Objetivo;
+  /** O KR medido. A leitura é sempre de um KR. */
+  kr: Kr;
+  /** Todos os KRs: leitura sem `kr_id` conta para o primeiro do objetivo. */
+  krs: Kr[];
+  /** "KR 2". */
+  rotulo: string;
   medicoes: Medicao[];
   pf: UsePortfolio;
   onClose: () => void;
@@ -22,26 +28,28 @@ interface MedicaoModalProps {
  * O histórico fica visível e apagável aqui mesmo — uma leitura errada precisa
  * poder sair, senão ela distorce a tendência para sempre.
  */
-export function MedicaoModal({ objetivo, medicoes, pf, onClose }: MedicaoModalProps) {
+export function MedicaoModal({ objetivo, kr, krs, rotulo, medicoes, pf, onClose }: MedicaoModalProps) {
   const [data, setData] = useState(hojeISO());
   const [valor, setValor] = useState<number | null>(null);
   const [obs, setObs] = useState('');
   const [salvando, setSalvando] = useState(false);
 
   const [fechar, dialogoDescarte] = useDraftGuard(valor !== null || !!obs, salvando || pf.saving, onClose);
-  const progresso = progressoObjetivo(objetivo, medicoes);
-  const serie = [...progresso.serie].reverse();
-  const unidade = objetivo.unidade ? ` ${objetivo.unidade}` : '';
+  const progresso = progressoDeSerie(leiturasPorKr(krs, medicoes).get(kr.id) ?? [], kr.baseline, kr.meta);
+  const serie = progresso.serie;
+  const unidade = kr.unidade ? ` ${kr.unidade}` : '';
 
+  // A mesma regra de `leiturasPorKr`: leitura antiga, sem KR, é do KR 1.
+  const ehPrimeiro = krs.find(k => k.objetivo_id === objetivo.id)?.id === kr.id;
   const daqui = medicoes
-    .filter(m => m.objetivo_id === objetivo.id)
+    .filter(m => m.kr_id === kr.id || (ehPrimeiro && m.kr_id == null && m.objetivo_id === objetivo.id))
     .sort((a, b) => (b.data ?? '').localeCompare(a.data ?? ''));
 
   async function registrar() {
     if (valor == null || !data) return;
     setSalvando(true);
     const ok = await pf.createEntidade('medicoes', {
-      objetivo_id: objetivo.id, data, valor, obs,
+      objetivo_id: objetivo.id, kr_id: kr.id, data, valor, obs,
     });
     setSalvando(false);
     if (ok) { setValor(null); setObs(''); }
@@ -62,7 +70,7 @@ export function MedicaoModal({ objetivo, medicoes, pf, onClose }: MedicaoModalPr
     <>
     <ModalShell
       largo
-      titulo={objetivo.indicador || 'Medições do objetivo'}
+      titulo={`Leituras · ${rotulo}${kr.titulo ? ` · ${kr.titulo}` : ''}`}
       subtitulo={objetivo.descricao}
       onClose={fechar} busy={salvando || pf.saving} error={pf.error}
       rodape={
@@ -73,8 +81,8 @@ export function MedicaoModal({ objetivo, medicoes, pf, onClose }: MedicaoModalPr
     >
       <div className="stat-grid">
         <div className="stat">
-          <div className="stat-label">Baseline</div>
-          <div className="stat-valor tabular">{formatarNumero(objetivo.baseline, 1)}{unidade}</div>
+          <div className="stat-label">Partida</div>
+          <div className="stat-valor tabular">{formatarNumero(kr.baseline, 1)}{unidade}</div>
         </div>
         <div className="stat" data-destaque={progresso.atual != null}>
           <div className="stat-label">Hoje</div>
@@ -84,7 +92,7 @@ export function MedicaoModal({ objetivo, medicoes, pf, onClose }: MedicaoModalPr
         </div>
         <div className="stat">
           <div className="stat-label">Meta</div>
-          <div className="stat-valor tabular">{formatarNumero(objetivo.meta, 1)}{unidade}</div>
+          <div className="stat-valor tabular">{formatarNumero(kr.meta, 1)}{unidade}</div>
         </div>
         <div className="stat">
           <div className="stat-label">Leituras</div>
@@ -99,7 +107,7 @@ export function MedicaoModal({ objetivo, medicoes, pf, onClose }: MedicaoModalPr
           label="Valor"
           valor={valor}
           onChange={setValor}
-          sufixo={objetivo.unidade || undefined}
+          sufixo={kr.unidade || undefined}
         />
         <CampoTexto
           label="Observação"
@@ -118,17 +126,17 @@ export function MedicaoModal({ objetivo, medicoes, pf, onClose }: MedicaoModalPr
         </button>
       </div>
 
-      {(!objetivo.baseline && objetivo.baseline !== 0) || (!objetivo.meta && objetivo.meta !== 0) ? (
+      {kr.baseline == null || kr.meta == null ? (
         <div className="form-aviso">
-          Este objetivo está sem baseline ou sem meta. As leituras são gravadas do mesmo jeito,
-          mas sem os dois extremos não há caminho para medir — a barra de progresso fica vazia.
+          Este KR está sem ponto de partida ou sem meta. As leituras são gravadas do mesmo jeito,
+          mas sem os dois extremos não há caminho para medir — o KR fica como meta vaga.
         </div>
       ) : null}
 
       <div className="modal-section-title">Histórico</div>
       {daqui.length === 0 ? (
         <div className="campo-ajuda">
-          Nenhuma leitura ainda. A primeira já vale: com ela o objetivo deixa de ser uma
+          Nenhuma leitura ainda. A primeira já vale: com ela o KR deixa de ser uma
           intenção com número no fim.
         </div>
       ) : (

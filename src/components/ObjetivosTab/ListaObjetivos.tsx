@@ -31,7 +31,6 @@ interface ListaObjetivosProps {
   onMover: (id: string, delta: -1 | 1) => void;
   onSoltar: (id: string, alvoId: string) => void;
   totais: TotaisObjetivos;
-  onEditar: (id: string) => void;
   onMedir: (id: string) => void;
   /** "Sem valor" do total: leva a quem preenche o impacto das iniciativas. */
   onDeclararValor: () => void;
@@ -54,7 +53,7 @@ const instrucoes = {
  */
 export function ListaObjetivos({
   linhas, baldes, abertos, onAlternar, onAbrir, podeReordenar, reordenando, onMover, onSoltar,
-  totais, onEditar, onMedir, onDeclararValor, detalhe,
+  totais, onMedir, onDeclararValor, detalhe,
 }: ListaObjetivosProps) {
   const [ativo, setAtivo] = useState<string | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
@@ -164,7 +163,6 @@ export function ListaObjetivos({
     onAbrir: () => onAbrir(l.objetivo.id),
     escalaImpacto: totais.escala,
     reordenando,
-    onEditar: () => onEditar(l.objetivo.id),
     onMedir: () => onMedir(l.objetivo.id),
   });
 
@@ -178,7 +176,7 @@ export function ListaObjetivos({
         <div className="objetivos-colunas objetivo-rotulo" aria-hidden="true">
           <span data-area="num">Nº</span>
           <span data-area="titulo">Objetivo</span>
-          <span data-area="ind">Indicador · hoje → meta</span>
+          <span data-area="ind">KR 1 · hoje → meta</span>
           <span data-area="imp">Impacto · entregue + em jogo</span>
           <span data-area="risc">Riscos neutralizados</span>
           <span data-area="tend">Tendência</span>

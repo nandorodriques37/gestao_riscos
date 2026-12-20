@@ -111,7 +111,7 @@ export function PainelTab({
   records, pf, tarefas, onIrPara, onAbrirIniciativa, onAbrirRisco,
 }: PainelTabProps) {
   const { portfolio, loading } = pf;
-  const { objetivos, iniciativas, marcos, medicoes, acoes_risco, pessoas } = portfolio;
+  const { objetivos, krs, iniciativas, marcos, medicoes, acoes_risco, pessoas } = portfolio;
   const [baixando, setBaixando] = useState(false);
   const [erroBackup, setErroBackup] = useState<string | null>(null);
 
@@ -167,7 +167,7 @@ export function PainelTab({
 
   /* ---- A cadeia: as quatro perguntas que abrem o Painel ---- */
 
-  const saudeObj = useMemo(() => saudeObjetivos(objetivos, medicoes), [objetivos, medicoes]);
+  const saudeObj = useMemo(() => saudeObjetivos(objetivos, medicoes, krs), [objetivos, medicoes, krs]);
   const saudeIni = useMemo(() => saudeIniciativas(iniciativas, marcos, hoje), [iniciativas, marcos, hoje]);
   const saudeRis = useMemo(
     () => saudeRiscos(records, acoes_risco, iniciativas, ano),
@@ -328,8 +328,8 @@ export function PainelTab({
   })();
 
   const faltam = useMemo(() => faltamDadosDoPainel({
-    objetivos, medicoes, iniciativas, marcos, pessoas, riscos: records,
-  }), [objetivos, medicoes, iniciativas, marcos, pessoas, records]);
+    objetivos, krs, medicoes, iniciativas, marcos, pessoas, riscos: records,
+  }), [objetivos, krs, medicoes, iniciativas, marcos, pessoas, records]);
 
   /**
    * A régua de prazo é a do produto: 90% ou mais é no prazo, de 70% a 90% pede

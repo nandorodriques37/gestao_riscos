@@ -17,7 +17,8 @@ export const TASK_COLUMNS: TaskColumnDef[] = [
   { id: 'status', label: 'Status', width: 140 },
   // Prazo nasceu com a unificação: a mitigação sempre teve data combinada, a
   // tarefa livre não tinha onde guardar uma.
-  { id: 'prazo', label: 'Prazo', width: 104, sortKey: 'prazo' },
+  // 132px: cabe a data e o selo "vence em N d" sem cortar ("vence er").
+  { id: 'prazo', label: 'Prazo', width: 132, sortKey: 'prazo' },
   { id: 'responsavel', label: 'Responsável', width: 140 },
   // "Observações" fica só no modal de edição: é texto longo, raramente legível
   // na largura de uma coluna, e alongava o scroll horizontal da tabela.

@@ -23,7 +23,7 @@ export type { StoredTask };
 export type TaskUpdateOutcome =
   | { status: 'ok'; task: StoredTask }
   /** O Agora da pessoa já está cheio, ou a fila não existe. Nada foi gravado. */
-  | { status: 'invalid'; code: 'limite_agora' | 'sem_dono' | 'fila_invalida'; message: string }
+  | { status: 'invalid'; code: 'limite_agora' | 'sem_dono' | 'fila_invalida' | 'sem_titulo' | 'sem_prazo'; message: string }
   | { status: 'conflict'; task: StoredTask }
   | { status: 'not_found' };
 
@@ -195,6 +195,30 @@ export class TarefaInvalidaError extends Error {
     this.name = 'TarefaInvalidaError';
     this.code = code;
   }
+}
+
+/**
+ * Tarefa nova pelo app exige título, dono e prazo — a mesma regra de
+ * `validarNovaTarefa`, que até aqui só existia na tela: sem dono ninguém
+ * responde, sem prazo ela nunca atrasa. `POST /api/tasks` só cria tarefa LIVRE
+ * (`risco_id` e `triagem` não são graváveis por aqui): mitigação e rotina
+ * nascem no plano de ação do risco, com as regras dele.
+ *
+ * Fica na ROTA de criação, não em `createTask`: a semeadura, a cópia da
+ * unificação e os testes de esquema criam linhas por outros caminhos, e a regra
+ * é sobre o pedido de quem usa o app.
+ */
+export function checarNovaTarefaLivre(data: Partial<Task>): Invalida | null {
+  if (!String(data.tarefa ?? '').trim()) {
+    return { status: 'invalid', code: 'sem_titulo', message: 'Diga o que precisa ser feito.' };
+  }
+  if (!data.dono_id) {
+    return { status: 'invalid', code: 'sem_dono', message: 'Tarefa nova precisa de dono: escolha quem responde por ela.' };
+  }
+  if (!data.prazo) {
+    return { status: 'invalid', code: 'sem_prazo', message: 'Tarefa nova precisa de prazo combinado.' };
+  }
+  return null;
 }
 
 export async function createTask(sql: Sql, data: Partial<Task>): Promise<StoredTask> {

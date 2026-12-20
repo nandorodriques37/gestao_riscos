@@ -83,12 +83,18 @@ export function agruparListaPorFila(
   return saida;
 }
 
-/** Colunas do Quadro por fila: sempre as três, abertas primeiro em ordem de trabalho. */
-export function colunasDaFila(rows: readonly EnrichedTaskRow[]): Record<Fila, EnrichedTaskRow[]> {
-  const out: Record<Fila, EnrichedTaskRow[]> = { agora: [], proximo: [], depois: [] };
-  for (const r of rows) out[r.fila].push(r);
-  for (const f of FILAS) {
-    out[f].sort((a, b) => Number(!aberta(a)) - Number(!aberta(b)) || compararNaFaixa(a, b));
-  }
+/**
+ * Colunas do Quadro por fila: sempre as três, só com trabalho aberto, em ordem
+ * de trabalho. As encerradas saem para uma coluna própria, como na Lista: dentro
+ * das faixas elas inflavam o "Depois" de 30 para 211 cartões, e a fila de uma
+ * tarefa concluída não diz mais nada.
+ */
+export function colunasDaFila(
+  rows: readonly EnrichedTaskRow[],
+): Record<Fila, EnrichedTaskRow[]> & { encerradas: EnrichedTaskRow[] } {
+  const out = { agora: [], proximo: [], depois: [], encerradas: [] } as
+    Record<Fila, EnrichedTaskRow[]> & { encerradas: EnrichedTaskRow[] };
+  for (const r of rows) (aberta(r) ? out[r.fila] : out.encerradas).push(r);
+  for (const f of FILAS) out[f].sort(compararNaFaixa);
   return out;
 }

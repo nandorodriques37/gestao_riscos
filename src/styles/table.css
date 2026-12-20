@@ -727,9 +727,15 @@ tr[data-tier='critico'] { --c: var(--tier-critico); }
 tr[data-tier='null'] { --c: var(--tier-null); }
 
 .type-tag {
-  display: inline-flex;
-  align-items: center;
+  /* inline-block, não inline-flex: reticências só cortam texto de bloco. Tipo
+     longo numa coluna de 100px era cortado seco, e parecia defeito. */
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
   height: 20px;
+  line-height: 18px;
   padding: 0 var(--sp-2);
   border-radius: var(--r-full);
   font-size: var(--fs-2xs);

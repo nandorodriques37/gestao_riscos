@@ -1,6 +1,8 @@
 import type { Sql } from './_db.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { neonSql, ensureTasksSchema, listTasks, createTask, TarefaInvalidaError } from './_tasksDb.js';
+import {
+  neonSql, ensureTasksSchema, listTasks, createTask, checarNovaTarefaLivre, TarefaInvalidaError,
+} from './_tasksDb.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse, database?: Sql) {
   try {
@@ -15,6 +17,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse, d
 
     if (req.method === 'POST') {
       const body = (typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body) || {};
+      const livre = checarNovaTarefaLivre(body);
+      if (livre) throw new TarefaInvalidaError(livre.code, livre.message);
       const created = await createTask(sql, body);
       res.status(201).json(created);
       return;

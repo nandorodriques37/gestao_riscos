@@ -17,7 +17,7 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:
 const SAVE_STATUS_TEXT: Record<TaskSaveStatus, string> = {
   saving: 'Salvando…',
   saved: 'Alterações salvas',
-  error: 'Falha ao salvar — tente novamente',
+  error: 'Não foi salvo — o motivo está no formulário',
   conflict: 'Alterado por outra pessoa — dados atualizados',
 };
 
@@ -33,6 +33,11 @@ interface TarefaEditModalProps {
   /** Id da tarefa no banco — os anexos são gravados por endpoint próprio. */
   taskId?: string;
   version?: number;
+  /**
+   * Erro de gravação DESTA tarefa. Quem abre o modal não repassa o erro geral
+   * da aba: a recusa antiga de outra linha aparecia aqui, com "Recarregar
+   * versão atual", que não tinha nada a recarregar.
+   */
   error?: string | null;
   anexos?: TaskAttachment[];
   saveStatus?: TaskSaveStatus;
@@ -84,6 +89,9 @@ export function TarefaEditModal({
   const [falha, setFalha] = useState('');
   const [dirty, setDirty] = useState(false);
   const [erros, setErros] = useState<ErrosDaNovaTarefa>({});
+  // A recusa que é sobre a fila (o Agora cheio, 422) mora junto do campo Fila:
+  // "Recarregar versão atual" não resolve limite de vagas.
+  const [filaRecusada, setFilaRecusada] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
   function setField(patch: Partial<Task>) {
@@ -96,6 +104,7 @@ export function TarefaEditModal({
       if ('prazo' in patch) delete resto.prazo;
       return resto;
     });
+    if ('fila' in patch) setFilaRecusada(false);
   }
 
   async function commit(): Promise<boolean> {
@@ -113,7 +122,9 @@ export function TarefaEditModal({
         return false;
       }
     }
-    busy.current = true; setSalvando(true); setFalha('');
+    busy.current = true; setSalvando(true); setFalha(''); setFilaRecusada(false);
+    // Pediu o Agora (agora, ou ao criar já nele)? Uma recusa é sobre isso.
+    const pediuAgora = draft.fila === 'agora' && (criar || baseTask.fila !== 'agora');
     try {
       const patch: Partial<Task> = {};
       (Object.keys(draft) as (keyof Task)[]).forEach(key => {
@@ -122,9 +133,13 @@ export function TarefaEditModal({
       });
       const mudouDono = donoNome.trim() !== baseDono.trim();
       const ok = await onCommit(patch, mudouDono ? donoNome.trim() : undefined, baseVersion);
-      if (!ok) { setFalha('Não foi possível salvar. Seu rascunho foi mantido.'); return false; }
+      if (!ok) { setFalha('Não foi possível salvar. Seu rascunho foi mantido.'); setFilaRecusada(pediuAgora); return false; }
       setBaseTask(draft); setBaseDono(donoNome); setBaseVersion(v => (v ?? 0) + 1); setDirty(false); return true;
-    } catch (err) { setFalha(err instanceof Error ? err.message : 'Falha ao salvar.'); return false; }
+    } catch (err) {
+      setFalha(err instanceof Error ? err.message : 'Falha ao salvar.');
+      setFilaRecusada(pediuAgora);
+      return false;
+    }
     finally { busy.current = false; setSalvando(false); }
   }
   const [requestClose, dialogoDescarte] = useDraftGuard(dirty, salvando, onClose);
@@ -141,8 +156,10 @@ export function TarefaEditModal({
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
-    const first = cardRef.current?.querySelector<HTMLElement>(FOCUSABLE);
-    first?.focus();
+    // Foco no que se edita, não no × (primeiro focável do cartão).
+    const alvo = cardRef.current?.querySelector<HTMLElement>('#campo-tarefa')
+      ?? cardRef.current?.querySelector<HTMLElement>(FOCUSABLE);
+    alvo?.focus();
     return () => previouslyFocused?.focus?.();
   }, []);
 
@@ -195,11 +212,20 @@ export function TarefaEditModal({
                   : dirty ? 'Alterações não salvas' : 'Sem alterações pendentes'}
             </div>
           </div>
-          <button className="modal-close" onClick={requestClose}>×</button>
+          <button className="modal-close" onClick={requestClose} aria-label="Fechar">×</button>
         </div>
 
         <div className="modal-body">
-          {(error || falha) && <div className="form-aviso" role="alert">{error || falha}<button className="btn btn-ghost" onClick={() => { void recarregar(); }} disabled={salvando}>Recarregar versão atual</button></div>}
+          {/* Só o conflito (outra pessoa gravou antes) oferece recarregar. A
+              recusa da fila aparece junto do campo Fila. */}
+          {(error || falha) && !filaRecusada && (
+            <div className="form-aviso" role="alert">
+              {error || falha}
+              {saveStatus === 'conflict' && (
+                <button className="btn btn-ghost" onClick={() => { void recarregar(); }} disabled={salvando}>Recarregar versão atual</button>
+              )}
+            </div>
+          )}
           <fieldset className="modal-fields" disabled={salvando}>
           <datalist id="dl-tipo">{tipoOptions.map(o => <option key={o} value={o} />)}</datalist>
           <datalist id="dl-responsavel-tarefa">{responsavelOptions.map(o => <option key={o} value={o} />)}</datalist>
@@ -224,8 +250,8 @@ export function TarefaEditModal({
             <div className="modal-section-title">Identificação</div>
             <div className="modal-grid-3">
               <div>
-                <div className="modal-field-label">Tipo</div>
-                <input className="modal-input" list="dl-tipo" value={draft.tipo} onChange={e => setField({ tipo: e.target.value })} />
+                <label className="modal-field-label" htmlFor="campo-tipo">Tipo</label>
+                <input id="campo-tipo" className="modal-input" list="dl-tipo" value={draft.tipo} onChange={e => setField({ tipo: e.target.value })} />
               </div>
             </div>
             <div className="modal-bloco">
@@ -239,8 +265,8 @@ export function TarefaEditModal({
               {erros.tarefa && <div id="erro-tarefa" className="campo-erro" role="alert">{erros.tarefa}</div>}
             </div>
             <div className="modal-bloco">
-              <div className="modal-field-label">Detalhes</div>
-              <textarea className="modal-textarea" rows={2} value={draft.detalhes} onChange={e => setField({ detalhes: e.target.value })} />
+              <label className="modal-field-label" htmlFor="campo-detalhes">Detalhes</label>
+              <textarea id="campo-detalhes" className="modal-textarea" rows={2} value={draft.detalhes} onChange={e => setField({ detalhes: e.target.value })} />
             </div>
           </div>
 
@@ -279,8 +305,8 @@ export function TarefaEditModal({
                 {erros.dono && <div id="erro-dono" className="campo-erro" role="alert">{erros.dono}</div>}
               </div>
               <div>
-                <div className="modal-field-label">Status</div>
-                <select className="modal-input" value={draft.status} onChange={e => setField({ status: e.target.value })}>
+                <label className="modal-field-label" htmlFor="campo-status">Status</label>
+                <select id="campo-status" className="modal-input" value={draft.status} onChange={e => setField({ status: e.target.value })}>
                   {STATUS_SELECT_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                 </select>
               </div>
@@ -306,18 +332,24 @@ export function TarefaEditModal({
                 <label className="modal-field-label" htmlFor="campo-fila">Fila</label>
                 <select
                   id="campo-fila" className="modal-input" value={draft.fila}
+                  aria-invalid={filaRecusada ? true : undefined}
+                  aria-describedby={filaRecusada ? 'erro-fila' : undefined}
                   onChange={e => setField({ fila: e.target.value as Task['fila'] })}
                 >
                   {FILAS.map(f => <option key={f} value={f}>{ROTULO_FILA[f]}</option>)}
                 </select>
-                <div className="modal-field-hint">
-                  No máximo {LIMITE_AGORA} no Agora por pessoa, e só com dono.
-                </div>
+                {filaRecusada ? (
+                  <div id="erro-fila" className="campo-erro" role="alert">{error || falha}</div>
+                ) : (
+                  <div className="modal-field-hint">
+                    No máximo {LIMITE_AGORA} no Agora por pessoa, e só com dono.
+                  </div>
+                )}
               </div>
             </div>
             <div className="modal-bloco">
-              <div className="modal-field-label">Observações</div>
-              <textarea className="modal-textarea" rows={2} value={draft.obs} onChange={e => setField({ obs: e.target.value })} />
+              <label className="modal-field-label" htmlFor="campo-obs">Observações</label>
+              <textarea id="campo-obs" className="modal-textarea" rows={2} value={draft.obs} onChange={e => setField({ obs: e.target.value })} />
             </div>
           </div>
           </fieldset>
@@ -328,7 +360,7 @@ export function TarefaEditModal({
           <div className="modal-footer-actions">
             <button className="btn btn-ghost" onClick={requestClose}>Cancelar</button>
             {criar ? (
-              <button className="modal-btn-done" disabled={salvando} onClick={() => { void commit().then(ok => { if (ok) onClose(); }); }}>
+              <button className="modal-btn-save" disabled={salvando} onClick={() => { void commit().then(ok => { if (ok) onClose(); }); }}>
                 {salvando ? 'Criando…' : 'Criar tarefa'}
               </button>
             ) : (

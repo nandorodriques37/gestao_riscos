@@ -309,7 +309,10 @@
     --kanban-col-w: 82vw;
   }
 
-  .kanban-column {
+  .kanban-column,
+  .kanban-board:not(:has(> .kanban-column:nth-child(5))) > .kanban-column {
+    flex: 0 0 var(--kanban-col-w);
+    max-width: none;
     height: auto;
     max-height: none;
   }
@@ -359,14 +362,18 @@
     width: 100%;
   }
 
-  .filtros-dobra .view-toggle,
-  .filtros-dobra .density-toggle {
+  .filtros-dobra .view-toggle {
     justify-content: center;
   }
 
-  .filtros-dobra .view-toggle button,
-  .filtros-dobra .density-toggle button {
+  .filtros-dobra .view-toggle button {
     flex: 1;
+  }
+
+  /* Nesta faixa as duas tabelas (riscos e tarefas) viram cartão: densidade de
+     tabela não muda nada na tela, e controle que não faz nada é ruído. */
+  .filtros-dobra .density-toggle {
+    display: none;
   }
 
   .card {

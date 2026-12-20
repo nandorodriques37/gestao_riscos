@@ -251,6 +251,35 @@
    parecer lista curta. */
 .filtro-pessoas {
   position: relative;
+  display: inline-flex;
+  gap: var(--sp-2);
+}
+
+/* "Minhas": atalho ao lado do gatilho, com o mesmo corpo de controle. */
+.filtro-pessoas-minhas {
+  height: var(--control-h);
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-control);
+  border: 1px solid var(--line-strong);
+  background: var(--bg-surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-field);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filtro-pessoas-minhas:hover {
+  border-color: var(--ink-3);
+}
+
+.filtro-pessoas-minhas[aria-pressed='true'] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-weight: var(--fw-semibold);
 }
 
 .filtro-pessoas-gatilho {
@@ -344,7 +373,7 @@
   overflow-y: auto;
 }
 
-.filtro-pessoas-lista label {
+.filtro-pessoas-item {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
@@ -353,10 +382,9 @@
   border-radius: var(--r-control);
   font-size: var(--fs-sm);
   color: var(--ink-1);
-  cursor: pointer;
 }
 
-.filtro-pessoas-lista label:hover {
+.filtro-pessoas-item:hover {
   background: var(--bg-hover);
 }
 
@@ -364,18 +392,35 @@
   width: 18px;
   height: 18px;
   margin: 0;
+  flex: none;
   accent-color: var(--brand);
+  cursor: pointer;
 }
 
+/* O nome é o botão "só ela": ocupa o resto da linha, como um alvo grande. */
 .filtro-pessoas-nome {
   flex: 1;
   min-width: 0;
+  align-self: stretch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
 }
 
-.filtro-pessoas-lista label[data-sem-dono] .filtro-pessoas-nome {
+.filtro-pessoas-nome:hover {
+  color: var(--brand-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.filtro-pessoas-item[data-sem-dono] .filtro-pessoas-nome {
   font-style: italic;
 }
 

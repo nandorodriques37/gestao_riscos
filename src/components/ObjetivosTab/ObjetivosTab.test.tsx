@@ -51,7 +51,7 @@ function montar(opcoes: Opcoes = {}) {
   const reordenarObjetivos = vi.fn(opcoes.reordenarObjetivos ?? (async () => true));
   const pf = {
     portfolio: {
-      objetivos, iniciativas: opcoes.iniciativas ?? iniciativas, acoes_risco: acoes, medicoes: [], marcos: [],
+      objetivos, iniciativas: opcoes.iniciativas ?? iniciativas, acoes_risco: acoes, krs: [], medicoes: [], marcos: [],
       pessoas: [{ id: 'p', nome: 'Ana' }],
     },
     loading: false, saving: false, error: null, clearError: vi.fn(),

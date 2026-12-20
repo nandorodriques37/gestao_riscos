@@ -530,6 +530,11 @@
   background: var(--bg-selected);
 }
 
+/* O recorte vigente não pode depender só do fundo: um filete da marca na base. */
+.kpi-strip > .kpi-card[aria-pressed='true'] {
+  box-shadow: inset 0 -3px 0 var(--brand);
+}
+
 /* ---------- Barra de qualidade do cadastro ----------
    A melhor métrica do Registro estava enterrada como quinto KPI. Vira uma
    régua fina sob o título: quanto está preenchido, quais campos estão mais
@@ -744,4 +749,15 @@
 
 .undo-snackbar-dismiss:hover {
   color: var(--bg-surface);
+}
+
+/* Recusa do servidor: o mesmo lugar fixo, com a marca de alerta. */
+.undo-snackbar[data-alerta] {
+  box-shadow: var(--elev-2), inset 4px 0 0 var(--alerta);
+}
+
+/* A linha, o cartão ou o card cuja gravação foi recusada, por alguns segundos. */
+[data-tarefa-id][data-recusada] {
+  outline: 2px solid var(--alerta);
+  outline-offset: -2px;
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { AcaoRisco, Iniciativa, Marco, Medicao, Objetivo, Pessoa, RiskRecord } from '../types';
+import type { AcaoRisco, Iniciativa, Kr, Marco, Medicao, Objetivo, Pessoa, RiskRecord } from '../types';
 import {
   diasEntre, mesesNoIntervalo, periodoDe, hojeISO,
   impactoComprometido, marcosNoPrazo, slipMedio, wipPorDono, cargaPorPessoa,
@@ -29,7 +29,7 @@ function pessoa(p: Partial<Pessoa> = {}): Pessoa {
 
 function medicao(m: Partial<Medicao> = {}): Medicao {
   return {
-    id: id(), objetivo_id: null, data: null, valor: null, obs: '',
+    id: id(), objetivo_id: null, kr_id: null, data: null, valor: null, obs: '',
     version: 1, updated_at: '2026-01-01T00:00:00.000Z', ...m,
   };
 }
@@ -44,11 +44,11 @@ function objetivo(o: Partial<Objetivo> = {}): Objetivo {
 
 function iniciativa(i: Partial<Iniciativa> = {}): Iniciativa {
   return {
-    id: id(), objetivo_id: null, nome: 'Iniciativa', descricao: '',
+    id: id(), objetivo_id: null, kr_id: null, nome: 'Iniciativa', descricao: '',
     vetor: 'evitar_perda', fonte: 'risco', dono_id: null, recurso: '',
     esforco: null, impacto2: null, gravidade: null,
     esforco_dias: null, impacto_rs: null, confianca_impacto: '',
-    inicio: null, fim_plano_original: null, fim_plano_atual: null, fim_real: null,
+    inicio: null, fim_plano_original: null, fim_plano_atual: null, fim_real: null, motivo_replanejamento: '',
     status: 'em_execucao', resultado: '', obs: '',
     version: 1, updated_at: '2026-01-01T00:00:00.000Z', ...i,
   };
@@ -802,6 +802,14 @@ function trabalho(t: Partial<TrabalhoParaSaude> = {}): TrabalhoParaSaude {
   };
 }
 
+function kr(k: Partial<Kr> = {}): Kr {
+  return {
+    id: id(), objetivo_id: null, titulo: 'KR', descricao: '', fonte: '', unidade: '',
+    baseline: null, meta: null, inicio: null, prazo: null,
+    version: 1, updated_at: '2026-01-01T00:00:00.000Z', ...k,
+  };
+}
+
 describe('saudeObjetivos', () => {
   it('separa ativos, atingidos e abandonados', () => {
     const r = saudeObjetivos([
@@ -809,41 +817,52 @@ describe('saudeObjetivos', () => {
       objetivo({ status: 'ativo' }),
       objetivo({ status: 'atingido' }),
       objetivo({ status: 'abandonado' }),
-    ], []);
+    ], [], []);
     expect(r.total).toBe(4);
     expect(r.ativos).toBe(2);
     expect(r.atingidos).toBe(1);
     expect(r.abandonados).toBe(1);
   });
 
-  it('objetivo que chegou à meta entra em prontosParaAtingir sem virar atingido', () => {
-    const o = objetivo({ status: 'ativo', indicador: 'Ruptura', baseline: 8, meta: 3 });
-    const r = saudeObjetivos([o], [medicao({ objetivo_id: o.id, data: '2026-06-30', valor: 3 })]);
+  it('objetivo cujos KRs chegaram à meta entra em prontosParaAtingir sem virar atingido', () => {
+    const o = objetivo({ status: 'ativo' });
+    const k = kr({ objetivo_id: o.id, baseline: 8, meta: 3 });
+    const r = saudeObjetivos([o], [medicao({ objetivo_id: o.id, kr_id: k.id, data: '2026-06-30', valor: 3 })], [k]);
     expect(r.prontosParaAtingir.map(x => x.id)).toEqual([o.id]);
     expect(r.atingidos).toBe(0);
   });
 
   it('passar da meta também conta como pronto — o caminho não passa de ponta a ponta', () => {
-    const o = objetivo({ status: 'ativo', indicador: 'Ruptura', baseline: 8, meta: 3 });
-    const r = saudeObjetivos([o], [medicao({ objetivo_id: o.id, data: '2026-06-30', valor: 1 })]);
+    const o = objetivo({ status: 'ativo' });
+    const k = kr({ objetivo_id: o.id, baseline: 8, meta: 3 });
+    const r = saudeObjetivos([o], [medicao({ objetivo_id: o.id, data: '2026-06-30', valor: 1 })], [k]);
     expect(r.prontosParaAtingir).toHaveLength(1);
   });
 
-  it('sem indicador e sem medição são lacunas distintas', () => {
-    const semInd = objetivo({ status: 'ativo', indicador: '' });
-    const semMed = objetivo({ status: 'ativo', indicador: 'Ruptura', baseline: 8, meta: 3 });
-    const r = saudeObjetivos([semInd, semMed], []);
+  it('um KR na meta e outro parado não deixa o objetivo pronto', () => {
+    const o = objetivo({ status: 'ativo' });
+    const k1 = kr({ objetivo_id: o.id, baseline: 8, meta: 3 });
+    const k2 = kr({ objetivo_id: o.id, baseline: 0, meta: 10 });
+    const r = saudeObjetivos([o], [medicao({ objetivo_id: o.id, kr_id: k1.id, data: '2026-06-30', valor: 3 })], [k1, k2]);
+    expect(r.prontosParaAtingir).toHaveLength(0);
+    expect(r.semMedicao).toBe(0);
+  });
+
+  it('sem KR e sem leitura são lacunas distintas', () => {
+    const semKr = objetivo({ status: 'ativo' });
+    const semMed = objetivo({ status: 'ativo' });
+    const r = saudeObjetivos([semKr, semMed], [], [kr({ objetivo_id: semMed.id, baseline: 8, meta: 3 })]);
     expect(r.semIndicador).toBe(1);
     expect(r.semMedicao).toBe(1);
   });
 
-  it('só olha os ativos ao cobrar indicador — abandonado não é lacuna', () => {
-    const r = saudeObjetivos([objetivo({ status: 'abandonado', indicador: '' })], []);
+  it('só olha os ativos ao cobrar KR — abandonado não é lacuna', () => {
+    const r = saudeObjetivos([objetivo({ status: 'abandonado' })], [], []);
     expect(r.semIndicador).toBe(0);
   });
 
   it('lista vazia não quebra', () => {
-    const r = saudeObjetivos([], []);
+    const r = saudeObjetivos([], [], []);
     expect(r).toMatchObject({ total: 0, ativos: 0, atingidos: 0, prontosParaAtingir: [] });
   });
 });

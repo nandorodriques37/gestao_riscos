@@ -25,7 +25,8 @@ interface TarefasKanbanProps {
   onMove: (idx: number, columnId: string) => void;
   onOpen: (idx: number) => void;
   onToggleConcluida: (idx: number) => void;
-  onAdd: () => void;
+  /** "+ Adicionar tarefa" da coluna: o id dela, para o rascunho nascer nela. */
+  onAdd: (columnId: string) => void;
   onDraggingChange: (dragging: boolean) => void;
   /** Fichas, para nomear as colunas quando o quadro é por responsável. */
   pessoas: Pessoa[];
@@ -53,6 +54,8 @@ interface Column {
   /** Linha de apoio do cabeçalho (atrasadas, risco crítico). */
   sub?: string;
   semDono?: boolean;
+  /** Encerradas: só para ler — não é destino de drop nem de criação. */
+  soLeitura?: boolean;
 }
 
 function buildColumns(
@@ -74,7 +77,7 @@ function buildColumns(
       sub: [
         g.atrasadas > 0 ? plural(g.atrasadas, 'atrasada', 'atrasadas') : '',
         g.riscoCritico > 0 ? `${g.riscoCritico} risco crítico` : '',
-        g.agora ? (g.agora.cheio ? 'Agora cheio' : `Agora ${g.agora.ocupadas} de ${g.agora.limite}`) : '',
+        g.agora ? (g.agora.cheio && !g.agora.excedido ? 'Agora cheio' : `Agora ${g.agora.ocupadas} de ${g.agora.limite}`) : '',
       ].filter(Boolean).join(' · ') || undefined,
     }));
   }
@@ -83,7 +86,7 @@ function buildColumns(
   // vazio é informação ("ninguém está tocando nada agora").
   if (groupBy === 'fila') {
     const porFaixa = colunasDaFila(ordenadas);
-    return FILAS.map(f => ({
+    const faixas: Column[] = FILAS.map(f => ({
       id: f,
       label: ROTULO_FILA[f],
       rows: porFaixa[f],
@@ -92,6 +95,11 @@ function buildColumns(
           ? plural(porFaixa[f].filter(r => r.atrasada).length, 'atrasada', 'atrasadas') : '',
       ].filter(Boolean).join(' · ') || undefined,
     }));
+    // Encerradas só aparecem quando a situação as traz, e numa coluna própria.
+    if (porFaixa.encerradas.length > 0) {
+      faixas.push({ id: COLUNA_ENCERRADAS, label: 'Encerradas', rows: porFaixa.encerradas, soLeitura: true });
+    }
+    return faixas;
   }
 
   // Status é texto livre no banco. Além dos três oficiais, qualquer valor que
@@ -106,6 +114,8 @@ function buildColumns(
     rows: ordenadas.filter(r => r.normSt === id),
   }));
 }
+
+const COLUNA_ENCERRADAS = 'encerradas';
 
 /** Coluna vazia diz o que o drop vai fazer, não só que está vazia. */
 function dicaDeDrop(groupBy: KanbanGroupBy, label: string): string {
@@ -159,7 +169,7 @@ export function TarefasKanban({
   const moveOptions: MoveOption[] = useMemo(
     () => (porResponsavel
       ? opcoesDono.map(o => ({ id: o.id, label: o.nome }))
-      : columns.map(c => ({ id: c.id, label: c.label, atalho: porFila ? ATALHO_FILA[c.id as keyof typeof ATALHO_FILA] : undefined }))),
+      : columns.filter(c => !c.soLeitura).map(c => ({ id: c.id, label: c.label, atalho: porFila ? ATALHO_FILA[c.id as keyof typeof ATALHO_FILA] : undefined }))),
     [porResponsavel, porFila, opcoesDono, columns],
   );
 
@@ -227,7 +237,8 @@ export function TarefasKanban({
             semDono={col.semDono}
             count={col.rows.length}
             emptyHint={dicaDeDrop(groupBy, col.label)}
-            onAdd={onAdd}
+            soLeitura={col.soLeitura}
+            onAdd={() => onAdd(col.id)}
           >
             {col.rows.map(row => (
               <KanbanCard

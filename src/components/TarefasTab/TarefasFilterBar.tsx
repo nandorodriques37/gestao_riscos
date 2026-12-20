@@ -1,5 +1,5 @@
-import type { Density, TaskStatus } from '../../types';
-import { TASK_STATUSES } from '../../types';
+import type { Density } from '../../types';
+import type { Situacao } from '../../lib/recorteTarefas';
 import { DensityToggle } from '../common/DensityToggle';
 import { FiltrosDobraveis } from '../common/FiltrosDobraveis';
 import type { KanbanGroupBy, ListGroupBy, TaskView } from '../../lib/uiPrefs';
@@ -16,6 +16,13 @@ const VINCULO_OPTIONS: { value: FiltroVinculo; label: string; title: string }[] 
   { value: 'livres', label: 'Livres', title: 'Só o que não está ligado a risco nenhum' },
 ];
 
+/** A pergunta da aba é "o que falta fazer": Abertas é o padrão. */
+const SITUACAO_OPTIONS: { value: Situacao; label: string; title: string }[] = [
+  { value: 'abertas', label: 'Abertas', title: 'A fazer e em andamento' },
+  { value: 'encerradas', label: 'Encerradas', title: 'Concluídas e canceladas' },
+  { value: 'todas', label: 'Todas', title: 'Abertas e encerradas' },
+];
+
 const LIST_GROUP_OPTIONS: { value: ListGroupBy; label: string; title: string }[] = [
   { value: 'fila', label: 'Por fila', title: 'Agora, Próximo e Depois, com o mais urgente de cada faixa no topo' },
   { value: 'responsavel', label: 'Por responsável', title: 'Um grupo por pessoa, com as vagas do Agora, atrasadas e risco crítico de cada uma' },
@@ -30,9 +37,10 @@ const VIEW_OPTIONS: { value: TaskView; label: string; title: string }[] = [
 interface TarefasFilterBarProps {
   search: string;
   onSearchChange: (v: string) => void;
-  statusFilter: TaskStatus[];
-  onToggleStatus: (v: TaskStatus) => void;
-  onClearStatus: () => void;
+  situacao: Situacao;
+  onSituacaoChange: (v: Situacao) => void;
+  /** Recorte aplicado por um KPI ("Atrasadas"), à vista com × para limpar. */
+  recorteKpi: { rotulo: string; limpar: () => void } | null;
   tipoFilter: string;
   onTipoFilterChange: (v: string) => void;
   tipoOptions: string[];
@@ -61,7 +69,7 @@ interface TarefasFilterBarProps {
 
 export function TarefasFilterBar({
   search, onSearchChange,
-  statusFilter, onToggleStatus, onClearStatus,
+  situacao, onSituacaoChange, recorteKpi,
   tipoFilter, onTipoFilterChange, tipoOptions,
   view, onViewChange, groupBy, onGroupByChange,
   visibleCount, totalCount,
@@ -75,7 +83,7 @@ export function TarefasFilterBar({
   // Recortes ativos, para o selo do botão "Filtros" no celular. Modo de
   // visualização e agrupamento ficam de fora: eles mudam como a lista aparece,
   // não quais linhas entram nela.
-  const ativos = (statusFilter.length > 0 ? 1 : 0)
+  const ativos = (situacao !== 'abertas' ? 1 : 0)
     + (tipoFilter !== 'Todos' ? 1 : 0)
     + (vinculoFilter !== 'todas' ? 1 : 0)
     + (pessoaFilter.length > 0 ? 1 : 0);
@@ -93,6 +101,14 @@ export function TarefasFilterBar({
       }
       contagem={
         <div className="filter-count">
+          {recorteKpi && (
+            <ul className="filtro-pessoas-etiquetas" aria-label="Recorte do indicador">
+              <li>
+                {recorteKpi.rotulo}
+                <button type="button" aria-label={`Limpar o recorte ${recorteKpi.rotulo}`} onClick={recorteKpi.limpar}>×</button>
+              </li>
+            </ul>
+          )}
           <EtiquetasPessoas opcoes={pessoaOptions} selecionados={pessoaFilter} onChange={onPessoaFilterChange} />
           {visibleCount} de {totalCount} tarefas
           {agrupada ? (
@@ -134,28 +150,18 @@ export function TarefasFilterBar({
         ))}
       </div>
 
-      <div className="filter-pills">
-        {/* Seleção múltipla: cada pill alterna; "Todos" (nenhum selecionado) limpa o filtro. */}
-        <button
-          className={`filter-pill${statusFilter.length === 0 ? ' active' : ''}`}
-          onClick={onClearStatus}
-          aria-pressed={statusFilter.length === 0}
-        >
-          Todos
-        </button>
-        {TASK_STATUSES.map(s => {
-          const active = statusFilter.includes(s);
-          return (
-            <button
-              key={s}
-              className={`filter-pill${active ? ' active' : ''}`}
-              onClick={() => onToggleStatus(s)}
-              aria-pressed={active}
-            >
-              {s}
-            </button>
-          );
-        })}
+      <div className="view-toggle" role="group" aria-label="Situação">
+        {SITUACAO_OPTIONS.map(o => (
+          <button
+            key={o.value}
+            className={situacao === o.value ? 'active' : ''}
+            onClick={() => onSituacaoChange(o.value)}
+            aria-pressed={situacao === o.value}
+            title={o.title}
+          >
+            {o.label}
+          </button>
+        ))}
       </div>
       <FiltroPessoas
         opcoes={pessoaOptions}
@@ -164,7 +170,12 @@ export function TarefasFilterBar({
         autorId={autorId}
       />
 
-      <select className="select-filter" value={tipoFilter} onChange={e => onTipoFilterChange(e.target.value)}>
+      <select
+        className="select-filter"
+        value={tipoFilter}
+        onChange={e => onTipoFilterChange(e.target.value)}
+        aria-label="Tipo de tarefa"
+      >
         <option value="Todos">Todos os tipos</option>
         {tipoOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
       </select>

@@ -1,10 +1,11 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import {
-  ROTULO_STATUS_OBJETIVO, formatarData, formatarMoeda, formatarMoedaCheia, formatarPct, plural,
+  ROTULO_STATUS_OBJETIVO, formatarData, formatarMoeda, formatarMoedaCheia, plural,
 } from '../../lib/portfolioLabels';
 import { ROTULO_AMEACA } from '../../lib/portfolioUi';
 import { Sparkline } from './Sparkline';
+import { KrBarra, PilulaConfianca } from './KrBarra';
 import {
   BADGE_STATUS_OBJETIVO, ROTULO_TENDENCIA, SETA_TENDENCIA, numeroIndicador, type LinhaObjetivo,
 } from './objetivosUi';
@@ -34,7 +35,7 @@ interface ObjetivoLinhaProps {
   onMover: (delta: -1 | 1, origem: OrigemMovimento) => void;
   /** Onde o item arrastado cairia se fosse solto aqui. */
   alvo: 'acima' | 'abaixo' | null;
-  onEditar: () => void;
+  /** Sem KR, leva a definir o primeiro; com KR e sem leitura, à 1ª leitura. */
   onMedir: () => void;
   /** O detalhe expandido, montado por quem conhece os callbacks dele. */
   children?: ReactNode;
@@ -71,7 +72,7 @@ function Travessao() {
  */
 export function ObjetivoLinha({
   linha, posicao, total, aberto, onAlternar, onAbrir, escalaImpacto, podeReordenar, reordenando,
-  onMover, alvo, onEditar, onMedir, children,
+  onMover, alvo, onMedir, children,
 }: ObjetivoLinhaProps) {
   const { objetivo: o, nome, balde, orfao, dono, progresso, pronto, sufixo, impacto, ameacas } = linha;
   const arrastavel = podeReordenar && !balde;
@@ -208,8 +209,8 @@ export function ObjetivoLinha({
           </div>
         ) : (
           <>
-            <div className="objetivo-cel" data-area="ind" data-rotulo="Indicador">
-              <CelulaIndicador linha={linha} onEditar={onEditar} onMedir={onMedir} />
+            <div className="objetivo-cel" data-area="ind" data-rotulo="KR">
+              <CelulaIndicador linha={linha} onMedir={onMedir} />
             </div>
 
             <div className="objetivo-cel" data-area="imp" data-rotulo="Impacto">
@@ -305,7 +306,7 @@ export function ObjetivoLinha({
                 <Travessao />
               ) : (
                 <>
-                  <Sparkline compacta serie={progresso.serie} baseline={o.baseline} meta={o.meta} unidade={sufixo} />
+                  <Sparkline compacta serie={progresso.serie} baseline={linha.krs[0]?.kr.baseline ?? null} meta={linha.krs[0]?.kr.meta ?? null} unidade={sufixo} />
                   {progresso.tendencia ? (
                     <span className="tendencia" data-t={progresso.tendencia}>
                       <span aria-hidden="true">{SETA_TENDENCIA[progresso.tendencia]}</span>
@@ -326,51 +327,40 @@ export function ObjetivoLinha({
   );
 }
 
-function CelulaIndicador({
-  linha, onEditar, onMedir,
-}: { linha: LinhaObjetivo; onEditar: () => void; onMedir: () => void }) {
-  const { objetivo: o, progresso, semMeta, sufixo, balde } = linha;
+function CelulaIndicador({ linha, onMedir }: { linha: LinhaObjetivo; onMedir: () => void }) {
+  const { krs, balde } = linha;
   if (balde) return <Travessao />;
-  if (!o.indicador.trim()) {
-    return <button type="button" className="nao-preenchido" onClick={onEditar}>Definir indicador</button>;
+  if (krs.length === 0) {
+    return <button type="button" className="nao-preenchido" onClick={onMedir}>Definir KR</button>;
   }
 
-  // Sem meta ou sem medição a trilha é tracejada e não tem preenchimento —
-  // nunca uma barra em 0%. Zero diz "não andou"; o que aconteceu foi "ninguém
-  // mediu", e só o primeiro é fracasso do objetivo.
-  const titulo = progresso.pct == null
-    ? (semMeta ? 'Sem baseline ou meta — não há caminho para medir' : 'Sem medição — não há onde marcar o ponto')
-    : `${formatarPct(progresso.pct)} do caminho entre baseline e meta`;
-
+  // A linha mostra o KR 1; os outros contam no "+N" e abrem no detalhe.
+  const { kr, ritmo, sufixo } = krs[0];
   return (
     <>
-      <span className="objetivo-ind-nome" title={o.indicador}>{o.indicador}</span>
-      {progresso.serie.length === 0 ? (
-        <button type="button" className="link-ini objetivo-medir" onClick={onMedir} aria-label="Registrar 1ª medição">+ 1ª leitura</button>
+      <span className="objetivo-ind-nome" title={kr.titulo}>{kr.titulo || 'KR sem título'}</span>
+      {ritmo.atual == null ? (
+        ritmo.faltam.length === 0 && (
+          <button type="button" className="link-ini objetivo-medir" onClick={onMedir} aria-label="Registrar 1ª leitura do KR 1">+ 1ª leitura</button>
+        )
       ) : (
         <span className="objetivo-valores">
-          <span className="objetivo-cifra">{numeroIndicador(progresso.atual)}{sufixo}</span>
+          <span className="objetivo-cifra">{numeroIndicador(ritmo.atual)}{sufixo}</span>
           {/* Seta e meta quebram juntas: sozinha no fim da linha, a seta
               apontava para o nada ("131 linhas/h →" / "160 linhas/h"). */}
-          {o.meta != null && (
+          {kr.meta != null && (
             <span className="objetivo-alvo">
               <span className="objetivo-seta-meta" aria-hidden="true">→</span>
               <span className="sr-only">, meta </span>
-              <span className="objetivo-cifra-meta">{numeroIndicador(o.meta)}{sufixo}</span>
+              <span className="objetivo-cifra-meta">{numeroIndicador(kr.meta)}{sufixo}</span>
             </span>
           )}
         </span>
       )}
-      <div className="meta-track" data-sem-medida={progresso.pct == null || undefined} title={titulo}>
-        {progresso.pct != null && (
-          <span className="meta-fill" style={{ width: `${Math.round(progresso.pct * 100)}%` }} />
-        )}
-        <span className="meta-alvo" />
-      </div>
-      <span className="objetivo-nota">
-        {progresso.pct == null
-          ? (semMeta ? 'Sem meta definida' : 'Sem medição')
-          : `${formatarPct(progresso.pct)} do caminho`}
+      <KrBarra ritmo={ritmo} />
+      <span className="objetivo-kr-estado">
+        <PilulaConfianca ritmo={ritmo} />
+        {krs.length > 1 && <span className="objetivo-nota">+{krs.length - 1} {krs.length === 2 ? 'KR' : 'KRs'}</span>}
       </span>
     </>
   );

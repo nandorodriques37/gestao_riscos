@@ -12,6 +12,8 @@ interface KanbanColumnProps {
   /** Texto da coluna vazia, que também é a promessa do que o drop vai fazer. */
   emptyHint: string;
   onAdd?: () => void;
+  /** Coluna só de leitura (Encerradas): não recebe drop nem criação. */
+  soLeitura?: boolean;
   children: ReactNode;
 }
 
@@ -20,11 +22,11 @@ interface KanbanColumnProps {
  * corpo rolável no meio. O corpo inteiro é a zona de drop — uma coluna vazia
  * continua sendo alvo válido, com altura mínima para poder ser acertada.
  */
-export function KanbanColumn({ id, label, count, sub, semDono, emptyHint, onAdd, children }: KanbanColumnProps) {
-  const { setNodeRef, isOver } = useDroppable({ id });
+export function KanbanColumn({ id, label, count, sub, semDono, emptyHint, onAdd, soLeitura, children }: KanbanColumnProps) {
+  const { setNodeRef, isOver } = useDroppable({ id, disabled: soLeitura });
 
   return (
-    <section className="kanban-column" aria-label={`${label}: ${count} tarefa${count === 1 ? '' : 's'}`}>
+    <section className="kanban-column" data-so-leitura={soLeitura || undefined} aria-label={`${label}: ${count} tarefa${count === 1 ? '' : 's'}`}>
       <header className="kanban-column-header">
         <span className="kanban-column-label" data-sem-dono={semDono || undefined}>{label}</span>
         <span className="kanban-column-count">{count}</span>
@@ -35,7 +37,7 @@ export function KanbanColumn({ id, label, count, sub, semDono, emptyHint, onAdd,
         {count === 0 ? <p className="kanban-column-empty">{emptyHint}</p> : children}
       </div>
 
-      {onAdd && (
+      {onAdd && !soLeitura && (
         <footer className="kanban-column-footer">
           <button className="kanban-add-btn" onClick={onAdd}>+ Adicionar tarefa</button>
         </footer>

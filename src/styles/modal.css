@@ -421,6 +421,8 @@ select.modal-input {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+  /* Sem "Excluir" à esquerda (tarefa nova), as ações continuam à direita. */
+  margin-left: auto;
 }
 
 /* Ação destrutiva em tinta, não em botão vermelho cheio: ela não é a ação

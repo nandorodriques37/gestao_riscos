@@ -67,9 +67,22 @@ export function FiltroPessoas({ opcoes, selecionados, onChange, autorId }: Filtr
   useEffect(() => { if (!aberto) setBusca(''); }, [aberto]);
 
   const soMinhas = autorId != null && todos.includes(autorId);
+  const soAsMinhasAtivo = soMinhas && ativos.length === 1 && ativos[0] === autorId;
 
   return (
     <div className="filtro-pessoas" ref={wrapRef}>
+      {/* O caso mais comum — "o que é meu" — em um clique, sem abrir o painel. */}
+      {soMinhas && (
+        <button
+          type="button"
+          className="filtro-pessoas-minhas"
+          aria-pressed={soAsMinhasAtivo}
+          onClick={() => onChange(soAsMinhasAtivo ? [] : [autorId])}
+          title={soAsMinhasAtivo ? 'Voltar a ver todas as pessoas' : 'Mostrar só as tarefas que são suas'}
+        >
+          Minhas
+        </button>
+      )}
       <button
         ref={gatilhoRef}
         type="button"
@@ -112,16 +125,26 @@ export function FiltroPessoas({ opcoes, selecionados, onChange, autorId }: Filtr
           </div>
           <ul className="filtro-pessoas-lista">
             {visiveis.map(o => (
-              <li key={o.id}>
-                <label data-sem-dono={o.semDono || undefined}>
-                  <input
-                    type="checkbox"
-                    checked={marcada(o.id)}
-                    onChange={() => onChange(alternarDono(ativos, o.id, todos))}
-                  />
-                  <span className="filtro-pessoas-nome">{o.nome}</span>
-                  <span className="filtro-pessoas-qtd tabular" aria-label={`${o.abertas} abertas`}>{o.abertas}</span>
-                </label>
+              <li key={o.id} className="filtro-pessoas-item" data-sem-dono={o.semDono || undefined}>
+                {/* A caixa SOMA (ou tira) a pessoa do recorte; o nome escolhe SÓ
+                    ela e fecha o painel. Filtrar uma pessoa custava N−1 cliques
+                    desmarcando as outras. */}
+                <input
+                  type="checkbox"
+                  checked={marcada(o.id)}
+                  aria-label={o.nome}
+                  onChange={() => onChange(alternarDono(ativos, o.id, todos))}
+                />
+                <button
+                  type="button"
+                  className="filtro-pessoas-nome"
+                  aria-label={`Só ${o.nome}`}
+                  title={`Mostrar só ${o.nome}`}
+                  onClick={() => { onChange([o.id]); setAberto(false); gatilhoRef.current?.focus(); }}
+                >
+                  {o.nome}
+                </button>
+                <span className="filtro-pessoas-qtd tabular" aria-label={`${o.abertas} abertas`}>{o.abertas}</span>
               </li>
             ))}
             {visiveis.length === 0 && <li className="filtro-pessoas-vazio">Ninguém com esse nome</li>}

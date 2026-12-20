@@ -28,7 +28,7 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/#tab=anotacoes');
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (url === '/api/portfolio') {
-      return json({ pessoas: [], objetivos: [], medicoes: [], iniciativas: [iniciativa], marcos: [], acoes_risco: [] });
+      return json({ pessoas: [], objetivos: [], krs: [], medicoes: [], iniciativas: [iniciativa], marcos: [], acoes_risco: [] });
     }
     if (url.startsWith('/api/tasks')) return json([{ id: TAREFA, tarefa: 'Ligar para a Beta', tipo: '', status: 'A fazer', version: 1, anexos: [] }]);
     return json([]);

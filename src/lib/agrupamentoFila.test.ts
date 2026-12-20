@@ -88,13 +88,14 @@ describe('compararPorFila e colunasDaFila', () => {
     expect(compararPorFila(urgente, calma)).toBeGreaterThan(0);
   });
 
-  it('o Quadro tem sempre as três colunas, abertas antes das encerradas', () => {
+  it('o Quadro tem sempre as três faixas, só com abertas; encerradas à parte', () => {
     const colunas = colunasDaFila(linhas([
       tarefa({ id: 'e', fila: 'depois', status: 'Concluída' }),
       tarefa({ id: 'a', fila: 'depois' }),
     ]));
-    expect(Object.keys(colunas)).toEqual(['agora', 'proximo', 'depois']);
+    expect(Object.keys(colunas)).toEqual(['agora', 'proximo', 'depois', 'encerradas']);
     expect(colunas.agora).toEqual([]);
-    expect(colunas.depois.map(r => r.task.id)).toEqual(['a', 'e']);
+    expect(colunas.depois.map(r => r.task.id)).toEqual(['a']);
+    expect(colunas.encerradas.map(r => r.task.id)).toEqual(['e']);
   });
 });
