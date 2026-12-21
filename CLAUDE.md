@@ -399,6 +399,10 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     marcada, e ela não recebe nada. `BarraLote` (sticky na base da página, não
     fixed): Mover para · Passar para · Prazo (Hoje · Sexta · +7 dias ou data +
     "Definir") · Concluir (confirma, e avisa quando há mitigação) · Sair.
+    A ≤760px a barra tem duas linhas (contagem, marcar, Concluir, Sair;
+    Mover · Passar · "Prazo ▾") e os atalhos de prazo só abrem pelo botão:
+    com tudo à vista ela tomava ~45% da tela. `.barra-lote-grupo` é
+    `display: contents` no desktop e vira a grade da segunda linha.
   - **Uma ação, uma transação:** `POST /api/tasks/lote` (`api/_tasksLote.ts`,
     rota antes do `:id` no roteador) com `{ chave, itens: [{id, version}],
     acao }`, idempotente por `executarUmaVez`. Versão vencida → 409 e nada
