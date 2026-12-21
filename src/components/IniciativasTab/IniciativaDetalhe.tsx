@@ -11,12 +11,12 @@ import {
   ROTULO_CONFIANCA, formatarData, formatarMoeda, formatarMoedaCheia,
   formatarNumero, formatarPct, nomeRisco, plural,
 } from '../../lib/portfolioLabels';
-import { estadoDoMarco, formaDoMarco, ROTULO_FORMA_MARCO } from '../../lib/marcos';
+import { dataPlanoMarco, estadoDoMarco, formaDoMarco, ROTULO_FORMA_MARCO } from '../../lib/marcos';
 import { TrilhaMarcos, LegendaTrilha } from './TrilhaMarcos';
 import { MarcoModal } from './MarcoModal';
 import { EmptyState } from '../common/EmptyState';
 import { VincularRiscoModal } from './VincularRiscoModal';
-import { proximoMarco, dataPlanoMarco } from './iniciativasUi';
+import { proximoMarco } from './iniciativasUi';
 import { OBJETIVO_BALDE } from '../../lib/portfolioUi';
 import { Historico } from '../common/Historico';
 import { useConfirmacao } from '../common/Confirmacao';

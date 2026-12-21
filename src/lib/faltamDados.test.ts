@@ -31,6 +31,8 @@ describe('faltamDadosDoPainel', () => {
     });
     // O Plano conta ativas E concluídas; aqui só as ativas, e o rótulo diz isso.
     expect(itens.find(i => i.chave === 'impacto_valor')?.rotulo).toBe('Valor de impacto das ativas');
+    // A Fila conta todos os mapeados; aqui só os abertos, e o rótulo diz isso.
+    expect(itens.find(i => i.chave === 'exposicao_valor')?.rotulo).toBe('Exposição em R$ dos abertos');
   });
 });
 
@@ -42,6 +44,23 @@ describe('faltamDadosDasIniciativas', () => {
     });
     expect(itens.find(i => i.chave === 'iniciativa_esforco')).toMatchObject({ feitos: 1, total: 1 });
   });
+});
+
+// A tela dizia "3 de 90 marcos com data" com os 90 datados: 87 só tinham a data
+// original, que é a que o resto do app usa quando ninguém replanejou.
+it('marco nunca replanejado tem data: vale a original', () => {
+  const marcos = [
+    marco({ id: '1', data_plano_original: '2026-01-01' }),
+    marco({ id: '2', data_plano_atual: '2026-01-01' }),
+    marco({ id: '3' }),
+  ];
+  const doPainel = faltamDadosDoPainel({
+    objetivos: [], krs: [], medicoes: [], iniciativas: [], marcos, pessoas: [], riscos: [],
+  });
+  const dasIniciativas = faltamDadosDasIniciativas({ iniciativas: [], marcos });
+  for (const itens of [doPainel, dasIniciativas]) {
+    expect(itens.find(i => i.chave === 'marco_data')).toMatchObject({ feitos: 2, total: 3 });
+  }
 });
 
 describe('faltamDadosDaPriorizacao', () => {

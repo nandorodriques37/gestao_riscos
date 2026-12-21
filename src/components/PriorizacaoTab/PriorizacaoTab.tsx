@@ -12,7 +12,7 @@ import { TierColorLegend } from '../GraficosTab/TierColorLegend';
 import { Insight } from '../common/Insight';
 import { FaltamDados } from '../common/FaltamDados';
 import { faltamDadosDaPriorizacao } from '../../lib/faltamDados';
-import { formatarNota, formatarNumero } from '../../lib/portfolioLabels';
+import { formatarNota, formatarNumero, plural } from '../../lib/portfolioLabels';
 
 interface PriorizacaoTabProps {
   records: RiskRecord[];
@@ -81,7 +81,7 @@ export function PriorizacaoTab({
       const filtered = matrixList.filter(it => it.quadrant === selectedQuadrant);
       return {
         matrixListFiltered: filtered,
-        matrixListTitle: `${QUADRANT_NAMES[selectedQuadrant]} · ${filtered.length} ${filtered.length === 1 ? substantivo.slice(0, -1) : substantivo}`,
+        matrixListTitle: `${QUADRANT_NAMES[selectedQuadrant]} · ${plural(filtered.length, unidade, substantivo)}`,
       };
     }
     return { matrixListFiltered: matrixList, matrixListTitle: 'Ranking de priorização' };

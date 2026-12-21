@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Iniciativa } from '../../types';
+import type { Iniciativa, RiskRecord } from '../../types';
 import { PriorizacaoTab } from './PriorizacaoTab';
 
 afterEach(cleanup);
@@ -49,6 +49,13 @@ describe('PriorizacaoTab', () => {
     expect(primeira).toContain('Pronta');
     expect(primeira).toContain('concluída');
     expect(segunda).not.toContain('concluída');
+  });
+
+  it('quadrante com uma ação só diz "1 ação"', () => {
+    const risco = { acoes: 'Rever parâmetro', status: '', esforco: 1, impacto2: 4, gravidade: 4 } as unknown as RiskRecord;
+    render(<PriorizacaoTab records={[risco]} iniciativas={[]} objetivos={[]} pessoas={[]} onAbrirIniciativa={vi.fn()} />);
+    fireEvent.click(document.querySelector('.quadrant-pill')!);
+    expect(document.querySelector('.ranked-list-title')?.textContent).toBe('Ganho rápido · 1 ação');
   });
 
   it('sem nada aberto no recorte, não recomenda por onde começar', () => {

@@ -5,7 +5,7 @@ import { fimDaIniciativa } from '../../lib/planoKr';
 import { formatarData, plural } from '../../lib/portfolioLabels';
 import { ModalShell } from '../common/ModalShell';
 import { CampoArea } from '../common/Campo';
-import { dataPlanoMarco } from './iniciativasUi';
+import { dataPlanoMarco } from '../../lib/marcos';
 
 interface ReplanejarModalProps {
   /** As iniciativas do lote, na ordem da lista. Todas começam marcadas. */

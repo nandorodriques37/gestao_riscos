@@ -4,14 +4,14 @@ import type { Iniciativa, Kr, Marco, StoredRiskRecord } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { computePrioriz, round2 } from '../../lib/calculations';
 import { portfolioPorOrigem, iniciativaAtiva, saudeIniciativas, zumbis, hojeISO } from '../../lib/portfolioMetrics';
-import { formaDoMarco, ROTULO_FORMA_MARCO } from '../../lib/marcos';
+import { dataPlanoMarco, formaDoMarco, ROTULO_FORMA_MARCO } from '../../lib/marcos';
 import { lerAutor } from '../../lib/autor';
 import { chaveDoNome } from '../../lib/nomes';
 import {
   ROTULO_FONTE, ROTULO_STATUS_INICIATIVA, BADGE_STATUS_INICIATIVA,
   formatarMoeda, formatarData, plural,
 } from '../../lib/portfolioLabels';
-import { proximoMarco, dataPlanoMarco, comecePorAqui } from './iniciativasUi';
+import { proximoMarco, comecePorAqui } from './iniciativasUi';
 import { fimDaIniciativa, iniciativaAberta } from '../../lib/planoKr';
 import { ReplanejarModal } from './ReplanejarModal';
 import { VinculoKrModal } from '../ObjetivosTab/VinculoKrModal';

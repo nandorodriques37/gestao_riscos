@@ -1,11 +1,7 @@
 import type { Iniciativa, Marco } from '../../types';
 import { computePrioriz } from '../../lib/calculations';
 import { iniciativaAtiva } from '../../lib/portfolioMetrics';
-import { estadoDoMarco } from '../../lib/marcos';
-
-export function dataPlanoMarco(m: Marco | null | undefined): string | null {
-  return m?.data_plano_atual ?? m?.data_plano_original ?? null;
-}
+import { dataPlanoMarco, estadoDoMarco } from '../../lib/marcos';
 
 /** Pendências com prazo primeiro, incluindo as vencidas; entregues e canceladas ficam fora. */
 export function proximoMarco(marcos: Marco[], iniciativaId: string): Marco | undefined {
@@ -33,7 +29,9 @@ function diasEntre(de: string, ate: string): number {
 export function comecePorAqui(e: {
   iniciativas: Iniciativa[]; marcos: Marco[]; atrasadas: Iniciativa[]; semMarco: Iniciativa[]; hoje: string;
 }): ComecePorAqui {
-  const porId = new Map(e.iniciativas.map(i => [i.id, i]));
+  // A encerrada não pede data nem marco: a recomendação é sobre o que ainda anda.
+  const abertas = e.iniciativas.filter(i => i.status !== 'concluida' && i.status !== 'cancelada');
+  const porId = new Map(abertas.map(i => [i.id, i]));
   const pendentes = e.marcos.filter(m => m.status === 'previsto' && m.iniciativa_id && porId.has(m.iniciativa_id));
 
   const vencidos = pendentes

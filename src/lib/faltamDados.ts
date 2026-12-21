@@ -2,6 +2,7 @@ import type { Iniciativa, Kr, Marco, Medicao, ModoRisco, Objetivo, Pessoa, RiskR
 import {
   exposicaoResidual, iniciativaAtiva, riscosMapeados, saudeObjetivos,
 } from './portfolioMetrics';
+import { dataPlanoMarco } from './marcos';
 
 /**
  * "Faltam dados": o que está em branco e IMPEDE uma conta do Painel. Cada item
@@ -51,14 +52,14 @@ export function faltamDadosDoPainel(e: EntradaFaltaDados): FaltaDado[] {
   return [
     {
       chave: 'marco_data', rotulo: 'Data nos marcos', destino: 'iniciativas',
-      feitos: marcosVivos.filter(m => !!m.data_plano_atual).length, total: marcosVivos.length,
+      feitos: marcosVivos.filter(m => dataPlanoMarco(m) != null).length, total: marcosVivos.length,
     },
     {
       chave: 'impacto_valor', rotulo: 'Valor de impacto das ativas', destino: 'iniciativas',
       feitos: ativas.filter(i => i.impacto_rs != null).length, total: ativas.length,
     },
     {
-      chave: 'exposicao_valor', rotulo: 'Exposição em R$', destino: 'registro', modo: 'tabela',
+      chave: 'exposicao_valor', rotulo: 'Exposição em R$ dos abertos', destino: 'registro', modo: 'tabela',
       feitos: exp.riscos - exp.semValor, total: exp.riscos,
     },
     {
@@ -83,7 +84,7 @@ export function faltamDadosDasIniciativas(e: Pick<EntradaFaltaDados, 'iniciativa
   return [
     {
       chave: 'marco_data', rotulo: 'Marco com data', destino: 'iniciativas',
-      feitos: marcosVivos.filter(m => !!m.data_plano_atual).length, total: marcosVivos.length,
+      feitos: marcosVivos.filter(m => dataPlanoMarco(m) != null).length, total: marcosVivos.length,
     },
     {
       chave: 'impacto_valor', rotulo: 'Valor de impacto das ativas', destino: 'iniciativas',
