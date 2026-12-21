@@ -47,7 +47,7 @@ export function FiltrosDobraveis({ busca, children, ativos, contagem }: FiltrosD
             {ativos}
           </span>
         )}
-        <span className="filtros-toggle-seta" aria-hidden="true">{aberto ? '▲' : '▼'}</span>
+        <span className="seta-menu" aria-hidden="true" />
       </button>
 
       <div className="filtros-dobra">{children}</div>

@@ -246,7 +246,7 @@ export function TarefasFilterBar({
         {ativosEmMais > 0 && (
           <span className="filtros-toggle-count tabular" aria-label={`${ativosEmMais} recortes em Mais`}>{ativosEmMais}</span>
         )}
-        <span className="filtros-toggle-seta" aria-hidden="true">{mais ? '▲' : '▼'}</span>
+        <span className="seta-menu" aria-hidden="true" />
       </button>
 
       <div id={maisId} className="filtros-mais" hidden={!mais}>

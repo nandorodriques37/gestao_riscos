@@ -483,6 +483,14 @@
   font-size: var(--fs-2xs);
 }
 
+/* "vence em 2 d" ocupa o lugar do "+3d" e tem o corpo dele: com o recheio de
+   etiqueta não cabia na coluna de prazo. */
+.prazo-cell .badge {
+  padding: 0 4px;
+  border-radius: var(--r-xs);
+  font-size: var(--fs-2xs);
+}
+
 .prazo-vazio {
   font-size: var(--fs-xs);
   color: var(--ink-3);

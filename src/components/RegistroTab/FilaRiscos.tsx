@@ -232,7 +232,7 @@ export function FilaRiscos({
           contexto="Fila de decisão"
           message="Nenhum risco mapeado"
           hint="A fila nasce dos riscos com descrição. Cadastre o primeiro e ele aparece no grupo que pede decisão."
-          action={{ label: '+ Adicionar registro', onClick: onAddRow }}
+          action={{ label: '+ Adicionar risco', onClick: onAddRow }}
         />
       ) : (
         <>

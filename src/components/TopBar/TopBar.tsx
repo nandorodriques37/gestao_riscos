@@ -1,5 +1,6 @@
 import type { Tab } from '../../types';
 import type { ThemePref } from '../../lib/uiPrefs';
+import type { EstadoSync } from '../../lib/sincronizacao';
 import { gruposCom, grupoDe } from '../NavRail/secoes';
 import { Marca } from '../common/Marca';
 import { SeletorTema } from '../common/SeletorTema';
@@ -10,8 +11,8 @@ interface TopBarProps {
    * quem navega é o rail recolhido, e abaixo disso a barra inferior.
    */
   tab: Tab;
-  /** Estado de sincronização com o servidor, exibido à direita do header. */
-  sync?: { state: 'idle' | 'saving' | 'error'; label: string };
+  /** Estado de sincronização com o servidor, ao lado da data, em todas as abas. */
+  sync: EstadoSync;
   /**
    * Identidade autodeclarada e tema. O estado dos dois SUBIU para o `App`.
    *
@@ -68,12 +69,10 @@ export function TopBar({
 
         <div className="header-route" aria-label={`Seção atual: ${[grupo, atual?.label].filter(Boolean).join(' · ')}`}>
           <span className="header-data">{dataDeHoje()}</span>
-          {sync && (
-            <div className="sync-status" data-state={sync.state} role="status" aria-live="polite">
-              <span className="sync-dot" aria-hidden="true" />
-              <span>{sync.label.toLowerCase()}</span>
-            </div>
-          )}
+          <div className="sync-status" data-state={sync.state} role="status" aria-live="polite">
+            <span className="sync-dot" aria-hidden="true" />
+            <span>{sync.label.toLowerCase()}</span>
+          </div>
         </div>
 
         <div className="header-aside">

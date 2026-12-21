@@ -182,7 +182,7 @@ export function RegistroTab({
     : `Os filtros não encontram nada entre os ${plural(rows.length, 'registro', 'registros')}. Limpe-os para ver tudo de novo.`;
 
   const emptyAction = rows.length === 0
-    ? { label: '+ Adicionar registro', onClick: onAddRow }
+    ? { label: '+ Adicionar risco', onClick: onAddRow }
     : visibleRows.length === 0
       ? {
           label: 'Limpar filtros', onClick: () => {
@@ -229,7 +229,7 @@ export function RegistroTab({
         <div className="actions-row">
           {modoToggle}
           <button className="btn btn-ghost" onClick={onExportCSV}>↓ Exportar CSV</button>
-          <button className="btn btn-navy" onClick={onAddRow}>+ Adicionar registro</button>
+          <button className="btn btn-navy" onClick={onAddRow}>+ Adicionar risco</button>
         </div>
       </div>
 

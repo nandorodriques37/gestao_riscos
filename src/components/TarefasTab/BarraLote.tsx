@@ -61,7 +61,7 @@ export function BarraLote({
             linha da barra, em grade. */}
         <span className="barra-lote-grupo">
         <select
-          className="barra-lote-select"
+          className="select-filter barra-lote-select"
           aria-label="Mover as marcadas para a fila"
           value=""
           disabled={travada}
@@ -79,7 +79,7 @@ export function BarraLote({
         </select>
 
         <select
-          className="barra-lote-select"
+          className="select-filter barra-lote-select"
           aria-label="Passar as marcadas para"
           value=""
           disabled={travada}
@@ -104,7 +104,7 @@ export function BarraLote({
           disabled={travada}
           onClick={() => setPrazoAberto(a => !a)}
         >
-          Prazo {prazoAberto ? '▴' : '▾'}
+          Prazo <span className="seta-menu" aria-hidden="true" />
         </button>
         </span>
 

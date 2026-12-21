@@ -732,7 +732,7 @@ export function PainelTab({
                 </span>
               </div>
               <div className="bento-sub">Toda mitigação viva concluiu — falta declarar a ameaça derrubada.</div>
-              <div className="actions-row" style={{ marginTop: 'var(--sp-2)' }}>
+              <div className="actions-row">
                 {/* A Fila é onde se declara o risco mitigado. */}
                 <button className="btn btn-ghost" onClick={() => onIrPara('registro', undefined, 'fila')}>
                   Abrir a fila
@@ -747,9 +747,9 @@ export function PainelTab({
                 </span>
               </div>
               <div className="bento-sub">A série já cobriu todo o caminho até a meta.</div>
-              <div className="actions-row" style={{ marginTop: 'var(--sp-2)' }}>
+              <div className="actions-row">
                 <button className="btn btn-ghost" onClick={() => onIrPara('objetivos')}>
-                  Abrir os objetivos
+                  Abrir o Plano
                 </button>
               </div>
             </div>

@@ -1208,11 +1208,12 @@ tr[data-encerrada] .tarefa-titulo {
 
 .nova-em-linha-data,
 .nova-em-linha-dono {
+  appearance: none;
   min-height: max(28px, var(--tap-min));
-  padding: 0 var(--sp-2);
+  padding: 0 24px 0 var(--sp-2);
   border: 1px solid var(--line-border);
   border-radius: var(--r-control);
-  background: var(--bg-surface);
+  background: var(--bg-surface) var(--seta-select) no-repeat right 7px center / 12px;
   color: var(--ink-1);
   font: inherit;
   font-size: var(--fs-field);

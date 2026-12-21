@@ -35,7 +35,7 @@ export function RiskCardList({ rows, onOpen, onDelete }: RiskCardListProps) {
               <button
                 className="delete-btn"
                 onClick={e => { e.stopPropagation(); onDelete(idx); }}
-                aria-label="Excluir registro"
+                aria-label="Excluir risco"
               >
                 ×
               </button>

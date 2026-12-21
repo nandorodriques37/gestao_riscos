@@ -51,13 +51,20 @@
   max-width: 720px;
 }
 
-/* Confirmação: curta, centralizada, nunca cobre a tela. */
+/* Confirmação: curta, centralizada, nunca cobre a tela. Nem no celular vira
+   folha da base (responsive.css), então fica com os quatro cantos. */
 .modal-card[data-compact='true'] {
   width: min(440px, calc(100% - var(--sp-5) * 2));
   max-width: none;
   height: auto;
   max-height: calc(100dvh - var(--sp-6));
   margin: auto;
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-float);
+}
+
+.modal-card[data-compact='true'] .modal-header {
+  align-items: center;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -192,10 +199,7 @@
 select.modal-input {
   appearance: none;
   padding-right: 28px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%236B7A8D' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 9px center;
-  background-size: 12px;
+  background: var(--bg-surface) var(--seta-select) no-repeat right 9px center / 12px;
 }
 
 .modal-textarea {
@@ -477,15 +481,23 @@ select.modal-input {
   cursor: not-allowed;
 }
 
+/* "Salvar" sem sair: secundário. O botão cheio é o que termina ("Salvar e
+   fechar"), como nos demais formulários do app. */
 .modal-btn-done {
   background: var(--bg-surface);
-  color: var(--ink-2);
+  color: var(--ink-1);
   border: 1px solid var(--line-border);
 }
 
-.modal-btn-done:hover {
+.modal-btn-done:hover:not(:disabled) {
   background: var(--bg-hover);
   border-color: var(--line-strong);
+}
+
+.modal-btn-done:disabled {
+  background: transparent;
+  color: var(--ink-4);
+  cursor: not-allowed;
 }
 
 /* ---------- Anexos de imagem (aba Tarefas) ----------

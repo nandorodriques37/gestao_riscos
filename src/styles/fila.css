@@ -14,14 +14,14 @@
 .fila-select {
   /* Chip discreto: sem borda nem fundo até o hover. Só o Agora tem cor — é a
      única faixa que diz "isto é agora"; Próximo e Depois são o normal. Continua
-     o <select> nativo: teclado, leitor de tela e o seletor do celular. */
-  appearance: auto;
+     um <select>: teclado, leitor de tela e o seletor do celular. */
+  appearance: none;
   max-width: 100%;
   min-height: max(var(--sp-5), var(--tap-min));
-  padding: 0 var(--sp-1) 0 var(--sp-2);
+  padding: 0 22px 0 var(--sp-2);
   border: 1px solid transparent;
   border-radius: var(--r-full);
-  background: transparent;
+  background: transparent var(--seta-select) no-repeat right 7px center / 11px;
   color: var(--ink-2);
   font: inherit;
   font-size: var(--fs-xs);
@@ -31,12 +31,12 @@
 
 .fila-select:hover {
   border-color: var(--line-border);
-  background: var(--bg-surface);
+  background-color: var(--bg-surface);
 }
 
 .fila-select[data-fila='agora'] {
   border-color: var(--brand);
-  background: var(--brand-soft);
+  background-color: var(--brand-soft);
   color: var(--brand-text);
 }
 
@@ -70,12 +70,13 @@
 
 /* ---------- Declarar dono ---------- */
 .declarar-dono {
+  appearance: none;
   max-width: 100%;
   min-height: max(var(--sp-5), var(--tap-min));
-  padding: 0 var(--sp-2);
+  padding: 0 22px 0 var(--sp-2);
   border: 1px dashed var(--line-strong);
   border-radius: var(--r-full);
-  background: transparent;
+  background: transparent var(--seta-select) no-repeat right 7px center / 11px;
   color: var(--brand-text);
   font: inherit;
   font-size: var(--fs-xs);
@@ -84,7 +85,7 @@
 }
 
 .declarar-dono:hover {
-  background: var(--bg-hover);
+  background-color: var(--bg-hover);
 }
 
 /* ---------- Vagas do Agora no cabeçalho da pessoa ---------- */
@@ -414,7 +415,9 @@
 .barra-lote-select,
 .barra-lote-data {
   min-height: var(--control-h);
-  max-width: 14rem;
+  /* O <select> mede a opção mais longa: solto, o maior nome do cadastro
+     empurrava "Sair" para uma segunda linha a 1440px. */
+  max-width: 10rem;
 }
 
 .barra-lote-prazo {

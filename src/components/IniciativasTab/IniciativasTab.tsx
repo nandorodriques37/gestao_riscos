@@ -445,19 +445,19 @@ export function IniciativasTab({
             <div className="ini-busca-linha">
               <input ref={buscaRef} className="search-input" aria-label="Buscar iniciativas" placeholder="Buscar por iniciativa, objetivo ou responsável…  ( / )" value={busca} onChange={e => setBusca(e.target.value)} />
               <button className="btn btn-ghost" aria-expanded={filtrosAbertos} onClick={() => setFiltrosAbertos(!filtrosAbertos)}>
-                Filtros{ativosAvancados > 0 ? ` · ${ativosAvancados}` : ''} <span aria-hidden="true">{filtrosAbertos ? '▲' : '▼'}</span>
+                Filtros{ativosAvancados > 0 ? ` · ${ativosAvancados}` : ''} <span className="seta-menu" aria-hidden="true" />
               </button>
             </div>
             {filtrosAbertos && (
               <div className="ini-filters">
-                <label>Objetivo<select value={objetivoFiltro} onChange={e => setObjetivoFiltro(e.target.value)}><option value="">Todos os objetivos</option>{objetivos.map(o => <option key={o.id} value={o.id}>{o.descricao === OBJETIVO_BALDE ? 'Sem objetivo vinculado' : o.descricao || 'Sem descrição'}</option>)}</select></label>
-                <label>Responsável<select value={donoFiltro} onChange={e => setDonoFiltro(e.target.value)}><option value="">Todos os responsáveis</option><option value="sem">Sem responsável</option>{pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
-                <label>Situação<select value={situacao} onChange={e => setSituacao(e.target.value)}><option value="todas">Todas as situações</option><option value="ativas">Ativas</option><option value="atencao">Precisam de atenção</option>{Object.entries(ROTULO_STATUS_INICIATIVA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+                <label>Objetivo<select className="select-filter" value={objetivoFiltro} onChange={e => setObjetivoFiltro(e.target.value)}><option value="">Todos os objetivos</option>{objetivos.map(o => <option key={o.id} value={o.id}>{o.descricao === OBJETIVO_BALDE ? 'Sem objetivo vinculado' : o.descricao || 'Sem descrição'}</option>)}</select></label>
+                <label>Responsável<select className="select-filter" value={donoFiltro} onChange={e => setDonoFiltro(e.target.value)}><option value="">Todos os responsáveis</option><option value="sem">Sem responsável</option>{pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
+                <label>Situação<select className="select-filter" value={situacao} onChange={e => setSituacao(e.target.value)}><option value="todas">Todas as situações</option><option value="ativas">Ativas</option><option value="atencao">Precisam de atenção</option>{Object.entries(ROTULO_STATUS_INICIATIVA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
               </div>
             )}
             <div className="ini-list-controls">
               <div className="filter-pills" aria-label="Agrupar iniciativas">{AGRUPAMENTOS.map(a => <button key={a.chave} className={`filter-pill${agrupamento === a.chave ? ' active' : ''}`} aria-pressed={agrupamento === a.chave} onClick={() => setAgrupamento(a.chave)}>{a.label}</button>)}</div>
-              <label className="ini-ordem">Ordenar por<select value={ordem} onChange={e => setOrdem(e.target.value)}><option value="prioridade">Maior prioridade</option><option value="prazo">Próximo prazo</option><option value="nome">Nome</option></select></label>
+              <label className="ini-ordem">Ordenar por<select className="select-filter" value={ordem} onChange={e => setOrdem(e.target.value)}><option value="prioridade">Maior prioridade</option><option value="prazo">Próximo prazo</option><option value="nome">Nome</option></select></label>
               <span role="status">{filtradas.length} de {iniciativas.length} iniciativas</span>
               <button className="btn btn-ghost" onClick={limparFiltros}>Limpar filtros</button>
               <button
@@ -489,7 +489,7 @@ export function IniciativasTab({
                     aria-expanded={!fechado}
                     aria-label={`${fechado ? 'Expandir' : 'Recolher'} ${g.titulo}`}
                     onClick={() => setRecolhidos(fechado ? recolhidos.filter(k => k !== chave) : [...recolhidos, chave])}
-                  ><span aria-hidden="true">{fechado ? '›' : '⌄'}</span></button>
+                  ><span aria-hidden="true">{fechado ? '▸' : '▾'}</span></button>
                 </>}
               />
               {!fechado && <>

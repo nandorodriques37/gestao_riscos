@@ -1620,6 +1620,18 @@ button.objetivo-nome:hover {
   padding: var(--sp-2) var(--sp-3);
 }
 
+/* Os dois fatos lado a lado têm textos de tamanhos diferentes; o botão desce à
+   base, para os dois ficarem na mesma linha. */
+.fato-par > .fato {
+  display: flex;
+  flex-direction: column;
+}
+
+.fato-par > .fato > .actions-row {
+  margin-top: auto;
+  padding: var(--sp-2) 0 var(--sp-1);
+}
+
 .fato-label {
   font-size: var(--fs-2xs);
   font-weight: var(--fw-medium);
@@ -2495,6 +2507,23 @@ button.objetivo-nome:hover {
   color: var(--ink-3);
 }
 
+/* No celular a matriz cabe inteira: o título da coluna quebra em duas linhas.
+   Antes a última coluna e o total ficavam fora da tela. */
+@media (max-width: 760px) {
+  .matriz {
+    width: 100%;
+  }
+
+  .matriz th,
+  .matriz td {
+    padding: var(--sp-2);
+  }
+
+  .matriz thead th {
+    white-space: normal;
+  }
+}
+
 /* ---------- Histórico ----------
    Lista, não linha do tempo desenhada: os eventos são densos e o que se procura
    é um valor específico ("quando virou mitigado"), não a forma da sequência. */
@@ -3036,11 +3065,26 @@ button.objetivo-nome:hover {
 }
 
 .lacuna-exemplos-nomes {
+  display: flex;
+  min-width: 0;
+  color: var(--ink-3);
+}
+
+/* Cada nome corta por conta própria. Com a elipse no conjunto, o botão do
+   primeiro nome era cortado no meio da letra, sem reticências, e o segundo
+   sumia inteiro. */
+.lacuna-exemplos-nomes > span {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  white-space: pre;
+}
+
+.lacuna-exemplos-nomes .link-ini {
+  display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ink-3);
 }
 
 .lacuna-exemplos-resto {
@@ -3050,6 +3094,12 @@ button.objetivo-nome:hover {
 }
 
 @media (max-width: 760px) {
+  /* "6 tipos · soma 52" repete o subtítulo e a pílula; no celular tomava o
+     lugar do nome da faixa, que quebrava em três linhas. */
+  .painel-principal .faixa-grupo-dir {
+    display: none;
+  }
+
   .lacunas {
     margin-inline: calc(-1 * var(--sp-4));
   }

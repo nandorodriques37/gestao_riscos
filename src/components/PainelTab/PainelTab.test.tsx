@@ -109,6 +109,12 @@ it('"prontos para fechar" abre a Fila, onde se declara; "como foram tratados" ab
   expect(onIrPara).toHaveBeenLastCalledWith('registro', undefined, 'rastro');
 });
 
+it('"prontos para atingir" leva à aba pelo nome que ela tem no menu', () => {
+  const { onIrPara } = montar();
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir o Plano' }));
+  expect(onIrPara).toHaveBeenLastCalledWith('objetivos');
+});
+
 it('"Faltam dados" de risco abre a Tabela, onde o campo se preenche', () => {
   const { onIrPara } = montar();
   const painel = screen.getByRole('complementary', { name: 'Faltam dados' });

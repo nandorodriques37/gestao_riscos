@@ -219,12 +219,8 @@
   font-size: var(--fs-field);
   font-weight: var(--fw-medium);
   color: var(--ink-2);
-  background: var(--bg-surface);
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%236B7A8D' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 9px center;
-  background-size: 12px;
+  background: var(--bg-surface) var(--seta-select) no-repeat right 9px center / 12px;
   transition: border-color var(--dur-fast) var(--ease);
 }
 
@@ -551,7 +547,7 @@ textarea:focus,
   height: var(--control-h);
   padding: 0 var(--sp-3);
   border-radius: var(--r-control);
-  border: 1px solid var(--line-border);
+  border: 1px solid var(--line-strong);
   background: var(--bg-surface);
   color: var(--ink-2);
   font-size: var(--fs-sm);
@@ -573,9 +569,22 @@ textarea:focus,
   font-weight: var(--fw-semibold);
 }
 
-.filtros-toggle-seta {
-  font-size: var(--fs-3xs);
-  color: var(--ink-3);
+/* A seta de "isto abre": uma só, no desenho da do <select>, para o botão e a
+   caixa de seleção da mesma fileira não parecerem controles diferentes. Em CSS
+   porque assim acompanha o tema; aberta, vira para cima. */
+.seta-menu {
+  flex: none;
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px;
+  border: solid var(--ink-3);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+[aria-expanded='true'] > .seta-menu {
+  transform: translateY(2px) rotate(-135deg);
 }
 
 /* `display: contents` é o que faz o invólucro sumir do layout: em tela larga a
@@ -1002,6 +1011,14 @@ textarea:focus,
   border-radius: var(--r-card);
 }
 
+/* `align-self: start` encolhe o quadro ao texto; no celular ele ocupa a mesma
+   largura dos outros cartões. */
+@media (max-width: 760px) {
+  .faltam-dados {
+    align-self: stretch;
+  }
+}
+
 .faltam-dados-titulo {
   font-size: var(--fs-card);
 }
@@ -1055,18 +1072,18 @@ button.faltam-dados-linha:hover .faltam-dados-seta { color: var(--ink-1); }
    Origem, tipo, densidade e CSV atrás de um botão, numa segunda fileira que só
    existe quando aberta. O selo conta os recortes que estão lá dentro. */
 .filtros-mais-toggle {
-  align-self: stretch;
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
   height: var(--control-h);
+  min-height: var(--tap-min);
   padding: 0 var(--sp-3);
   border-radius: var(--r-control);
-  border: 1px solid var(--line-border);
+  border: 1px solid var(--line-strong);
   background: var(--bg-surface);
   color: var(--ink-2);
   font: inherit;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-field);
   font-weight: var(--fw-medium);
   cursor: pointer;
 }

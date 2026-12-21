@@ -1069,6 +1069,14 @@ it('registro excluído: a página diz "ligação perdida" e oferece desfazer', (
   expect(within(regiao('Página Triagem')).getByText(/ligação perdida/)).toBeTruthy();
 });
 
+it('a página aberta não tem dois irmãos com a mesma chave no React', () => {
+  const erro = vi.spyOn(console, 'error').mockImplementation(() => {});
+  montar({ selecionada: 'n1', alvos: ALVOS });
+  const avisos = erro.mock.calls.map(c => String(c[0])).filter(m => m.includes('same key'));
+  erro.mockRestore();
+  expect(avisos).toEqual([]);
+});
+
 it('sem alvos na prop, a ligação não é oferecida', () => {
   montar({ selecionada: 'n1' });
   expect(screen.queryByRole('button', { name: '+ ligar a objetivo, iniciativa ou risco' })).toBeNull();

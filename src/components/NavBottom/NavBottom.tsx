@@ -104,6 +104,13 @@ export function NavBottom({
     onChangeTab(destino);
   }
 
+  /** O diálogo do nome toma o lugar da folha, e o foco volta ao "Mais" quando ele fecha. */
+  function pedirNome() {
+    maisRef.current?.focus();
+    setFolhaAberta(false);
+    onPedirNome();
+  }
+
   function fatia(s: Secao) {
     const ativo = tab === s.id;
     return (
@@ -190,7 +197,7 @@ export function NavBottom({
             ))}
 
             <div className="nav-sheet-pe">
-              <button className="autor-chip" data-vazio={autor ? undefined : 'true'} onClick={onPedirNome}>
+              <button className="autor-chip" data-vazio={autor ? undefined : 'true'} onClick={pedirNome}>
                 {autor || 'Quem é você?'}
               </button>
               <SeletorTema theme={theme} onTheme={onTheme} />

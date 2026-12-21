@@ -385,7 +385,10 @@ describe('cartão do celular', () => {
     expect(document.querySelector('.tarefa-card[role="button"]')).toBeNull();
 
     fireEvent.click(cartoes().getByRole('button', { name: 'Editar tarefa: Plano de excessos' }));
-    expect(await screen.findByRole('dialog', { name: 'Editar tarefa' })).toBeTruthy();
+    const modal = await screen.findByRole('dialog', { name: 'Editar tarefa' });
+    // Um botão cheio só, e é o que termina: salva e fecha.
+    expect(within(modal).getByRole('button', { name: 'Salvar e fechar' }).className).toContain('modal-btn-save');
+    expect(within(modal).getByRole('button', { name: 'Salvar' }).className).not.toContain('modal-btn-save');
   });
 
   it('a mitigação mostra o risco na terceira linha', async () => {

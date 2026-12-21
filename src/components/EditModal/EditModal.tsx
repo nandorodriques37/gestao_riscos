@@ -215,20 +215,20 @@ export function EditModal({
         className="modal-card modal-card--editor"
         role="dialog"
         aria-modal="true"
-        aria-label="Editar registro de risco"
+        aria-label="Editar risco"
         onClick={e => e.stopPropagation()}
         onKeyDown={handleTrapKeyDown}
       >
         <div className="modal-header">
           <div>
-            <div className="modal-title">Editar registro</div>
+            <div className="modal-title">Editar risco</div>
             <div className={`modal-subtitle${saveStatus ? ` modal-subtitle-${saveStatus}` : ''}`} role="status" aria-live="polite">
               {saveStatus
                 ? SAVE_STATUS_TEXT[saveStatus]
                 : dirty ? 'Alterações não salvas' : 'Sem alterações pendentes'}
             </div>
           </div>
-          <button className="modal-close" onClick={() => { void requestClose(); }}>×</button>
+          <button className="modal-close" onClick={() => { void requestClose(); }} aria-label="Fechar">×</button>
         </div>
 
         <div className="detail-context"><strong>{draft.risco || 'Risco sem descrição'}</strong><span>{draft.responsavel || 'Sem responsável'} · {ROTULO_SITUACAO[draft.situacao ?? ''] || 'Situação não definida'} · Criticidade {score ?? '—'}</span></div>
@@ -490,18 +490,18 @@ export function EditModal({
         </div>
 
         <div className="modal-footer">
-          <button className="modal-btn-delete" disabled={salvandoPlano} onClick={onDelete}>Excluir registro</button>
+          <button className="modal-btn-delete" disabled={salvandoPlano} onClick={onDelete}>Excluir risco</button>
           <div className="modal-footer-actions">
             <button className="btn btn-ghost" onClick={requestClose}>Cancelar</button>
             <button
-              className="modal-btn-save"
+              className="modal-btn-done"
               onClick={() => { void commit(); }}
               disabled={!dirty || salvandoPlano}
             >
               {salvandoPlano ? 'Salvando…' : 'Salvar'}
             </button>
             <button
-              className="modal-btn-done"
+              className="modal-btn-save"
               onClick={() => { void commit().then(ok => { if (ok) onClose(); }); }}
               disabled={salvandoPlano}
             >

@@ -514,7 +514,7 @@ export function PaginaNota({
           />
           {alvos && motivoNaTela !== 'excluida' && (
             <VinculoNota
-              key={aberta.id}
+              key={`vinculo-${aberta.id}`}
               tipo={aberta.vinculo_tipo}
               id={aberta.vinculo_id}
               alvos={alvos}

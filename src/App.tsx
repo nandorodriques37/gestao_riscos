@@ -23,6 +23,7 @@ import { ModoRiscoToggle } from './components/common/ModoRiscoToggle';
 import { PromoverAcaoModal } from './components/RegistroTab/PromoverAcaoModal';
 import { PaletaComando, type AberturaPorTipo, type ItemPaleta } from './components/common/PaletaComando';
 import { useConfirmacao } from './components/common/Confirmacao';
+import { NomeModal } from './components/common/NomeModal';
 import { gruposCom } from './components/NavRail/secoes';
 import { nomeRisco, plural } from './lib/portfolioLabels';
 import { prontosParaFechar, cadeiaQuebrada } from './lib/portfolioMetrics';
@@ -44,6 +45,7 @@ import {
   applyThemePref, readThemePref, type ThemePref,
 } from './lib/uiPrefs';
 import { lerAutor, gravarAutor } from './lib/autor';
+import { estadoDaSincronizacao } from './lib/sincronizacao';
 import './App.css';
 
 const POLL_INTERVAL = 15000;
@@ -64,6 +66,17 @@ function App() {
   const [modoRisco, setModoRisco] = useState<ModoRisco>(
     () => readEnumPref(MODO_RISCO_KEY, MODOS_RISCO, 'fila'),
   );
+  // Recorte de risco só existe na Tabela. Quem chega com ele pelo endereço (um
+  // link, o Voltar) cai na mesma leitura de quem chega pelo botão do Painel.
+  // Vale na chegada: trocar para a Fila depois é escolha de quem usa, e abrir
+  // um risco dali, com o mesmo recorte no endereço, não a desfaz.
+  const recorteDeRiscos = tab === 'registro' ? route.recorte : null;
+  const [recorteLido, setRecorteLido] = useState<string | null>(null);
+  if (recorteDeRiscos !== recorteLido) {
+    setRecorteLido(recorteDeRiscos);
+    const leitura = modoAoAbrirRiscos(recorteDeRiscos);
+    if (leitura) setModoRisco(leitura);
+  }
   // Vive no App para o Painel e os Objetivos conseguirem abrir uma iniciativa.
   // Promoção de uma mitigação a iniciativa. Fica aqui, e não dentro do
   // EditModal, porque dois diálogos empilhados brigariam pelo foco.
@@ -78,6 +91,7 @@ function App() {
   // Um `useState` em cada componente daria duas verdades sobre o mesmo tema.
   const [theme, setTheme] = useState<ThemePref>(readThemePref);
   const [autor, setAutor] = useState(lerAutor);
+  const [pedindoNome, setPedindoNome] = useState(false);
   const [paletaAberta, setPaletaAberta] = useState(false);
   // Diálogo de confirmação das exclusões de risco: consequência em números e
   // botões com nome, no lugar do window.confirm de "Tem certeza?".
@@ -85,21 +99,7 @@ function App() {
 
   useEffect(() => { applyThemePref(theme); }, [theme]);
 
-  /**
-   * O nome vai junto de cada gravação e aparece no histórico. Não autentica
-   * ninguém — e o texto do prompt diz isso, para ninguém confundir a trilha com
-   * controle de acesso.
-   */
-  const pedirNome = useCallback(() => {
-    const novo = window.prompt(
-      'Seu nome aparece no histórico de quem alterou o quê.\n\n'
-      + 'Isto não é login: qualquer pessoa com acesso ao app pode digitar qualquer nome.',
-      lerAutor(),
-    );
-    if (novo === null) return;
-    gravarAutor(novo);
-    setAutor(novo.trim());
-  }, []);
+  const pedirNome = useCallback(() => setPedindoNome(true), []);
 
   const {
     records, loading, error,
@@ -417,17 +417,12 @@ function App() {
 
   // Resumo do estado de gravação para o header. O detalhe por registro continua
   // no modal; aqui interessa só se o time está vendo dados sincronizados.
-  const sync = (() => {
-    if (tab === 'tarefas') return undefined;
-    const statuses = [...Object.values(saveStatus), ...Object.values(tarefas.saveStatus)];
-    if (error || pf.error || tarefas.error || statuses.includes('error') || statuses.includes('conflict')) {
-      return { state: 'error' as const, label: 'Falha ao sincronizar' };
-    }
-    if (loading || tarefas.loading || pf.loading || pf.saving || statuses.includes('saving')) {
-      return { state: 'saving' as const, label: 'Salvando…' };
-    }
-    return { state: 'idle' as const, label: 'Sincronizado' };
-  })();
+  const sync = estadoDaSincronizacao({
+    comErro: Boolean(error || pf.error || tarefas.error),
+    carregando: loading || tarefas.loading || pf.loading || pf.saving,
+    gravacoes: [...Object.values(saveStatus), ...Object.values(tarefas.saveStatus)],
+    pendente: hasPendingWrites() || tarefas.hasPendingWrites(),
+  });
 
   return (
     <div className="app-shell" data-tab={tab}>
@@ -649,6 +644,14 @@ function App() {
         abrir={abrirDaPaleta}
       />
       {dialogoConfirmacao}
+
+      {pedindoNome && (
+        <NomeModal
+          nome={autor}
+          onSalvar={nome => { gravarAutor(nome); setAutor(nome); setPedindoNome(false); }}
+          onClose={() => setPedindoNome(false)}
+        />
+      )}
 
       {pendingUndo && (
         <div className="undo-snackbar" role="status" aria-live="polite">

@@ -9,12 +9,10 @@
 .ini-busca-linha { display: flex; gap: var(--sp-2); align-items: center; }
 .ini-busca-linha .search-input { flex: 1; }
 .ini-ordem { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--ink-3); }
-.ini-ordem select { min-height: var(--control-h); padding: 0 var(--sp-2); color: var(--ink-1); background: var(--surface-1); border: 1px solid var(--line-border); border-radius: var(--r-control); font: inherit; font-size: var(--fs-xs); }
 .ini-toolbar .search-input { width: 100%; max-width: none; min-height: var(--control-h); }
 .ini-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
 .ini-filters label { display: grid; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--ink-3); }
-.ini-filters select { width: 100%; min-width: 0; min-height: var(--control-h); padding: var(--sp-2) var(--sp-3); color: var(--ink-1); background: var(--surface-1, transparent); border: 1px solid var(--line-border); border-radius: var(--r-control); font: inherit; }
-.ini-filters option { background: var(--surface-1); color: var(--ink-1); }
+.ini-filters select { width: 100%; min-width: 0; }
 .ini-list-controls { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font-size: var(--fs-xs); color: var(--ink-3); }
 .ini-list-controls .filter-pills { margin-right: auto; }
 .ini-portfolio-group { padding: 0; overflow: hidden; }

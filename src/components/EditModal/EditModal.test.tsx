@@ -76,3 +76,11 @@ it('cria iniciativa somente depois de receber o ID da ação salva', async () =>
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Salvar ação e criar iniciativa' })));
   expect(p.onPromoverAcao).toHaveBeenCalledWith('id-confirmado');
 });
+it('chama o registro de risco, como o resto do app, e o botão cheio é o que salva e fecha', () => {
+  render(<EditModal {...props()} />);
+  expect(screen.getByRole('dialog', { name: 'Editar risco' }).querySelector('.modal-title')?.textContent).toBe('Editar risco');
+  expect(screen.getByRole('button', { name: 'Excluir risco' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Fechar' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Salvar e fechar' }).className).toContain('modal-btn-save');
+  expect(screen.getByRole('button', { name: 'Salvar' }).className).not.toContain('modal-btn-save');
+});

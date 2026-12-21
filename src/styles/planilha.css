@@ -303,6 +303,12 @@ input.planilha-editor {
   padding-bottom: 0;
 }
 
+select.planilha-editor {
+  appearance: none;
+  padding-right: 24px;
+  background: var(--bg-surface) var(--seta-select) no-repeat right 7px center / 12px;
+}
+
 /* ---------- Painel do filtro (portal no body) ---------- */
 .planilha-filtro-painel {
   position: fixed;

@@ -103,7 +103,7 @@ export function FiltroPessoas({ opcoes, selecionados, onChange, autorId }: Filtr
             <span className="filtros-toggle-count tabular">{ativos.length} de {todos.length}</span>
           </>
         ) : 'Todas as pessoas'}
-        <span className="filtros-toggle-seta" aria-hidden="true">▾</span>
+        <span className="seta-menu" aria-hidden="true" />
       </button>
 
       {aberto && (
