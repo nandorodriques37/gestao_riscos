@@ -84,6 +84,22 @@ describe('PessoasTab', () => {
     expect(within(screen.getByLabelText('Editar Kauan')).getByText('1/3')).toBeTruthy();
   });
 
+  // "0 acima da capacidade" sem teto declarado parecia tudo bem: não há régua.
+  it('sem nenhuma capacidade declarada, "Acima da capacidade" é travessão, não zero', () => {
+    montar([joao], [iniciativa(joao)]);
+    const kpi = () => screen.getByText('Acima da capacidade').closest('.kpi-card')?.textContent;
+    expect(kpi()).toContain('—');
+    expect(kpi()).not.toContain('0');
+    expect(kpi()).toContain('ninguém declarou o teto');
+  });
+
+  it('com capacidade declarada e ninguém acima, o zero volta a valer', () => {
+    montar([pessoa('Ana', { dias_projeto_mes: 20 })], []);
+    const kpi = screen.getByText('Acima da capacidade').closest('.kpi-card')?.textContent;
+    expect(kpi).toContain('0');
+    expect(kpi).toContain('ninguém passou do teto');
+  });
+
   it('"declarar" abre a ficha já no campo de capacidade', async () => {
     montar([joao], [iniciativa(joao)]);
     fireEvent.click(await screen.findByRole('button', { name: 'declarar' }));

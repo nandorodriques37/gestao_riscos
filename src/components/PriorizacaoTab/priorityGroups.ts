@@ -1,4 +1,4 @@
-import type { ActionableItem } from './actionable';
+import { compararPrioridade, type ActionableItem } from './actionable';
 import { priorizTier, round2, type TierKind } from '../../lib/calculations';
 
 export interface PriorityGroupAction {
@@ -29,7 +29,7 @@ export function buildPriorityGroups(actionable: ActionableItem[]): PriorityGroup
   });
 
   const groups = Object.entries(groupsMap).map(([name, items]) => {
-    const sorted = items.slice().sort((a, b) => b.prioriz - a.prioriz);
+    const sorted = items.slice().sort(compararPrioridade);
     const avg = (f: 'esforco' | 'impacto2' | 'gravidade') =>
       round2(sorted.reduce((sum, x) => sum + (x.item[f] ?? 0), 0) / sorted.length);
     return {

@@ -604,6 +604,48 @@ tbody tr:last-child td {
   border-bottom: none;
 }
 
+/* Celular: as quatro colunas não cabem e o Tratamento ficava escondido à
+   direita. O risco ocupa a linha de cima; área, score e tratamento, a de baixo. */
+@media (max-width: 760px) {
+  .desc-table,
+  .desc-table tbody {
+    display: block;
+  }
+
+  .desc-table thead {
+    display: none;
+  }
+
+  .desc-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--sp-1) var(--sp-3);
+    padding: var(--sp-3);
+    border-bottom: 1px solid var(--line-hairline);
+  }
+
+  .desc-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .desc-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .desc-table td:first-child {
+    grid-column: 1 / -1;
+    color: var(--ink-1);
+  }
+
+  .desc-table td[data-rotulo]::before {
+    content: attr(data-rotulo) ' ';
+    font-size: var(--fs-xs);
+    color: var(--ink-3);
+  }
+}
+
 /* ---------- Tarefas ---------- */
 
 /* A coluna de texto (Tarefa) quebra dentro da largura da coluna em vez de

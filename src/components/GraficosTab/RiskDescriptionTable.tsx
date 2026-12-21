@@ -46,7 +46,7 @@ export function RiskDescriptionTable({ riskList }: { riskList: RiskListItem[] })
                 <tr key={rk.id}>
                   <td>{rk.risco}</td>
                   <td className="muted">{rk.combo}</td>
-                  <td className="center">
+                  <td className="center" data-rotulo="Score">
                     <span className="tier-chip" data-tier={scoreTier(rk.score)}>
                       <span className="tier-dot" />
                       {rk.score != null ? round1(rk.score) : '—'}

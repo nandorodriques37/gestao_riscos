@@ -1,5 +1,5 @@
 import type { Quadrant } from '../../types';
-import { rotulosQueCabem, posicaoNoEixo, TICKS_EIXO, type MatrixPoint } from './matrixPoints';
+import { rotulosQueCabem, posicaoNoEixo, posicaoVertical, TICKS_EIXO, VAO_ROTULO, type MatrixPoint } from './matrixPoints';
 import { QUADRANT_DEFS } from './quadrant';
 import { onActivateKey } from '../../lib/a11y';
 import { EmptyState } from '../common/EmptyState';
@@ -26,7 +26,7 @@ export function QuadrantMatrix({ points, selectedQuadrant, onBubbleClick, onQuad
         <div className="matrix-axis-top" aria-hidden="true">IMPACTO ↑</div>
         <div className="matrix-plot">
           {TICKS_EIXO.map(v => (
-            <span key={`y${v}`} className="matrix-tick matrix-tick-y" aria-hidden="true" style={{ top: `${100 - posicaoNoEixo(v)}%` }}>{v}</span>
+            <span key={`y${v}`} className="matrix-tick matrix-tick-y" aria-hidden="true" style={{ top: `${100 - posicaoVertical(v)}%` }}>{v}</span>
           ))}
           {QUADRANT_DEFS.map(q => (
             <div key={q.key} className={`matrix-quadrant-tint ${TINT_CLASS[q.key]}`} />
@@ -34,7 +34,7 @@ export function QuadrantMatrix({ points, selectedQuadrant, onBubbleClick, onQuad
           {TICKS_EIXO.map(v => (
             <span key={`g${v}`} aria-hidden="true">
               <span className="matrix-grade matrix-grade-v" style={{ left: `${posicaoNoEixo(v)}%` }} />
-              <span className="matrix-grade matrix-grade-h" style={{ top: `${100 - posicaoNoEixo(v)}%` }} />
+              <span className="matrix-grade matrix-grade-h" style={{ top: `${100 - posicaoVertical(v)}%` }} />
             </span>
           ))}
           <div className="matrix-divider-v" aria-hidden="true" />
@@ -102,12 +102,11 @@ export function QuadrantMatrix({ points, selectedQuadrant, onBubbleClick, onQuad
             <div
               key={`r-${pt.rankIndex}`}
               className="matrix-rotulo"
-              data-acima={pt.yPct > 78 || undefined}
-              data-borda={pt.xPct > 82 ? 'dir' : pt.xPct < 18 ? 'esq' : undefined}
+              data-acima={pt.acima || undefined}
               aria-hidden="true"
               style={{
-                left: `${pt.xPct}%`,
-                top: pt.yPct > 78 ? `calc(${pt.yPct}% - ${pt.size / 2 + 3}px)` : `calc(${pt.yPct}% + ${pt.size / 2 + 3}px)`,
+                left: `${pt.rotuloXPct}%`,
+                top: `calc(${pt.yPct}% ${pt.acima ? '-' : '+'} ${pt.size / 2 + VAO_ROTULO}px)`,
               }}
             >
               {pt.rotulo}

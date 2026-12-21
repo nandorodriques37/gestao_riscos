@@ -58,6 +58,13 @@ it('conta só risco com descrição: a linha em branco não é avaliada nem crí
   expect(screen.getByText(/^4 riscos no recorte/)).toBeTruthy();
 });
 
+it('empate na concentração escolhe a célula mais crítica', () => {
+  montar([
+    risco('a', { probab: 4, impact: 5 }), risco('b', { probab: 5, impact: 5 }), risco('c', { probab: 1, impact: 5 }),
+  ], []);
+  expect(screen.getByText(/^Maior concentração/).textContent).toBe('Maior concentração: P5 × I5 · 1 risco');
+});
+
 it('casa decimal sai com vírgula', () => {
   montar();
   // (25 + 16 + 8) / 3 = 16,33…

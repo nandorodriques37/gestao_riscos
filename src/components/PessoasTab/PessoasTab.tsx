@@ -231,7 +231,7 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
             {maisCarregada
               ? <>{maisCarregada.pessoa.nome} está {pctAcima}% acima da capacidade{acima.length > 1 && `, e mais ${plural(acima.length - 1, 'pessoa', 'pessoas')}`}. </>
               : cargaDoLider && cargaDoLider.capacidade == null
-                ? <>A carga de {cargaDoLider.pessoa.nome} soma {formatarNumero(cargaDoLider.diasNoPeriodo, 1)} dias de projeto neste mês, mas ninguém declarou a capacidade dela: o sistema não sabe dizer se é demais. </>
+                ? <>A carga de {cargaDoLider.pessoa.nome} soma {formatarNumero(cargaDoLider.diasNoPeriodo, 1)} dias de projeto neste mês, mas a capacidade não foi declarada: o sistema não sabe dizer se é demais. </>
                 : null}
             {plural(ativas.length, 'pessoa ativa', 'pessoas ativas')} · carga em dias de projeto por mês
           </div>
@@ -268,11 +268,11 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
             {...(capacidadeComCarga > 0 && alocado > capacidadeComCarga ? julgar('risco', 'Acima') : {})}
           />
           <Kpi
-            label="Acima da capacidade" valor={acima.length}
+            label="Acima da capacidade" valor={capacidadeTotal > 0 ? acima.length : '—'}
             sub={maisCarregada
               ? `${maisCarregada.pessoa.nome}, ${formatarNumero(maisCarregada.diasNoPeriodo, 1)} d de ${maisCarregada.capacidade} d`
-              : 'ninguém passou do teto'}
-            acento={acima.length > 0 ? 'critico' : 'baixo'}
+              : capacidadeTotal > 0 ? 'ninguém passou do teto' : 'ninguém declarou o teto'}
+            acento={acima.length > 0 ? 'critico' : capacidadeTotal > 0 ? 'baixo' : 'brand'}
             {...(acima.length > 0 ? julgar('risco', 'Sobrecarga') : {})}
           />
         </KpiRow>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Iniciativa, Objetivo, Pessoa, Quadrant, RiskRecord, StatusFilterValue } from '../../types';
 import { normStatus } from '../../lib/calculations';
-import { buildActionable, buildActionableDeIniciativas } from './actionable';
+import { buildActionable, buildActionableDeIniciativas, compararPrioridade, estaConcluido } from './actionable';
 import { buildMatrixPoints, buildRankedList } from './matrixPoints';
 import { buildPriorityGroups } from './priorityGroups';
 import { QUADRANT_NAMES, quadrantOf } from './quadrant';
@@ -12,7 +12,7 @@ import { TierColorLegend } from '../GraficosTab/TierColorLegend';
 import { Insight } from '../common/Insight';
 import { FaltamDados } from '../common/FaltamDados';
 import { faltamDadosDaPriorizacao } from '../../lib/faltamDados';
-import { formatarNumero, plural } from '../../lib/portfolioLabels';
+import { formatarNota, formatarNumero } from '../../lib/portfolioLabels';
 
 interface PriorizacaoTabProps {
   records: RiskRecord[];
@@ -61,7 +61,7 @@ export function PriorizacaoTab({
   );
   const prioVisibleCount = actionable.length;
 
-  const ranked = useMemo(() => actionable.slice().sort((a, b) => b.prioriz - a.prioriz), [actionable]);
+  const ranked = useMemo(() => actionable.slice().sort(compararPrioridade), [actionable]);
 
   const matrixPoints = useMemo(
     () => buildMatrixPoints(ranked, selectedRanks, selectedQuadrant),
@@ -94,14 +94,16 @@ export function PriorizacaoTab({
     ? ranked[selectedRanks[0]]?.iniciativaId ?? null
     : null;
 
-  // Ganho rápido = alto impacto, baixo esforço. É o que o título afirma e o
-  // que o insight manda fazer primeiro; os dois leem da mesma conta.
+  // O título e o "Comece por aqui" leem só o que está aberto: a concluída segue
+  // no ranking e na matriz, mas recomendar começar por ela seria falso.
+  const abertos = useMemo(() => ranked.filter(x => !estaConcluido(x)), [ranked]);
+  // Ganho rápido = alto impacto, baixo esforço.
   const ganhosRapidos = useMemo(
-    () => ranked.filter(x => x.item.esforco != null && x.item.impacto2 != null
+    () => abertos.filter(x => x.item.esforco != null && x.item.impacto2 != null
       && quadrantOf(x.item.esforco, x.item.impacto2) === 'qw').length,
-    [ranked],
+    [abertos],
   );
-  const lider = ranked[0];
+  const lider = abertos[0];
 
   const priorityGroups = useMemo(() => buildPriorityGroups(actionable), [actionable]);
 
@@ -131,9 +133,11 @@ export function PriorizacaoTab({
       <div className="page-bar">
         <div>
           <div className="page-title">
-            {ranked.length === 0 ? 'Priorização' : ganhosRapidos === 0
-              ? `Nenhuma ${unidade} é ganho rápido`
-              : `${ganhosRapidos} ${ganhosRapidos === 1 ? unidade : substantivo} ${ganhosRapidos === 1 ? 'rende' : 'rendem'} mais com menos esforço`}
+            {abertos.length === 0 ? 'Priorização' : ganhosRapidos === 0
+              ? `Nenhuma ${unidade} aberta é ganho rápido`
+              : ganhosRapidos === 1
+                ? `1 ${unidade} aberta rende mais com menos esforço`
+                : `${ganhosRapidos} ${substantivo} abertas rendem mais com menos esforço`}
           </div>
           <div className="page-subtitle">
             {fonteEfetiva === 'iniciativas'
@@ -224,8 +228,7 @@ export function PriorizacaoTab({
 
       {lider && (
         <Insight>
-          {ganhosRapidos > 0 && <><b>{plural(ganhosRapidos, `${unidade} de alto impacto e baixo esforço`, `${substantivo} de alto impacto e baixo esforço`)}</b> {ganhosRapidos === 1 ? 'lidera' : 'lideram'} a fila. </>}
-          Comece por <b>{lider.item.rotulo}</b>, com prioridade <b>{formatarNumero(lider.prioriz, 2)}</b>.
+          <b>{lider.item.rotulo}</b>, com prioridade <b>{formatarNumero(lider.prioriz, 2)}</b> e esforço {formatarNota(lider.item.esforco)}.
         </Insight>
       )}
 

@@ -26,7 +26,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--sp-4);
+  gap: var(--sp-2) var(--sp-4);
   flex-wrap: wrap;
 }
 
@@ -152,6 +152,8 @@
   border-radius: var(--r-control);
   border: 1px solid var(--line-strong);
   font-size: var(--fs-field);
+  /* O exemplo que não cabe termina em reticências, não no meio da palavra. */
+  text-overflow: ellipsis;
   background: var(--bg-surface);
   color: var(--ink-1);
   transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);

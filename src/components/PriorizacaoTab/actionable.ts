@@ -1,5 +1,5 @@
 import type { Iniciativa, Objetivo, Pessoa, RiskRecord } from '../../types';
-import { computePrioriz } from '../../lib/calculations';
+import { computePrioriz, normStatus, round2 } from '../../lib/calculations';
 
 /**
  * O que a matriz de priorização precisa saber sobre um item — e nada além.
@@ -30,6 +30,14 @@ export interface ActionableItem {
   /** Preenchido quando o item é uma iniciativa — permite abrir o detalhe dela. */
   iniciativaId?: string;
 }
+
+/** A concluída fica no ranking, mas ninguém começa por ela. */
+export const estaConcluido = (x: ActionableItem) => normStatus(x.item.status) === 'Concluído';
+
+/** Ordem do ranking: prioridade e, no empate da nota que a tela mostra, quem custa menos. */
+export const compararPrioridade = (a: ActionableItem, b: ActionableItem) => (
+  round2(b.prioriz) - round2(a.prioriz) || (a.item.esforco ?? 0) - (b.item.esforco ?? 0)
+);
 
 /** Registros de risco com priorização calculável. Leitura de fallback. */
 export function buildActionable(records: RiskRecord[]): ActionableItem[] {

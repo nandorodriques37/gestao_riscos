@@ -191,6 +191,8 @@
   padding: 0 var(--sp-3);
   height: var(--control-h);
   font-size: var(--fs-field);
+  /* O texto que não cabe termina em reticências, não no meio da letra. */
+  text-overflow: ellipsis;
   color: var(--ink-1);
   background: var(--bg-surface);
   transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);

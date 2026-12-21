@@ -299,6 +299,11 @@
   flex-wrap: wrap;
 }
 
+/* Quando desce para baixo do título, não gruda na primeira barra. */
+.section-header-row > .color-legend-row {
+  margin-bottom: var(--sp-4);
+}
+
 .color-legend-item {
   display: flex;
   align-items: center;
@@ -511,6 +516,7 @@
 .matrix-plot-col {
   flex: 1;
   min-width: 0;
+  container: matriz / inline-size;
 }
 
 .matrix-plot {
@@ -601,8 +607,8 @@
 /* Ancorado no CANTO de cada quadrante, fora da nuvem de pontos, e em tinta
    secundária: o rótulo é referência de leitura, não dado — a cor da faixa
    fica para o hover e o estado ativo. */
-.qp-pos-qw { left: var(--sp-2); top: var(--sp-2); text-align: left; }
-.qp-pos-ga { right: var(--sp-2); top: var(--sp-2); text-align: right; }
+.qp-pos-qw { left: var(--sp-2); top: var(--sp-1); text-align: left; }
+.qp-pos-ga { right: var(--sp-2); top: var(--sp-1); text-align: right; }
 .qp-pos-bp { left: var(--sp-2); bottom: var(--sp-2); text-align: left; }
 .qp-pos-rv { right: var(--sp-2); bottom: var(--sp-2); text-align: right; }
 
@@ -644,7 +650,8 @@
 }
 
 .matrix-grade-v { top: 0; bottom: 0; width: 1px; }
-.matrix-grade-h { left: 0; right: 0; height: 1px; }
+/* Começa depois do número do eixo, que não fica riscado pela linha. */
+.matrix-grade-h { left: var(--sp-4); right: 0; height: 1px; }
 
 .matrix-limite {
   position: absolute;
@@ -700,11 +707,6 @@
   box-shadow: 0 0 0 2px var(--bg-surface);
 }
 
-.matrix-rotulo[data-borda='dir'] { transform: translateX(-85%); }
-.matrix-rotulo[data-borda='esq'] { transform: translateX(-15%); }
-.matrix-rotulo[data-borda='dir'][data-acima] { transform: translate(-85%, -100%); }
-.matrix-rotulo[data-borda='esq'][data-acima] { transform: translate(-15%, -100%); }
-
 /* Bolha com anel de superfície de 2px — regra para marcas sobrepostas. */
 .matrix-bubble {
   --c: var(--tier-null);
@@ -753,6 +755,7 @@
   justify-content: space-between;
   gap: var(--sp-2);
   margin-top: var(--sp-2);
+  padding: 0 var(--sp-2) var(--sp-1);
 }
 
 .matrix-axis-hint-main {
@@ -951,6 +954,11 @@
 .priority-group th.col-prio { width: 96px; }
 
 /* O subtítulo da matriz fecha o cabeçalho; sem margem sobrando abaixo dele. */
+/* A folga vem da linha inteira: legenda e subtítulo encostavam na moldura. */
+.priority-workspace .section-header-row {
+  margin-bottom: var(--sp-3);
+}
+
 .priority-workspace .section-header-row .section-subtitle {
   margin-bottom: 0;
 }
@@ -965,9 +973,17 @@
   border-radius: 50%;
 }
 
-/* Celular: 24 bolhas em ~330px não deixam espaço para nome. Menores e sem rótulo
-   embaixo (a lista logo abaixo traz o nome; o hover cruzado continua). */
+/* Celular: 24 bolhas em ~330px pedem bolhas menores. */
 @media (max-width: 760px) {
   .matrix-bubble { scale: 0.72; }
-  .matrix-rotulo { display: none; }
+}
+
+/* Gráfico estreito (celular, e as duas colunas perto de 1100px): o nome da
+   bolha viraria "Desenv…" e o quadrante fica com uma linha só, livre das
+   bolhas de impacto 5. A lista ao lado traz os nomes. */
+@container matriz (max-width: 499px) {
+  .matrix-rotulo,
+  .quadrant-pill-sub { display: none; }
+  .qp-pos-qw,
+  .qp-pos-ga { top: 0; }
 }

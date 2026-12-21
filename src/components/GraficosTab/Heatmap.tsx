@@ -16,7 +16,10 @@ export function Heatmap({ records, onCellClick }: HeatmapProps) {
     imp,
     count: records.filter(r => r.probab === prob && r.impact === imp).length,
   })));
-  const concentration = cells.reduce((best, cell) => (cell.count > best.count ? cell : best), cells[0]);
+  // No empate vence a célula mais crítica (maior P × I): é a que se trata primeiro.
+  const concentration = cells.reduce((best, cell) => (
+    cell.count > best.count || (cell.count === best.count && cell.prob * cell.imp > best.prob * best.imp) ? cell : best
+  ), cells[0]);
   const insight = concentration.count
     ? `Maior concentração: P${concentration.prob} × I${concentration.imp} · ${concentration.count} ${concentration.count === 1 ? 'risco' : 'riscos'}`
     : 'Ainda não há riscos avaliados para formar o mapa';
