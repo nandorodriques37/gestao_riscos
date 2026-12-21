@@ -30,7 +30,10 @@ import type { AcaoDoLote } from '../../lib/tasksApi';
 import { normTaskStatus } from '../../lib/taskCalculations';
 import { TAREFA_EM_BRANCO } from '../../lib/tarefaNova';
 import { tituloDeTarefas } from '../../lib/tarefasTitulo';
-import { downloadTasksCSV } from '../../lib/taskCsv';
+import { baixarCSV, downloadTasksCSV } from '../../lib/taskCsv';
+import { linhasDaPlanilha, planilhaParaCSV, type FiltrosPlanilha, type OrdemPlanilha } from '../../lib/planilhaTarefas';
+import { TarefasPlanilha } from './TarefasPlanilha';
+import type { CriarNaPlanilha } from './NovaLinhaPlanilha';
 import {
   KANBAN_GROUP_BYS, LIST_GROUP_BYS, TASK_VIEWS, readColWidths, readDensity, readEnumPref,
   writeDensity, writePref,
@@ -376,6 +379,15 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     return result;
   }, [rows, textoDeBusca, idsDoRecorte, buscaAdiada, situacao, recorteKpi, tipoFilter, vinculoFilter, pessoasNoFiltro, sortKey, sortDir]);
 
+  // Planilha: filtro por coluna e ordem próprios, sobre o recorte da aba. O
+  // CSV e a contagem saem das MESMAS linhas que a grade mostra.
+  const [filtrosPlanilha, setFiltrosPlanilha] = useSessionState<FiltrosPlanilha>('tarefas.planilha.filtros', {});
+  const [ordemPlanilha, setOrdemPlanilha] = useSessionState<OrdemPlanilha | null>('tarefas.planilha.ordem', null);
+  const linhasPlanilha = useMemo(
+    () => (view === 'planilha' ? linhasDaPlanilha(visibleRows, filtrosPlanilha, ordemPlanilha) : []),
+    [view, visibleRows, filtrosPlanilha, ordemPlanilha],
+  );
+
   // Agrupar é só apresentação: os grupos saem das linhas que já passaram pela
   // busca, pelos filtros e pela ordenação — e o CSV continua sendo visibleRows.
   const grupos = useMemo(() => {
@@ -526,6 +538,9 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
       return e instanceof Error && e.message ? e.message : 'Não foi possível criar a tarefa. Tente de novo.';
     }
   }
+
+  const criarNaPlanilha: CriarNaPlanilha = ({ titulo, prazo, donoId, frente }) =>
+    criarRapido({ fila: 'depois', dono_id: donoId, tipo: frente }, titulo, prazo, donoId);
 
   const criarEmLinha: CriarEmLinha = {
     presetDoGrupo,
@@ -1001,7 +1016,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             onViewChange={setView}
             groupBy={groupBy}
             onGroupByChange={setGroupBy}
-            visibleCount={visibleRows.length}
+            visibleCount={view === 'planilha' ? linhasPlanilha.length : visibleRows.length}
             totalCount={rows.length}
             vinculoFilter={vinculoFilter}
             onVinculoFilterChange={setVinculoFilter}
@@ -1017,14 +1032,35 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             grupos={grupos}
             gruposFechados={gruposFechados}
             onGruposFechadosChange={setGruposFechados}
-            onExportarCsv={() => downloadTasksCSV(visibleRows)}
+            onExportarCsv={() => (view === 'planilha'
+              ? baixarCSV(planilhaParaCSV(linhasPlanilha), 'planilha-de-tarefas.csv')
+              : downloadTasksCSV(visibleRows))}
             selecionando={selecaoAtiva}
             onSelecionar={alternarModoLote}
             conversaoPendente={pendentesDaConversao}
             onConverterObs={() => setPreviaObs(previaDaConversao(tasks))}
           />
 
-          {view === 'kanban' ? (
+          {view === 'planilha' ? (
+            <TarefasPlanilha
+              linhas={linhasPlanilha}
+              base={visibleRows}
+              filtros={filtrosPlanilha}
+              onFiltros={setFiltrosPlanilha}
+              ordem={ordemPlanilha}
+              onOrdem={setOrdemPlanilha}
+              pessoas={pf.portfolio.pessoas}
+              onSalvar={gravarJa}
+              onAbrir={handleOpenEdit}
+              onCriar={criarNaPlanilha}
+              autorId={autorId}
+              frentes={tipoOptions}
+              emptyMessage={rows.length === 0 ? emptyMessage : linhasPlanilha.length === 0 ? 'Nenhuma tarefa com esses filtros' : undefined}
+              emptyHint={visibleRows.length > 0 && linhasPlanilha.length === 0
+                ? 'O filtro de alguma coluna esconde todas. Limpe pelo ▼ do cabeçalho.'
+                : emptyHint}
+            />
+          ) : view === 'kanban' ? (
             <TarefasKanban
               rows={visibleRows}
               groupBy={groupBy}

@@ -44,7 +44,11 @@ export function tasksToCSV(rows: EnrichedTaskRow[]): string {
 }
 
 export function downloadTasksCSV(rows: EnrichedTaskRow[], filename = 'gestao-de-tarefas.csv'): void {
-  const csv = tasksToCSV(rows);
+  baixarCSV(tasksToCSV(rows), filename);
+}
+
+/** Baixa um CSV pronto, com BOM para o Excel abrir em UTF-8. */
+export function baixarCSV(csv: string, filename: string): void {
   const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

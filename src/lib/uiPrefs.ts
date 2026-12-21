@@ -43,8 +43,8 @@ export function readStatusFilter<T extends string>(key: string, allowed: readonl
 }
 
 /** Modo de visualização da aba Tarefas. */
-export type TaskView = 'semana' | 'lista' | 'kanban';
-export const TASK_VIEWS: readonly TaskView[] = ['semana', 'lista', 'kanban'];
+export type TaskView = 'semana' | 'lista' | 'kanban' | 'planilha';
+export const TASK_VIEWS: readonly TaskView[] = ['semana', 'lista', 'kanban', 'planilha'];
 
 /** Critério que vira coluna no quadro Kanban. */
 export type KanbanGroupBy = 'fila' | 'status' | 'responsavel' | 'frente';

@@ -434,6 +434,42 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     do banco, **nunca sobrescreve** campo preenchido e **não mexe nas
     Observações**. Em 12/2026, 50 das 233 tarefas de produção tinham o que
     converter; quem roda é o usuário, pela tela.
+- **Modo Planilha (12/2026):** quarta vista (Semana · Lista · Quadro ·
+  Planilha), a lista plana da planilha de pendências do time: Frente
+  (`tipo`), Tarefa, O que precisa ser feito (`detalhes`), Prazo, Fila,
+  Responsável, Quem aguarda, Origem, Status, Observações e Risco (o
+  `VinculoChip`, só leitura). Regras puras em `lib/planilhaTarefas.ts`;
+  tela em `TarefasPlanilha.tsx`, sem agrupamento e sem seleção múltipla.
+  - **Ordem:** sem escolha, Frente e depois Prazo; o cabeçalho cicla
+    crescente → decrescente → padrão, vazio sempre no fim. **Filtro por
+    coluna** (`FiltroColuna`, painel por portal no `<body>`): valores com
+    contagem, "só" e Limpar; nada marcado = todos, marcar o último volta a
+    todos (`alternarValor`). Texto livre casa por `chaveDoNome`; Prazo filtra
+    por faixa (Atrasada, Vence em 7 dias, Mais adiante, Sem prazo, Rotina,
+    Encerrada — encerrada não atrasa nem vence, e caía em "Mais adiante").
+    Filtros e ordem em `useSessionState`. Valem SOBRE o recorte da aba
+    (busca, situação, pessoas, KPIs): `linhasDaPlanilha(visibleRows, …)`, e a
+    contagem e o **CSV da Planilha** (`planilhaParaCSV`, as onze colunas na
+    ordem da tela) saem dessas mesmas linhas.
+  - **Edição na célula:** clique, Enter ou F2 edita; digitar numa célula de
+    texto começa a escrever. Enter grava e desce, Tab/Shift+Tab gravam e
+    andam, Esc desiste, sair da célula grava; Shift+Enter quebra linha no
+    texto longo. Fila, Status e Responsável são `<select>` que gravam ao
+    escolher; o Agora recusado vem desabilitado com o motivo
+    (`SemAgoraContext`). Grava por `gravarJa` (o PATCH de sempre, com versão e
+    409); recusa marca a célula (`data-recusada-celula`) e a mensagem vai ao
+    aviso fixo. `patchDaCelula` não grava o que não mudou, título vazio nem
+    ano pela metade. Fila de encerrada e prazo de rotina não editam. "↗"
+    abre o modal (anexos, vínculo, excluir).
+  - **Teclado:** setas, Home/End (com Ctrl, a grade), PageUp/PageDown; só a
+    célula ativa tem `tabIndex=0`, então Tab sai da grade.
+  - **Grade:** rola dentro de si nos dois sentidos (altura medida como a do
+    Quadro, `--planilha-offset`), cabeçalho e Tarefa fixos (`sticky`), texto
+    corta em três linhas com o inteiro no `title`, larguras ajustáveis em
+    `riskMatrix.tasks.planilha.colWidths.v1`. No celular não vira cartão: a
+    Tarefa estreita a 168px e a grade rola de lado.
+  - **"+ Nova tarefa"** no fim: título, frente, prazo e dono (o autor por
+    padrão), fila Depois; o título limpa e o resto fica.
 - **Agora não se oferece quando vai ser recusado:** `SemAgoraContext`
   (`TarefasTab/semAgora.ts`) diz por que a tarefa não pode ir ao Agora ("cheio,
   9 de 3", "pede dono"), contando no quadro inteiro; o select da linha e o menu
