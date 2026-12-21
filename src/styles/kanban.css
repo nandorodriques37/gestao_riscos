@@ -141,7 +141,7 @@
   padding: var(--sp-3) var(--sp-2);
   text-align: center;
   font-size: var(--fs-xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .kanban-column-footer {
@@ -256,7 +256,7 @@
 
 .kanban-card-sem-tipo {
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .kanban-card-title {
@@ -296,7 +296,7 @@
 
 .kanban-card-sem-resp {
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .kanban-card-actions {
@@ -362,7 +362,7 @@
   font-weight: var(--fw-semibold);
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--ink-4);
+  color: var(--ink-3);
   padding: var(--sp-1) var(--sp-2);
 }
 
@@ -436,7 +436,7 @@
   font-weight: var(--fw-medium);
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .vinculo-chip-nome {
@@ -453,7 +453,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .kanban-card-vinculo {
@@ -485,7 +485,7 @@
 
 .prazo-vazio {
   font-size: var(--fs-xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .view-toggle-count {
@@ -493,5 +493,6 @@
   padding: 0 4px;
   border-radius: var(--r-full);
   background: color-mix(in oklab, var(--brand) 14%, transparent);
+  color: var(--ink-2);
   font-size: var(--fs-2xs);
 }

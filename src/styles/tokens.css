@@ -83,13 +83,14 @@
      tinta --brand-ink. No escuro o preenchimento sobe para um petróleo claro
      (11,3:1 com a tinta escura), porque petróleo sobre #151A21 não se vê.
      --brand-text é o AZUL de link (iniciativa): o texto clicável do app. */
-  --brand-core: light-dark(#0F2A30, #0A0C0F);
   --brand: light-dark(#0F2A30, #CFE3E6);
   --brand-hover: light-dark(#1D434B, #E3EEF0);
   --brand-soft: light-dark(#E1ECEE, #1A2B30);
   --brand-ink: light-dark(#FFFFFF, #0F2A30);
+  /* Nome antigo, alias: barra de faixa e marcador de seleção. Tinha valor
+     próprio no escuro, quase o do cartão, e a marca sumia. */
+  --brand-core: var(--brand);
   --brand-text: light-dark(#2D639A, #6AA8E8);
-  --ink-on-brand-core: #FFFFFF;
   --brand-mark-bg: transparent;
 
   /* ---------- Alerta (laranja) ----------
@@ -141,7 +142,7 @@
      ok (concluído), risco (alarme). */
   --badge-neutro: light-dark(#5E6973, #8E99A5);
   --badge-atencao: light-dark(#2D639A, #6AA8E8);
-  --badge-ok: light-dark(#2F7A55, #5CC08C);
+  --badge-ok: light-dark(#2B724F, #5CC08C);
   --badge-risco: var(--alerta-texto);
 
   /* ---------- Camadas da cadeia ----------

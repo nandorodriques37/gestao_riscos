@@ -4,8 +4,10 @@
 import { computeScore, scoreTier } from './calculations';
 import { plural } from './portfolioLabels';
 import {
-  andamentoDoTratamento, GRUPOS_FILA, type FilaDeRiscos, type GrupoFila, type RiscoComTratamento,
+  andamentoDoTratamento, grupoDaFila, GRUPOS_FILA,
+  type EstadoTratamento, type FilaDeRiscos, type GrupoFila, type RiscoComTratamento,
 } from './portfolioMetrics';
+import type { EstadoDaTarefa } from '../components/common/EstadoTarefa';
 import type { Iniciativa } from '../types';
 
 /** O nome de cada grupo, o mesmo na Fila e na Análise. */
@@ -46,6 +48,23 @@ export function textoTratamento(t: RiscoComTratamento, iniciativas: Iniciativa[]
   if (total === 0) return 'nenhuma ação';
   if (concluidas === total) return total === 1 ? 'ação concluída' : 'ações concluídas';
   return `${concluidas} de ${total} ${total === 1 ? 'ação' : 'ações'}`;
+}
+
+const FORMA_TRATAMENTO: Record<EstadoTratamento, EstadoDaTarefa | null> = {
+  sem_tratamento: 'atrasada',
+  em_tratamento: 'em_andamento',
+  tratamento_concluido: 'concluida',
+  aceito: null,
+};
+
+/**
+ * A forma que vai ao lado do texto: triângulo de alerta, meio círculo, check.
+ * Sem forma quando não há andamento a mostrar — risco aceito, ou já declarado
+ * mitigado sem ação nenhuma, que não é mais elo solto.
+ */
+export function formaDoTratamento(t: RiscoComTratamento): EstadoDaTarefa | null {
+  if (t.estado === 'sem_tratamento' && grupoDaFila(t) !== 'sem_tratamento') return null;
+  return FORMA_TRATAMENTO[t.estado];
 }
 
 /** Riscos críticos (P × I acima de 14) de um grupo — a régua da tabela e da Análise. */

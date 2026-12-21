@@ -7,32 +7,6 @@
    nenhuma outra tela.
    ========================================================================= */
 
-/* Aqui o contador CLICA — é a exceção ao tile inerte do <KpiRow>, e por um
-   motivo: os três tiles levam o nome exato dos destinos da triagem, então são
-   onde a mão vai primeiro. Ganham por isso hover e estado (fundo de seleção);
-   a faixa em si é o painel de sempre. */
-.kpi-strip button.kpi-card {
-  width: 100%;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .kpi-strip button.kpi-card {
-    transition: background var(--dur) var(--ease);
-  }
-}
-
-.kpi-strip button.kpi-card:hover {
-  background: var(--bg-hover);
-}
-
-.kpi-strip button.kpi-card[aria-pressed='true'] {
-  background: var(--bg-selected);
-}
-
 /* Cartão da ação a classificar: o risco de origem em cima, pequeno, e a ação
    embaixo em tinta cheia — é a ação que está sendo decidida, não o risco. */
 .triagem-item {

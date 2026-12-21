@@ -19,7 +19,7 @@
 
 .heatmap-yaxis-label span {
   font-size: var(--fs-2xs);
-  color: var(--viz-axis);
+  color: var(--ink-3);
   font-weight: var(--fw-medium);
   letter-spacing: 0.04em;
   writing-mode: vertical-rl;
@@ -30,7 +30,7 @@
 .heatmap-xlabel,
 .heatmap-ylabel {
   font-size: var(--fs-2xs);
-  color: var(--viz-axis);
+  color: var(--ink-3);
   font-weight: var(--fw-medium);
   font-variant-numeric: tabular-nums;
 }
@@ -118,7 +118,7 @@
 .heatmap-score {
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .heatmap-cell[role='button'] {
@@ -176,7 +176,7 @@
 
 .donut-center-label {
   font-size: var(--fs-3xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   font-weight: var(--fw-medium);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -255,7 +255,7 @@
 
 .legend-pct {
   font-size: var(--fs-xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   width: 38px;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -289,7 +289,7 @@
 
 .legend-status-pct {
   font-size: var(--fs-xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -366,7 +366,7 @@
 
 .bar-meta {
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   flex: none;
   font-variant-numeric: tabular-nums;
 }
@@ -483,7 +483,7 @@
 
 .prio-filter-count {
   font-size: var(--fs-xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 /* ---------- Matriz esforço × impacto ---------- */
@@ -589,7 +589,7 @@
   font-size: var(--fs-3xs);
   font-weight: var(--fw-regular);
   letter-spacing: 0;
-  color: var(--ink-4);
+  color: var(--ink-3);
   margin-top: 1px;
 }
 
@@ -633,7 +633,7 @@
 .matrix-tick {
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 /* Eixos 1–5: grade fina, limite 2,5 mais firme e tracejado. */
@@ -679,7 +679,7 @@
   font-size: var(--fs-2xs);
   font-weight: var(--fw-medium);
   letter-spacing: 0.04em;
-  color: var(--viz-axis);
+  color: var(--ink-3);
 }
 
 /* Selo de contagem da bolha que reúne vários itens no mesmo ponto. */
@@ -712,7 +712,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: var(--ink-on-solid);
+  color: var(--on-tier-null);
   font-weight: var(--fw-semibold);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -722,10 +722,10 @@
   transition: opacity var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 
-.matrix-bubble[data-tier='baixo'] { --c: var(--tier-baixo); }
-.matrix-bubble[data-tier='medio'] { --c: var(--tier-medio); }
-.matrix-bubble[data-tier='alto'] { --c: var(--tier-alto); }
-.matrix-bubble[data-tier='critico'] { --c: var(--tier-critico); }
+.matrix-bubble[data-tier='baixo'] { --c: var(--tier-baixo); color: var(--on-tier-baixo); }
+.matrix-bubble[data-tier='medio'] { --c: var(--tier-medio); color: var(--on-tier-medio); }
+.matrix-bubble[data-tier='alto'] { --c: var(--tier-alto); color: var(--on-tier-alto); }
+.matrix-bubble[data-tier='critico'] { --c: var(--tier-critico); color: var(--on-tier-critico); }
 
 .matrix-bubble.dimmed {
   --bubble-opacity: 0.22;
@@ -757,14 +757,14 @@
 
 .matrix-axis-hint-main {
   font-size: var(--fs-2xs);
-  color: var(--viz-axis);
+  color: var(--ink-3);
   font-weight: var(--fw-medium);
   letter-spacing: 0.04em;
 }
 
 .matrix-axis-hint-edge {
   font-size: var(--fs-3xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 /* ---------- Ranking ---------- */
@@ -864,14 +864,14 @@
   font-size: var(--fs-2xs);
   font-weight: var(--fw-semibold);
   font-variant-numeric: tabular-nums;
-  color: var(--ink-on-solid);
+  color: var(--on-tier-null);
   background: var(--c);
 }
 
-.ranked-item-num[data-tier='baixo'] { --c: var(--tier-baixo); }
-.ranked-item-num[data-tier='medio'] { --c: var(--tier-medio); }
-.ranked-item-num[data-tier='alto'] { --c: var(--tier-alto); }
-.ranked-item-num[data-tier='critico'] { --c: var(--tier-critico); }
+.ranked-item-num[data-tier='baixo'] { --c: var(--tier-baixo); color: var(--on-tier-baixo); }
+.ranked-item-num[data-tier='medio'] { --c: var(--tier-medio); color: var(--on-tier-medio); }
+.ranked-item-num[data-tier='alto'] { --c: var(--tier-alto); color: var(--on-tier-alto); }
+.ranked-item-num[data-tier='critico'] { --c: var(--tier-critico); color: var(--on-tier-critico); }
 
 .ranked-item-body {
   flex: 1;
@@ -886,7 +886,7 @@
 
 .ranked-item-eig {
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   margin-top: 2px;
   font-variant-numeric: tabular-nums;
 }

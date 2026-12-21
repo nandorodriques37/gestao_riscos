@@ -249,40 +249,28 @@
   }
 
   /* ---------- Faixa de KPI compacta ----------
-     O tile com estado vazio (texto + botão no lugar do número) fica de fora
-     da forma deitada: rótulo à esquerda e um parágrafo à direita, numa
-     coluna de 180px, é o que se espremia no Painel.
-     Empilhado, rótulo em cima e número embaixo dá ~100px por tile: sete tiles
-     viravam 460px, e na aba Tarefas a pessoa rolava um título, três botões e
-     quatro fileiras de número antes de ver UMA tarefa. Num telefone o que
-     importa primeiro é o trabalho; o indicador é contexto.
-
-     Deitado — rótulo à esquerda, número à direita, numa linha — o mesmo tile
-     cai para ~48px e a faixa inteira para ~230px. Nenhum número sai da tela:
-     é a mesma informação, na metade da altura.
-
-     Só o tile SIMPLES deita. Quem carrega barra de progresso, subtítulo, aviso
-     de lacuna ou o juízo escrito (`.kpi-status`) continua em pé, porque essas
-     coisas moram embaixo do
-     número e não têm para onde ir numa linha só — e `:has()` é o que permite
-     distinguir os dois sem inventar uma variante no componente. */
-  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-status)) {
+     Deitado — rótulo à esquerda, número à direita — o tile cai de ~100px para
+     ~48px. Só deita a faixa em que TODO tile é simples: barra de progresso,
+     subtítulo, aviso de lacuna e o juízo escrito (`.kpi-status`) moram embaixo
+     do número e não têm para onde ir numa linha só; e um tile deitado ao lado
+     de um em pé põe o número ora à esquerda, ora à direita. */
+  .kpi-strip:not(:has(.kpi-progress-track, .kpi-value-sub, .bento-lacuna, .kpi-status)) .kpi-card {
     padding: var(--sp-3);
   }
 
-  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-status)) .kpi-body {
+  .kpi-strip:not(:has(.kpi-progress-track, .kpi-value-sub, .bento-lacuna, .kpi-status)) .kpi-body {
     flex-direction: row;
     align-items: baseline;
     justify-content: space-between;
     gap: var(--sp-2);
   }
 
-  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-status)) .kpi-label {
+  .kpi-strip:not(:has(.kpi-progress-track, .kpi-value-sub, .bento-lacuna, .kpi-status)) .kpi-label {
     order: 0;
     margin-top: 0;
   }
 
-  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-status)) .kpi-value {
+  .kpi-strip:not(:has(.kpi-progress-track, .kpi-value-sub, .bento-lacuna, .kpi-status)) .kpi-value {
     margin-top: 0;
     flex: none;
   }

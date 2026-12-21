@@ -67,6 +67,15 @@ describe('PessoasTab', () => {
     expect(screen.getByLabelText('Editar Lis')).toBeTruthy();
   });
 
+  it('acima do limite de iniciativas em execução é alerta escrito, não o medidor de criticidade', () => {
+    montar([joao, kauan], [iniciativa(joao), iniciativa(joao), iniciativa(joao), iniciativa(joao), iniciativa(kauan)]);
+    const celula = (nome: string) => within(screen.getByLabelText(`Editar ${nome}`)).getAllByRole('cell')[1];
+    expect(celula('João Fernando').textContent).toBe('4');
+    expect(celula('João Fernando').querySelector('[data-tier]')).toBeNull();
+    expect(celula('João Fernando').querySelector('.acima-do-limite')?.getAttribute('title')).toBe('4 em execução ao mesmo tempo; o limite é 2');
+    expect(celula('Kauan').querySelector('.acima-do-limite')).toBeNull();
+  });
+
   it('mostra as vagas do Agora e "cheio" no limite', async () => {
     fetchTasks.mockResolvedValue([tarefa(joao, 'agora'), tarefa(joao, 'agora'), tarefa(joao, 'agora'), tarefa(kauan, 'agora'), tarefa(kauan, 'agora', 'Concluída')]);
     montar([joao, kauan], [iniciativa(joao), iniciativa(kauan)]);

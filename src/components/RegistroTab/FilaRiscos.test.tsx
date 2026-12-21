@@ -62,6 +62,22 @@ describe('FilaRiscos', () => {
     expect(screen.getByText('riscos mapeados, com descrição').parentElement?.textContent).toContain('4');
   });
 
+  it('a linha diz a criticidade e o tratamento por forma, palavra e número', () => {
+    const a = risco({ risco: 'Pronto A', probab: 5, impact: 5 });
+    const b = risco({ risco: 'Sem B', probab: 4, impact: 2 });
+    montar([a, b], [acao({ risco_id: a.id, status: 'concluida' })]);
+    const linha = (nome: string) => screen.getByRole('button', { name: nome }).closest('li')!;
+    const crit = (nome: string) => linha(nome).querySelector('.criticidade')!;
+    expect(crit('Pronto A').textContent).toBe('Crítico25');
+    expect(crit('Pronto A').getAttribute('data-tier')).toBe('critico');
+    expect(crit('Sem B').textContent).toBe('Médio8');
+    expect(linha('Pronto A').querySelector('.estado-tarefa')?.getAttribute('data-estado')).toBe('concluida');
+    // Nenhuma ação é elo solto: triângulo e tinta de alerta, não mais um texto cinza.
+    const sem = linha('Sem B').querySelector('.estado-tarefa');
+    expect(sem?.getAttribute('data-estado')).toBe('atrasada');
+    expect(sem?.textContent).toBe('nenhuma ação');
+  });
+
   it('sem risco esperando fechamento usa a reserva', () => {
     montar([risco()], []);
     expect(screen.getByTestId('cab').textContent).toBe('Nenhum risco esperando fechamento');

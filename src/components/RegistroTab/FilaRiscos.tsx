@@ -1,13 +1,15 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { AcaoRisco, Iniciativa, Pessoa, RiskRecord, StoredRiskRecord } from '../../types';
 import type { SaveStatus } from '../../hooks/useStoredCollection';
-import { computeScore, scoreTier, ROTULO_TIER } from '../../lib/calculations';
+import { computeScore, scoreTier } from '../../lib/calculations';
 import { nomeRisco, plural } from '../../lib/portfolioLabels';
 import {
   acoesPorRisco, donoDoRisco, faltamDadosDosRiscos, filaDeDecisao, hojeISO, riscosMapeados,
   riscosMitigados, GRUPOS_FILA, type GrupoFila, type RiscoComTratamento,
 } from '../../lib/portfolioMetrics';
-import { criticosDoGrupo, dicaDaFila, ROTULO_GRUPO, textoTratamento, tituloDaFila } from '../../lib/filaRiscosUi';
+import {
+  criticosDoGrupo, dicaDaFila, formaDoTratamento, ROTULO_GRUPO, textoTratamento, tituloDaFila,
+} from '../../lib/filaRiscosUi';
 import { julgar } from '../../lib/portfolioUi';
 import { Kpi, KpiRow } from '../common/Kpi';
 import { Insight } from '../common/Insight';
@@ -15,6 +17,8 @@ import { EmptyState } from '../common/EmptyState';
 import { FaixaGrupo, type CorFaixa } from '../common/FaixaGrupo';
 import { FaltamDados } from '../common/FaltamDados';
 import { useConfirmacao } from '../common/Confirmacao';
+import { Criticidade } from '../common/Criticidade';
+import { EstadoTarefa } from '../common/EstadoTarefa';
 
 /** Aba do modal do risco em que cada ação da linha cai. */
 export type AbaRisco = 'resumo' | 'tratamento';
@@ -51,22 +55,6 @@ const COR_GRUPO: Record<GrupoFila, CorFaixa> = {
 const LINHAS_VISIVEIS = 5;
 /** Os dois grupos que pedem decisão agora abrem expandidos; o resto é consulta. */
 const ABERTOS_DE_INICIO: readonly GrupoFila[] = ['pronto_fechar', 'sem_tratamento'];
-const TIER_NIVEL = { baixo: 1, medio: 2, alto: 3, critico: 4, null: 0 } as const;
-
-/** Criticidade: quatro barras e a palavra, nunca só a cor. */
-function Criticidade({ score }: { score: number | null }) {
-  const tier = scoreTier(score);
-  const nivel = TIER_NIVEL[tier];
-  return (
-    <span className="fila-crit" data-tier={tier}>
-      <span className="fila-crit-barras" aria-hidden="true">
-        {[1, 2, 3, 4].map(n => <i key={n} data-on={n <= nivel ? 'true' : undefined} />)}
-      </span>
-      <span>{ROTULO_TIER[tier]}</span>
-      <span className="tabular fila-crit-nota">{score}</span>
-    </span>
-  );
-}
 
 export function FilaRiscos({
   records, acoes, iniciativas, pessoas, saveStatus, onAtualizarRisco, onAbrirRisco,
@@ -187,6 +175,8 @@ export function FilaRiscos({
     const score = computeScore(r);
     const dono = donoDoRisco(r, porRisco.get(r.id) ?? [], nomePorId);
     const nome = nomeRisco(r);
+    const forma = formaDoTratamento(t);
+    const tratamento = textoTratamento(t, iniciativas);
     return (
       <li key={r.id} className="fila-linha" data-grupo={g}>
         <div className="fila-risco">
@@ -196,9 +186,11 @@ export function FilaRiscos({
         <div className="fila-celula" data-rotulo="Criticidade">
           {score == null
             ? <button type="button" className="nao-preenchido" onClick={() => onAbrirRisco(r.id, 'resumo')}>dar nota P × I</button>
-            : <Criticidade score={score} />}
+            : <Criticidade tier={scoreTier(score)} valor={score} />}
         </div>
-        <div className="fila-celula" data-rotulo="Tratamento">{textoTratamento(t, iniciativas)}</div>
+        <div className="fila-celula" data-rotulo="Tratamento">
+          {forma ? <EstadoTarefa estado={forma} rotulo={tratamento} /> : tratamento}
+        </div>
         <div className="fila-celula" data-rotulo="Dono">
           {dono ?? <button type="button" className="nao-preenchido" onClick={() => onAbrirRisco(r.id, 'resumo')}>definir</button>}
         </div>

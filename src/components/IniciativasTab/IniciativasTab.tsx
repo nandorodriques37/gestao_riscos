@@ -381,7 +381,6 @@ export function IniciativasTab({
 
       {!selecionada && iniciativas.length > 0 && (
         <FaltamDados
-          titulo="Para a matriz separar melhor"
           itens={faltamDadosDasIniciativas({ iniciativas, marcos }).map(f => ({
             rotulo: f.rotulo, feitos: f.feitos, total: f.total,
           }))}

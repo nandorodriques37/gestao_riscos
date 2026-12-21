@@ -1,6 +1,6 @@
-/* Fila de decisão dos riscos (aba Riscos › Fila) e os dois blocos finos que
-   ela usa: a faixa de grupo e o painel "Faltam dados". Só estrutura — cor,
-   raio e tipografia vêm dos tokens; a identidade visual é das folhas donas. */
+/* Fila de decisão dos riscos (aba Riscos › Fila) e a aba Pessoas. Só estrutura:
+   cor, raio e tipografia vêm dos tokens. A faixa de grupo, a criticidade e o
+   painel "Faltam dados" são primitivos, desenhados só em primitives.css. */
 
 .fila-layout {
   display: grid;
@@ -13,12 +13,15 @@
 .fila-cabecalho-colunas,
 .fila-linha {
   display: grid;
-  grid-template-columns: minmax(0, 2.6fr) minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  /* A última coluna tem largura fixa, a do maior botão: em `auto` cada linha
+     media o próprio, e nenhuma coluna caía sob o seu título. */
+  grid-template-columns: minmax(0, 2.6fr) minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1fr) 148px;
   gap: var(--sp-3);
   align-items: center;
 }
 .fila-cabecalho-colunas {
-  padding: 0 var(--sp-4);
+  /* Mais 1px de cada lado: a borda do cartão, que recua as linhas. */
+  padding: 0 calc(var(--sp-4) + 1px);
   color: var(--ink-3);
   font-size: var(--fs-xs);
   text-transform: uppercase;
@@ -26,51 +29,23 @@
 }
 
 .fila-grupo { background: var(--bg-surface); border: 1px solid var(--line-hairline); border-radius: var(--r-card); overflow: hidden; }
+/* A faixa é o topo do cartão do grupo: a borda e o raio são os dele. */
+.fila-grupo > .faixa-grupo { border-width: 0 0 0 4px; border-radius: 0; }
 .fila-lista { list-style: none; margin: 0; padding: 0; }
 .fila-linha { padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line-hairline); }
 .fila-risco { display: grid; gap: var(--sp-1); min-width: 0; }
 .fila-risco-nome { text-align: left; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .fila-risco-area { color: var(--ink-3); font-size: var(--fs-xs); }
 .fila-celula { color: var(--ink-1); font-size: var(--fs-sm); min-width: 0; }
-.fila-acao { display: flex; justify-content: flex-end; min-width: 8rem; }
+.fila-celula .estado-tarefa { white-space: normal; }
+.fila-acao { display: flex; justify-content: flex-end; }
+.fila-acao .btn { white-space: nowrap; }
 .fila-data { color: var(--ink-3); font-size: var(--fs-xs); }
 .fila-erro { grid-column: 1 / -1; color: var(--alerta-texto); font-size: var(--fs-sm); }
 .fila-mais { padding: var(--sp-3) var(--sp-4); color: var(--ink-3); font-size: var(--fs-sm); border-top: 1px solid var(--line-hairline); }
 .fila-aviso { padding: var(--sp-3) var(--sp-4); border-radius: var(--r-control); background: var(--brand-soft); color: var(--brand-text); font-size: var(--fs-sm); }
 .fila-encerrados { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
 .fila-lista-confirma { margin: var(--sp-2) 0 0; padding-left: var(--sp-5); }
-
-/* Criticidade: quatro barras e a palavra — nunca só a cor. */
-.fila-crit { display: inline-flex; align-items: center; gap: var(--sp-2); }
-.fila-crit-barras { display: inline-flex; gap: var(--viz-gap); align-items: flex-end; }
-.fila-crit-barras i { display: block; width: var(--sp-1); height: var(--sp-3); border-radius: var(--r-xs); background: var(--line-strong); }
-.fila-crit[data-tier='baixo'] { --c: var(--tier-baixo); }
-.fila-crit[data-tier='medio'] { --c: var(--tier-medio); }
-.fila-crit[data-tier='alto'] { --c: var(--tier-alto); }
-.fila-crit[data-tier='critico'] { --c: var(--tier-critico); }
-.fila-crit-barras i[data-on='true'] { background: var(--c); }
-.fila-crit-nota { color: var(--ink-3); }
-
-/* Faixa de grupo. Quebra no celular: o título nunca vira coluna de letras. */
-.faixa-grupo {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3);
-  padding: var(--sp-3) var(--sp-4);
-  border-left: var(--sp-1) solid var(--faixa-cor, var(--brand));
-  background: var(--bg-sunken);
-}
-.faixa-grupo-titulo { font-family: var(--font-display); font-weight: var(--fw-bold); color: var(--ink-1); min-width: 0; flex: 1 1 auto; }
-.faixa-grupo-contagem { color: var(--ink-3); font-size: var(--fs-sm); }
-.faixa-grupo-direita { margin-left: auto; display: inline-flex; gap: var(--sp-2); }
-
-/* Painel "Faltam dados" (versão mínima). */
-.faltam-dados { background: var(--bg-surface); border: 1px solid var(--line-hairline); border-radius: var(--r-card); padding: var(--sp-4); display: grid; gap: var(--sp-3); }
-.faltam-dados-titulo { font-weight: var(--fw-bold); color: var(--ink-1); }
-.faltam-dados-ajuda { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
-.faltam-dados-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
-.faltam-dados-item { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); }
-.faltam-dados-rotulo { flex: 1; min-width: 0; color: var(--ink-1); }
-.faltam-dados-valor { color: var(--ink-2); }
-.faltam-dados-ir { border: 0; background: none; color: var(--brand-text); cursor: pointer; min-width: var(--tap-min); }
 
 @media (max-width: 960px) {
   .fila-layout { grid-template-columns: minmax(0, 1fr); }
@@ -79,8 +54,12 @@
 @media (max-width: 760px) {
   .fila-cabecalho-colunas { display: none; }
   .fila-linha { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
-  .fila-celula::before { content: attr(data-rotulo) ': '; color: var(--ink-3); }
+  .fila-celula { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); }
+  .fila-celula::before { content: attr(data-rotulo) ':'; color: var(--ink-3); }
   .fila-acao { justify-content: flex-start; }
+  /* O botão do grupo desce para a linha de baixo: ao lado, ele espremia o
+     nome até virar uma coluna de letras. */
+  .fila-grupo > .faixa-grupo { flex-wrap: wrap; }
 }
 
 /* ------------------------------------------------------------------ */
@@ -98,9 +77,12 @@
 .concentracao-fatia[data-posicao='0'], .concentracao-legenda li[data-posicao='0'] { --c: var(--brand); }
 .concentracao-fatia[data-posicao='1'], .concentracao-legenda li[data-posicao='1'] { --c: var(--ink-2); }
 .concentracao-fatia[data-posicao='2'], .concentracao-legenda li[data-posicao='2'] { --c: var(--ink-3); }
-.concentracao-fatia[data-posicao='3'], .concentracao-legenda li[data-posicao='3'] { --c: var(--ink-4); }
-.concentracao-fatia[data-posicao='4'], .concentracao-legenda li[data-posicao='4'] { --c: var(--line-strong); }
-.concentracao-fatia[data-posicao='5'], .concentracao-legenda li[data-posicao='5'] { --c: var(--line-border); }
+.concentracao-fatia[data-posicao='3'], .concentracao-legenda li[data-posicao='3'] { --c: var(--tier-null); }
+.concentracao-fatia[data-posicao='3'] { color: var(--on-tier-null); }
+.concentracao-fatia[data-posicao='4'], .concentracao-legenda li[data-posicao='4'] { --c: var(--line-border); }
+.concentracao-fatia[data-posicao='4'] { color: var(--ink-1); }
+.concentracao-fatia[data-posicao='5'], .concentracao-legenda li[data-posicao='5'] { --c: var(--line-hairline); }
+.concentracao-fatia[data-posicao='5'] { color: var(--ink-1); }
 /* Sem dono é lacuna, não pessoa: contorno tracejado em vez de preenchimento. */
 .concentracao-fatia[data-sem-dono] { background: transparent; border: 1px dashed var(--ink-3); color: var(--ink-2); }
 .concentracao-legenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); color: var(--ink-1); }

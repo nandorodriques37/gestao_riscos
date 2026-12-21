@@ -288,7 +288,7 @@ tbody tr:last-child td {
   place-items: center;
   border: none;
   background: transparent;
-  color: var(--ink-4);
+  color: var(--ink-3);
   border-radius: var(--r-xs);
   font-size: var(--fs-md);
   line-height: 1;
@@ -314,7 +314,7 @@ tbody tr:last-child td {
   border: 1px solid var(--line-strong);
   border-radius: var(--r-full);
   background: transparent;
-  color: var(--ink-4);
+  color: var(--ink-3);
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
@@ -384,7 +384,7 @@ tbody tr:last-child td {
   font-weight: var(--fw-semibold);
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .risk-card-risco {

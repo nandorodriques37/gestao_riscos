@@ -58,7 +58,7 @@
 .trilha .trilha-marco[data-forma='previsto'] { background: var(--surface-1); border: 2px solid var(--ink-3); color: var(--ink-2); }
 .trilha .trilha-marco[data-forma='atrasado'] { background: var(--alerta-fundo); border: 2px solid var(--alerta); color: var(--alerta-texto); }
 .trilha .trilha-marco[data-forma='atrasado']::after { content: '▲'; position: absolute; top: -9px; right: -7px; font-size: var(--fs-2xs); line-height: 1; color: var(--alerta); }
-.trilha .trilha-marco[data-forma='cancelado'] { border-radius: var(--r-xs); }
+.trilha .trilha-marco[data-forma='cancelado'] { background: var(--surface-2); border: 2px dashed var(--line-strong); color: var(--ink-3); }
 .trilha .trilha-fantasma { border-radius: var(--r-xs); }
 .trilha-legenda-fantasma { border-radius: var(--r-xs); }
 .marcos-tabela .marco-num { border-radius: var(--r-xs); }
@@ -66,10 +66,10 @@
 .marcos-tabela .marco-num[data-forma='em_curso'] { background: var(--brand-soft); border: 2px solid var(--brand-text); color: var(--brand-text); }
 .marcos-tabela .marco-num[data-forma='previsto'] { background: none; border: 2px solid var(--ink-3); color: var(--ink-2); }
 .marcos-tabela .marco-num[data-forma='atrasado'] { background: var(--alerta-fundo); border: 2px solid var(--alerta); color: var(--alerta-texto); }
-.marcos-tabela .marco-num[data-forma='cancelado'] { background: none; border: 2px dashed var(--ink-4); color: var(--ink-4); }
+.marcos-tabela .marco-num[data-forma='cancelado'] { background: none; border: 2px dashed var(--ink-4); color: var(--ink-3); }
 .prio { display: inline-flex; align-items: baseline; gap: 2px; }
 .prio-num { font-size: var(--fs-md); font-weight: var(--fw-heavy); color: var(--ink-1); }
-.prio-escala { font-size: var(--fs-2xs); color: var(--ink-4); }
+.prio-escala { font-size: var(--fs-2xs); color: var(--ink-3); }
 .ini-row-arrow { width: var(--control-h); height: var(--control-h); border: 0; border-radius: var(--r-control); background: transparent; color: var(--ink-3); font-size: var(--fs-xl); cursor: pointer; }
 .ini-assign { font-size: var(--fs-xs); }
 .ini-back-bar { display: flex; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-5); flex-wrap: wrap; }

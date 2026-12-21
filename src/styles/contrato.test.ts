@@ -1,0 +1,163 @@
+// As regras do CLAUDE.md que o CSS já quebrou uma vez, lidas do próprio CSS.
+import { describe, expect, it } from 'vitest';
+
+const folhas = import.meta.glob<string>(
+  ['./*.css', '../components/**/*.css'], { query: '?raw', import: 'default', eager: true },
+);
+
+interface Regra { folha: string; seletor: string; corpo: string }
+
+const regras: Regra[] = Object.entries(folhas).flatMap(([caminho, css]) => {
+  const limpo = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  return [...limpo.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({
+    folha: caminho.replace('./', ''), seletor: m[1].trim().replace(/\s+/g, ' '), corpo: m[2],
+  }));
+});
+
+type Rgb = [number, number, number];
+const tokens = Object.fromEntries(
+  [...folhas['./tokens.css'].matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]),
+);
+/** Resolve o token num tema: segue `var()` e escolhe o lado do `light-dark()`. */
+function cor(nome: string, tema: 0 | 1): Rgb {
+  const v = tokens[nome];
+  const alias = /^var\((--[\w-]+)\)$/.exec(v);
+  if (alias) return cor(alias[1], tema);
+  const lado = /^light-dark\(\s*(#\w{6})\s*,\s*(#\w{6})\s*\)$/.exec(v)?.[tema + 1] ?? /^#\w{6}$/.exec(v)?.[0];
+  if (!lado) throw new Error(`${nome} não é cor: ${v}`);
+  return [1, 3, 5].map(i => parseInt(lado.slice(i, i + 2), 16)) as Rgb;
+}
+const linear = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+const lum = (c: Rgb) => 0.2126 * linear(c[0]) + 0.7152 * linear(c[1]) + 0.0722 * linear(c[2]);
+function contraste(a: Rgb, b: Rgb): number {
+  const [alto, baixo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (alto + 0.05) / (baixo + 0.05);
+}
+/** Aproxima o `color-mix` em sRGB: em tinta de até 24% a diferença para oklab não passa de 0,1. */
+const tingir = (c: Rgb, base: Rgb, parte: number) => c.map((v, i) => v * parte + base[i] * (1 - parte)) as Rgb;
+const TEMAS = [['claro', 0], ['escuro', 1]] as const;
+/** O token que a regra dá a uma propriedade: `ler(corpo, 'color')` → `--ink-1`. */
+const ler = (corpo: string, prop: string) => new RegExp(`(?:^|[;\\s])${prop}:\\s*var\\((--[\\w-]+)\\)`).exec(corpo)?.[1];
+const corpoDe = (seletor: string) => regras.filter(r => r.seletor.split(',').some(x => x.trim() === seletor)).map(r => r.corpo).join(';');
+
+describe('o cinza mais claro não escreve texto', () => {
+  /** Seta decorativa de 21px entre os elos: a palavra está nos vizinhos. */
+  const DECORATIVOS = ['.cadeia-seta'];
+
+  it('--ink-4 como cor de texto só em controle desabilitado', () => {
+    const fora = regras
+      .filter(r => /(^|;)\s*color:\s*var\(--(ink-4|ink-subtle|viz-axis)\)/.test(r.corpo))
+      .filter(r => !r.seletor.includes(':disabled') && !DECORATIVOS.includes(r.seletor))
+      .map(r => `${r.folha}: ${r.seletor}`);
+    expect(fora).toEqual([]);
+  });
+});
+
+describe('um primitivo por papel', () => {
+  it('a faixa de grupo e o "Faltam dados" são desenhados só em primitives.css', () => {
+    const copias = regras
+      .filter(r => r.folha !== 'primitives.css')
+      .filter(r => r.seletor.split(',').some(s => /^\.(faixa-grupo|faltam-dados)[\w-]*$/.test(s.trim())))
+      .map(r => `${r.folha}: ${r.seletor}`);
+    expect(copias).toEqual([]);
+  });
+
+  it('o tile de KPI é desenhado só em layout.css e, no celular, em responsive.css', () => {
+    // base.css entra pelo algarismo tabular, que é uma regra só para toda cifra.
+    const copias = regras
+      .filter(r => !['layout.css', 'responsive.css', 'base.css'].includes(r.folha) && /\.kpi-(strip|card|body|value|label)\b/.test(r.seletor))
+      .map(r => `${r.folha}: ${r.seletor}`);
+    expect(copias).toEqual([]);
+  });
+});
+
+describe('contraste do texto, calculado dos tokens', () => {
+  it.each(TEMAS)('tinta 1, 2 e 3 sobre os três planos, no %s', (_nome, tema) => {
+    for (const tinta of ['--ink-1', '--ink-2', '--ink-3']) {
+      for (const plano of ['--surface-0', '--surface-1', '--surface-2']) {
+        expect(contraste(cor(tinta, tema), cor(plano, tema)), `${tinta} sobre ${plano}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it.each(TEMAS)('o número sobre a faixa de criticidade cheia, no %s', (_nome, tema) => {
+    for (const t of ['baixo', 'medio', 'alto', 'critico', 'null']) {
+      expect(contraste(cor(`--on-tier-${t}`, tema), cor(`--tier-${t}`, tema)), t).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it.each(TEMAS)('a palavra da etiqueta sobre o próprio fundo tingido, no %s', (_nome, tema) => {
+    for (const b of ['atencao', 'ok', 'risco']) {
+      const c = cor(`--badge-${b}`, tema);
+      expect(contraste(c, tingir(c, cor('--bg-surface', tema), 0.13)), b).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it.each(TEMAS)('a marca lateral aparece sobre o cartão e a faixa, no %s', (_nome, tema) => {
+    for (const marca of ['--brand-core', '--alerta', '--camada-objetivo', '--camada-iniciativa', '--camada-risco', '--camada-trabalho']) {
+      for (const plano of ['--surface-1', '--surface-2']) {
+        expect(contraste(cor(marca, tema), cor(plano, tema)), `${marca} sobre ${plano}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it.each(TEMAS)('a pontuação escrita na célula do mapa de calor, no %s', (_nome, tema) => {
+    const tinta = ler(corpoDe('.heatmap-score'), 'color')!;
+    for (const t of ['baixo', 'medio', 'alto', 'critico']) {
+      const celula = tingir(cor(`--tier-${t}`, tema), cor('--bg-surface', tema), 0.24);
+      expect(contraste(cor(tinta, tema), celula), t).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('sobre a faixa cheia, a tinta é a da faixa', () => {
+  // Branco sobre o roxo claro do "baixo" media 1,9:1: a tinta muda de lado no meio da escala.
+  it('toda marca preenchida com --tier-* declara o --on-tier-* do mesmo degrau', () => {
+    const errados = regras
+      .filter(r => /^\.(ranked-item-num|matrix-bubble|stack-seg)\b/.test(r.seletor))
+      .flatMap(r => {
+        const faixa = /--c:\s*var\(--tier-(\w+)\)/.exec(r.corpo)?.[1];
+        return faixa && !new RegExp(`(color|--on-c):\\s*var\\(--on-tier-${faixa}\\)`).test(r.corpo) ? [r.seletor] : [];
+      });
+    expect(errados).toEqual([]);
+  });
+});
+
+describe('a escala de criticidade só veste criticidade', () => {
+  // Já foi semáforo; virou uma cor só. Quem a usava para dizer "melhorou",
+  // "atrasou" ou "passou do teto" ficou roxo, sem sentido e sem contraste.
+  it('--tier-baixo a --tier-critico só em seletor da própria faixa', () => {
+    const errados = regras
+      .filter(r => /var\(--tier-(baixo|medio|alto|critico)\)/.test(r.corpo) && !/data-(tier|serie)=/.test(r.seletor))
+      .map(r => r.seletor);
+    expect(errados).toEqual([]);
+  });
+
+  it('a cor da faixa é de marca gráfica, nunca do texto', () => {
+    const comFaixa = new Set(regras
+      .filter(r => /--c:\s*var\(--tier-(baixo|medio|alto|critico)\)/.test(r.corpo))
+      .flatMap(r => r.seletor.split(',').map(x => /^\.[\w-]+/.exec(x.trim())?.[0] ?? '')));
+    const errados = regras
+      .filter(r => /(^|[;{\s])color:\s*var\(--c\b/.test(r.corpo) && comFaixa.has(/^\.[\w-]+/.exec(r.seletor)?.[0] ?? ''))
+      .map(r => r.seletor);
+    expect(errados).toEqual([]);
+  });
+});
+
+describe('o número se lê sobre o próprio fundo', () => {
+  it.each(TEMAS)('em toda fatia de quem é dono das iniciativas, no %s', (_nome, tema) => {
+    for (const n of [0, 1, 2, 3, 4, 5]) {
+      const degrau = corpoDe(`.concentracao-fatia[data-posicao='${n}']`);
+      const fundo = ler(degrau, '--c')!;
+      const tinta = ler(degrau, 'color') ?? ler(corpoDe('.concentracao-fatia'), 'color')!;
+      expect(contraste(cor(tinta, tema), cor(fundo, tema)), `fatia ${n}: ${tinta} sobre ${fundo}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it.each(TEMAS)('na contagem do trilho, ativa ou não, no %s', (_nome, tema) => {
+    const parado = ler(corpoDe('.nav-rail .rail-item-count'), 'color')!;
+    const ativo = ler(corpoDe(".nav-rail .rail-item[data-ativo='true'] .rail-item-count:not([data-alarme])"), 'color') ?? parado;
+    expect(contraste(cor(parado, tema), cor('--rail-bg', tema)), 'parado').toBeGreaterThanOrEqual(4.5);
+    expect(contraste(cor(ativo, tema), cor('--rail-ativo', tema)), 'ativo').toBeGreaterThanOrEqual(4.5);
+  });
+});

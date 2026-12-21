@@ -36,3 +36,11 @@ it('aceita título e apoio próprios', () => {
   expect(screen.getByRole('heading', { name: 'O que falta' })).toBeTruthy();
   expect(screen.getByText('Preencha para medir.')).toBeTruthy();
 });
+
+it('só promete que a linha leva a quem preenche quando alguma linha leva', () => {
+  const { unmount } = render(<FaltamDados itens={[{ rotulo: 'Marco com data', feitos: 3, total: 90 }]} />);
+  expect(screen.getByRole('complementary').textContent).not.toContain('leva a quem preenche');
+  unmount();
+  render(<FaltamDados itens={[{ rotulo: 'Marco com data', feitos: 3, total: 90, onAbrir: vi.fn() }]} />);
+  expect(screen.getByRole('complementary').textContent).toContain('Cada linha leva a quem preenche.');
+});

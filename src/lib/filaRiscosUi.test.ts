@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { AcaoRisco, RiskRecord } from '../types';
 import { filaDeDecisao } from './portfolioMetrics';
-import { achadoDoTratamento, criticosDoGrupo, dicaDaFila, textoTratamento, tituloDaFila } from './filaRiscosUi';
+import { achadoDoTratamento, criticosDoGrupo, dicaDaFila, formaDoTratamento, textoTratamento, tituloDaFila } from './filaRiscosUi';
 
 let seq = 0;
 type R = RiskRecord & { id: string };
@@ -26,6 +26,22 @@ describe('textoTratamento', () => {
     ]).em_tratamento[0], [])).toBe('1 de 3 ações');
     const aceito = risco({ resposta: 'Aceitar' });
     expect(textoTratamento(filaDeDecisao([aceito], [], []).grupos.aceito[0], [])).toBe('risco aceito');
+  });
+});
+
+describe('formaDoTratamento', () => {
+  it('sem ação alerta, em curso é meio círculo, entregue é o check', () => {
+    const r = risco();
+    const t = (as: AcaoRisco[], rr: R = r) => filaDeDecisao([rr], as, []).grupos;
+    expect(formaDoTratamento(t([]).sem_tratamento[0])).toBe('atrasada');
+    expect(formaDoTratamento(t([acao({ risco_id: r.id })]).em_tratamento[0])).toBe('em_andamento');
+    expect(formaDoTratamento(t([acao({ risco_id: r.id, status: 'concluida' })]).pronto_fechar[0])).toBe('concluida');
+  });
+  it('risco aceito ou já mitigado sem ação não é alerta: fica sem forma', () => {
+    const aceito = risco({ resposta: 'Aceitar' });
+    expect(formaDoTratamento(filaDeDecisao([aceito], [], []).grupos.aceito[0])).toBeNull();
+    const mitigado = risco({ situacao: 'mitigado' });
+    expect(formaDoTratamento(filaDeDecisao([mitigado], [], []).grupos.mitigado[0])).toBeNull();
   });
 });
 

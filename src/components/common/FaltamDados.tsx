@@ -26,9 +26,9 @@ interface FaltamDadosProps {
   apoio?: ReactNode;
 }
 
-const APOIO_PADRAO = 'Sem estes campos, parte da tela não consegue medir. Cada linha leva a quem preenche.';
+const APOIO_PADRAO = 'Sem estes campos, parte da tela não consegue medir.';
 
-export function FaltamDados({ itens, titulo = 'Faltam dados', apoio = APOIO_PADRAO }: FaltamDadosProps) {
+export function FaltamDados({ itens, titulo = 'Faltam dados', apoio }: FaltamDadosProps) {
   // Linha completa não falta nada: sai. Sem linha nenhuma, o painel inteiro some
   // — "tudo preenchido" não precisa de cartão.
   const pendentes = itens.filter(i => i.feitos < i.total);
@@ -36,7 +36,9 @@ export function FaltamDados({ itens, titulo = 'Faltam dados', apoio = APOIO_PADR
   return (
     <aside className="faltam-dados" aria-label={titulo}>
       <h2 className="faltam-dados-titulo">{titulo}</h2>
-      <p className="faltam-dados-apoio">{apoio}</p>
+      <p className="faltam-dados-apoio">
+        {apoio ?? `${APOIO_PADRAO}${pendentes.some(i => i.onAbrir) ? ' Cada linha leva a quem preenche.' : ''}`}
+      </p>
       <ul className="faltam-dados-lista">
         {pendentes.map(i => {
           const conteudo = (

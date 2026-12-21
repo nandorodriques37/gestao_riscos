@@ -603,7 +603,7 @@ select.modal-input {
 }
 
 .anexo-tamanho {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .anexos-vazio {
@@ -779,7 +779,7 @@ select.modal-input {
   font-weight: var(--fw-medium);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .modal-vinculo-nome {
@@ -881,7 +881,7 @@ select.modal-input {
 .modal-field-hint {
   margin-top: var(--sp-1);
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 /* ============================================================================
@@ -954,7 +954,7 @@ select.modal-input {
 }
 
 .paleta-campo::placeholder {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .paleta-lista {

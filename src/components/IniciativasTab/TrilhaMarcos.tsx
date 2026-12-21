@@ -85,6 +85,8 @@ export function TrilhaMarcos({ marcos, hoje = new Date() }: TrilhaMarcosProps) {
         const forma = formaDoMarco(m, hojeStr, proximoId);
         const original = m.data_plano_original;
         const escorregou = original != null && original !== efetiva;
+        // Só o adiamento é alerta; o marco antecipado leva o mesmo traço, quieto.
+        const atrasou = original != null && efetiva > original ? true : undefined;
         const x = escalar(efetiva);
         const xOriginal = original ? escalar(original) : x;
 
@@ -94,6 +96,7 @@ export function TrilhaMarcos({ marcos, hoje = new Date() }: TrilhaMarcosProps) {
               <>
                 <div
                   className="trilha-slip"
+                  data-atrasou={atrasou}
                   style={{
                     left: `${Math.min(x, xOriginal)}%`,
                     width: `${Math.abs(x - xOriginal)}%`,
@@ -101,6 +104,7 @@ export function TrilhaMarcos({ marcos, hoje = new Date() }: TrilhaMarcosProps) {
                 />
                 <div
                   className="trilha-fantasma"
+                  data-atrasou={atrasou}
                   style={{ left: `${xOriginal}%` }}
                   title={`Prometido para ${formatarData(original)}`}
                 />

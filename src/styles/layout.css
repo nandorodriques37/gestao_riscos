@@ -399,23 +399,34 @@
   overflow: hidden;
 }
 
-/* Contagem fixa de colunas, quando a faixa tem um número redondo de tiles e
-   deixá-los se acomodarem sozinhos criaria uma órfã na segunda linha. */
+/* Contagem fixa de colunas. A quebra também é fixa: o auto-ajuste deixava um
+   tile sozinho na segunda linha e a vaga ao lado dele aparecia como um buraco
+   cinza, que é o filete de fundo. */
 .kpi-strip[data-colunas='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .kpi-strip[data-colunas='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .kpi-strip[data-colunas='5'] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 
-/* Cinco números de 34px não cabem lado a lado em notebook: abaixo disso a
-   contagem fixa cede e a faixa se acomoda sozinha. */
-@media (max-width: 1360px) {
-  .kpi-strip[data-colunas='4'],
-  .kpi-strip[data-colunas='5'] {
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  }
+/* Cinco números de 34px não cabem lado a lado em notebook: 3 + 2, que numa
+   grade de seis colunas fecham as duas linhas. */
+@media (min-width: 761px) and (max-width: 1360px) {
+  .kpi-strip[data-colunas='5'] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .kpi-strip[data-colunas='5'] > .kpi-card { grid-column: span 2; }
+  .kpi-strip[data-colunas='5'] > .kpi-card:nth-child(n + 4) { grid-column: span 3; }
 }
 
+/* Quatro mantêm a fileira até o rail recolher (1101px); abaixo disso, 2 × 2. */
+@media (max-width: 1100px) {
+  .kpi-strip[data-colunas='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Conteúdo sempre no topo: o tile que clica é um <button>, e botão centra o
+   conteúdo na vertical — cada número caía numa altura. */
 .kpi-card {
   --c: var(--ink-1);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
   position: relative;
   min-width: 0;
   min-height: 88px;
@@ -525,8 +536,17 @@
   cursor: pointer;
 }
 
-.kpi-strip > button.kpi-card:hover,
-.kpi-strip > .kpi-card[aria-pressed='true'] {
+@media (prefers-reduced-motion: no-preference) {
+  .kpi-strip > button.kpi-card {
+    transition: background var(--dur) var(--ease);
+  }
+}
+
+.kpi-strip > button.kpi-card:hover {
+  background: var(--bg-hover);
+}
+
+.kpi-strip > button.kpi-card[aria-pressed='true'] {
   background: var(--bg-selected);
 }
 
@@ -564,20 +584,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* Quatro tiles de uma linha mantêm a fileira até o rail recolher (1101px);
-   abaixo disso, 2×2 — o auto-ajuste fazia 3 + 1, com um tile sozinho. */
-@media (min-width: 1101px) {
-  .kpi-strip[data-linha][data-colunas='4'] {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 1100px) {
-  .kpi-strip[data-linha][data-colunas='4'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 /* No celular o apoio não cabe nem cortado ("prazo v…"): fica o número e o

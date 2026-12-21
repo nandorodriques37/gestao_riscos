@@ -30,6 +30,12 @@ it('abre detalhe exclusivo e volta preservando busca e foco', () => {
   expect(screen.queryByRole('button', { name: 'Rever pedidos' })).toBeNull();
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reformular BI de rupturas' }));
 });
+it('o painel de pendências não fala da matriz, que mora em outra tela, nem promete botão que não tem', () => {
+  render(<Harness />);
+  const painel = screen.getByRole('complementary', { name: 'Faltam dados' });
+  expect(within(painel).queryAllByRole('button')).toHaveLength(0);
+  expect(painel.textContent).not.toContain('leva a quem preenche');
+});
 it('busca respeita também o recorte vindo do painel', () => {
   render(<Harness recorte={new Set(['a'])} />);
   fireEvent.change(screen.getByRole('textbox', { name: 'Buscar iniciativas' }), { target: { value: 'pedidos' } });

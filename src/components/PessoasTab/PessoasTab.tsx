@@ -3,7 +3,7 @@ import type { Pessoa, StoredTask, Tab } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import {
   usoPorPessoa, wipPorDono, cargaPorPessoa, hojeISO, periodoDe, concentracaoDeIniciativas,
-  iniciativaAtiva,
+  iniciativaAtiva, LIMITE_WIP,
 } from '../../lib/portfolioMetrics';
 import { pessoasSemTrabalho, trabalhoDaPessoa } from '../../lib/pessoasCarga';
 import { chaveDoNome } from '../../lib/planoDeAcao';
@@ -403,8 +403,7 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
                         </td>
                         <td className="num" data-rotulo="Iniciativas">
                           {w?.acimaDoLimite ? (
-                            <span className="tier-chip" data-tier="alto" title={`${w.wip} em execução ao mesmo tempo`}>
-                              <span className="tier-dot" aria-hidden="true" />
+                            <span className="acima-do-limite" title={`${w.wip} em execução ao mesmo tempo; o limite é ${LIMITE_WIP}`}>
                               {nIni}
                             </span>
                           ) : nIni}

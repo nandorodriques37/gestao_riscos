@@ -134,7 +134,7 @@
 
 .lista-nota {
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   white-space: nowrap;
 }
 
@@ -168,7 +168,7 @@
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-2xs);
   font-weight: var(--fw-bold);
-  color: var(--ink-on-solid);
+  color: var(--on-c, var(--ink-on-solid));
   white-space: nowrap;
 }
 
@@ -190,7 +190,11 @@
    de saturação, indistinguíveis entre si: `--badge-amber` × `--badge-orange`
    mediam ΔE 4.1 em visão normal e 0.1 em deuteranopia. É também por isso que a
    composição da iniciativa agrupa "em execução" e "pausada" em "Ativas" em vez
-   de empilhá-las lado a lado. */
+   de empilhá-las lado a lado.
+
+   O TRATAMENTO do risco lê `--fila-*`, a cor do estado na Fila e na Análise:
+   verde fechou, roxo em curso, laranja sem ninguém. Série com fundo claro
+   declara também a tinta do número, em `--on-c`. */
 .stack-seg[data-serie='evitar_perda'],
 .serie-dot[data-serie='evitar_perda'] { --c: var(--brand-red); }
 .stack-seg[data-serie='criar_ganho'],
@@ -202,13 +206,13 @@
 .stack-seg[data-serie='oportunidade'],
 .serie-dot[data-serie='oportunidade'] { --c: var(--brand); }
 .stack-seg[data-serie='mitigado'],
-.serie-dot[data-serie='mitigado'] { --c: var(--tier-baixo); }
+.serie-dot[data-serie='mitigado'] { --c: var(--fila-mitigado); }
 .stack-seg[data-serie='aceito'],
-.serie-dot[data-serie='aceito'] { --c: var(--badge-neutro); }
+.serie-dot[data-serie='aceito'] { --c: var(--fila-aceito); }
 .stack-seg[data-serie='em_tratamento'],
-.serie-dot[data-serie='em_tratamento'] { --c: var(--tier-medio); }
+.serie-dot[data-serie='em_tratamento'] { --c: var(--fila-em_tratamento); }
 .stack-seg[data-serie='sem_tratamento'],
-.serie-dot[data-serie='sem_tratamento'] { --c: var(--tier-critico); }
+.serie-dot[data-serie='sem_tratamento'] { --c: var(--fila-sem_tratamento); }
 
 /* Objetivo: ativo → atingido → abandonado. */
 .stack-seg[data-serie='ativo'],
@@ -216,7 +220,7 @@
 .stack-seg[data-serie='atingido'],
 .serie-dot[data-serie='atingido'] { --c: var(--badge-ok); }
 .stack-seg[data-serie='abandonado'],
-.serie-dot[data-serie='abandonado'] { --c: var(--tier-null); }
+.serie-dot[data-serie='abandonado'] { --c: var(--tier-null); --on-c: var(--on-tier-null); }
 
 /* Iniciativa, agrupada: backlog → ativas → concluídas → canceladas. */
 .stack-seg[data-serie='backlog'],
@@ -226,7 +230,7 @@
 .stack-seg[data-serie='concluida'],
 .serie-dot[data-serie='concluida'] { --c: var(--badge-ok); }
 .stack-seg[data-serie='cancelada'],
-.serie-dot[data-serie='cancelada'] { --c: var(--tier-null); }
+.serie-dot[data-serie='cancelada'] { --c: var(--tier-null); --on-c: var(--on-tier-null); }
 
 /* Trabalho: a fazer → em andamento → concluída → cancelada. */
 .stack-seg[data-serie='a_fazer'],
@@ -234,17 +238,16 @@
 .stack-seg[data-serie='em_andamento'],
 .serie-dot[data-serie='em_andamento'] { --c: var(--badge-atencao); }
 
-/* Risco por criticidade. Os hex são regra de negócio e não mudam; a escada
-   semáforo não passa nos limites de daltonismo por matiz, e é por isso que a
-   legenda sempre carrega rótulo + número e a barra tem o vão de --viz-gap. */
+/* Risco por criticidade: uma cor em quatro intensidades (tokens.css). A legenda
+   sempre carrega rótulo + número, e a barra tem o vão de --viz-gap. */
 .stack-seg[data-serie='critico'],
-.serie-dot[data-serie='critico'] { --c: var(--tier-critico); }
+.serie-dot[data-serie='critico'] { --c: var(--tier-critico); --on-c: var(--on-tier-critico); }
 .stack-seg[data-serie='alto'],
-.serie-dot[data-serie='alto'] { --c: var(--tier-alto); }
+.serie-dot[data-serie='alto'] { --c: var(--tier-alto); --on-c: var(--on-tier-alto); }
 .stack-seg[data-serie='medio'],
-.serie-dot[data-serie='medio'] { --c: var(--tier-medio); }
+.serie-dot[data-serie='medio'] { --c: var(--tier-medio); --on-c: var(--on-tier-medio); }
 .stack-seg[data-serie='baixo'],
-.serie-dot[data-serie='baixo'] { --c: var(--tier-baixo); }
+.serie-dot[data-serie='baixo'] { --c: var(--tier-baixo); --on-c: var(--on-tier-baixo); }
 
 /* Impacto em jogo: o que as iniciativas ativas prometem e ainda não entregaram.
    Fica ao lado de `concluida` (o entregue), e preenchido seria lido como
@@ -300,7 +303,7 @@ button.lista-linha:focus-visible {
 }
 
 .carga-fill[data-acima='true'] {
-  background: var(--tier-critico);
+  background: var(--alerta);
 }
 
 .carga-limite {
@@ -691,7 +694,7 @@ button.objetivo-nome:hover {
 
 /* Travessão: não se aplica. Decorativo — é o degrau que --ink-4 pode ocupar. */
 .objetivo-travessao {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .objetivos-lista .meta-track {
@@ -738,10 +741,10 @@ button.objetivo-nome:hover {
   background: var(--c, var(--tier-null));
 }
 
-.ameaca-quadro[data-estado='neutralizado'] { --c: var(--tier-baixo); }
-.ameaca-quadro[data-estado='em_tratamento'] { --c: var(--tier-medio); }
-.ameaca-quadro[data-estado='sem_tratamento'] { --c: var(--tier-critico); }
-.ameaca-quadro[data-estado='aceito'] { --c: var(--badge-neutro); }
+.ameaca-quadro[data-estado='neutralizado'] { --c: var(--fila-mitigado); }
+.ameaca-quadro[data-estado='em_tratamento'] { --c: var(--fila-em_tratamento); }
+.ameaca-quadro[data-estado='sem_tratamento'] { --c: var(--fila-sem_tratamento); }
+.ameaca-quadro[data-estado='aceito'] { --c: var(--fila-aceito); }
 
 .ameaca-mais {
   margin-left: var(--sp-1);
@@ -918,7 +921,7 @@ button.objetivo-nome:hover {
 }
 
 .objetivo-det-valor.objetivo-travessao {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .objetivo-det-valor-vazio {
@@ -1225,8 +1228,8 @@ button.objetivo-nome:hover {
   color: var(--ink-3);
 }
 
-.tendencia[data-t='melhorou'] { color: var(--tier-baixo); }
-.tendencia[data-t='piorou'] { color: var(--tier-critico); }
+.tendencia[data-t='melhorou'] { color: var(--badge-ok); }
+.tendencia[data-t='piorou'] { color: var(--alerta-texto); }
 
 /* ≤1100px: a tendência é a coluna que sai — o detalhe a mostra em tamanho de
    leitura — e as três perguntas do detalhe empilham. */
@@ -1376,7 +1379,7 @@ button.objetivo-nome:hover {
 
 .ini-lista-conta {
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .ini-grupo-label {
@@ -1448,7 +1451,7 @@ button.objetivo-nome:hover {
   gap: var(--sp-2);
   margin-top: var(--sp-1);
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   flex-wrap: wrap;
 }
 
@@ -1501,7 +1504,7 @@ button.objetivo-nome:hover {
   flex: 1;
   min-width: 0;
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1622,7 +1625,7 @@ button.objetivo-nome:hover {
   font-weight: var(--fw-medium);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .fato-valor {
@@ -1652,7 +1655,7 @@ button.objetivo-nome:hover {
   font-weight: var(--fw-medium);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .stat-valor {
@@ -1668,9 +1671,8 @@ button.objetivo-nome:hover {
   border-color: color-mix(in oklab, var(--c, var(--brand)) 24%, transparent);
 }
 
-.stat[data-destaque='true'] .stat-label,
-.stat[data-destaque='true'] .stat-valor {
-  color: var(--c, var(--brand));
+.stat[data-destaque='true'] .stat-label {
+  color: var(--ink-2);
 }
 
 .stat[data-tier='baixo'] { --c: var(--tier-baixo); }
@@ -1705,7 +1707,7 @@ button.objetivo-nome:hover {
   top: 70px;
   transform: translateX(-50%);
   font-size: var(--fs-2xs);
-  color: var(--viz-axis);
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1739,30 +1741,8 @@ button.objetivo-nome:hover {
   color: var(--ink-3);
 }
 
-.trilha-marco[data-estado='entregue'] {
-  background: var(--tier-baixo);
-  color: var(--ink-on-solid);
-}
-
-.trilha-marco[data-estado='atrasado'] {
-  background: var(--surface-1);
-  border: 2px solid var(--tier-alto);
-  color: var(--tier-alto);
-}
-
-.trilha-marco[data-estado='previsto'] {
-  background: var(--surface-1);
-  border: 2px solid var(--brand);
-  color: var(--brand);
-}
-
-.trilha-marco[data-estado='cancelado'] {
-  background: var(--surface-2);
-  border: 2px dashed var(--line-strong);
-  color: var(--ink-4);
-}
-
-/* Fantasma do plano original e o traço que mede o escorregão. */
+/* Fantasma do plano original e o traço até onde o marco está. Laranja só
+   quando foi para depois (`data-atrasou`): antecipar não é alerta. */
 .trilha-fantasma {
   position: absolute;
   top: 53px;
@@ -1770,7 +1750,7 @@ button.objetivo-nome:hover {
   width: 12px;
   height: 12px;
   border-radius: var(--r-full);
-  border: 1.5px dashed var(--tier-alto);
+  border: 1.5px dashed var(--c, var(--ink-3));
   background: var(--surface-1);
   box-shadow: 0 0 0 2px var(--surface-1);
 }
@@ -1780,7 +1760,12 @@ button.objetivo-nome:hover {
   top: 52px;
   height: 2px;
   background: repeating-linear-gradient(
-    90deg, var(--tier-alto) 0 4px, transparent 4px 8px);
+    90deg, var(--c, var(--ink-3)) 0 4px, transparent 4px 8px);
+}
+
+.trilha-fantasma[data-atrasou],
+.trilha-slip[data-atrasou] {
+  --c: var(--alerta);
 }
 
 .trilha-hoje {
@@ -1810,7 +1795,7 @@ button.objetivo-nome:hover {
   border: 1px dashed var(--line-border);
   border-radius: var(--r-card);
   font-size: var(--fs-xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   text-align: center;
   padding: var(--sp-4);
 }
@@ -1826,7 +1811,7 @@ button.objetivo-nome:hover {
   width: 12px;
   height: 12px;
   border-radius: var(--r-full);
-  border: 1.5px dashed var(--tier-alto);
+  border: 1.5px dashed var(--ink-3);
   flex: none;
 }
 
@@ -1844,10 +1829,6 @@ button.objetivo-nome:hover {
   background: var(--surface-2);
   color: var(--ink-3);
 }
-
-.marco-num[data-estado='entregue'] { background: var(--tier-baixo); color: var(--ink-on-solid); }
-.marco-num[data-estado='atrasado'] { background: none; border: 2px solid var(--tier-alto); color: var(--tier-alto); }
-.marco-num[data-estado='previsto'] { background: none; border: 2px solid var(--brand); color: var(--brand); }
 
 /* Tabela leve — a de marcos e a de pessoas. Não é a tabela de dados do
    Registro, que tem coluna redimensionável, ordenação e cabeçalho sticky. */
@@ -1924,9 +1905,15 @@ button.objetivo-nome:hover {
   width: 72px;
 }
 
-/* Aviso de ficha repetida: borda em tom de atenção, sem cor nova. */
+/* Ficha repetida é pendência de cadastro, como o "Faltam dados". */
 .pessoas-duplicadas {
-  border-color: color-mix(in oklab, var(--tier-alto) 34%, transparent);
+  border-color: var(--faltam-borda);
+}
+
+/* Mais iniciativas em execução que o limite por pessoa. */
+.acima-do-limite {
+  font-weight: var(--fw-bold);
+  color: var(--alerta-texto);
 }
 
 .pessoas-nota {
@@ -1956,7 +1943,7 @@ button.objetivo-nome:hover {
 }
 
 .data-riscada {
-  color: var(--ink-4);
+  color: var(--ink-3);
   text-decoration: line-through;
 }
 
@@ -2043,7 +2030,7 @@ button.objetivo-nome:hover {
     font-weight: var(--fw-medium);
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--ink-4);
+    color: var(--ink-3);
   }
 
   /* Célula sem rótulo que não seja a primeira é a dos botões: ganha um filete
@@ -2176,7 +2163,7 @@ button.objetivo-nome:hover {
     font-weight: var(--fw-medium);
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--ink-4);
+    color: var(--ink-3);
   }
 }
 
@@ -2301,10 +2288,17 @@ button.objetivo-nome:hover {
   margin-top: var(--sp-3);
 }
 
+/* Dentro da grade quem afasta é o `gap`. A regra acima, de campo empilhado,
+   descia o segundo campo da linha 12px abaixo do primeiro. */
+.form-grid-2 > .form-campo,
+.form-grid-3 > .form-campo {
+  margin-top: 0;
+}
+
 .campo-ajuda {
   margin-top: var(--sp-1);
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   line-height: 1.45;
 }
 
@@ -2319,7 +2313,7 @@ button.objetivo-nome:hover {
 .campo-sufixo {
   flex: none;
   font-size: var(--fs-xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   white-space: nowrap;
 }
 
@@ -2344,15 +2338,22 @@ button.objetivo-nome:hover {
   background: var(--bg-hover);
 }
 
+/* Âmbar quando explica o que falta preencher; laranja quando algo falhou
+   (`role="alert"`). */
 .form-aviso {
   margin-top: var(--sp-3);
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-card);
-  background: color-mix(in oklab, var(--tier-alto) 10%, var(--surface-1));
-  border: 1px solid color-mix(in oklab, var(--tier-alto) 26%, transparent);
+  background: var(--faltam-fundo);
+  border: 1px solid var(--faltam-borda);
   font-size: var(--fs-xs);
   color: var(--ink-2);
   line-height: 1.5;
+}
+
+.form-aviso[role='alert'] {
+  background: var(--alerta-fundo);
+  border-color: var(--alerta-borda);
 }
 
 /* ---------- Impressão do Painel ----------
@@ -2453,7 +2454,7 @@ button.objetivo-nome:hover {
   font-weight: var(--fw-medium);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--ink-4);
+  color: var(--ink-3);
   border-bottom: 1px solid var(--line-border);
 }
 
@@ -2480,7 +2481,7 @@ button.objetivo-nome:hover {
 
 /* Zero fica recessivo: a célula vazia é informação, mas não é o dado. */
 .matriz td[data-vazio] {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .matriz .total {
@@ -2520,7 +2521,7 @@ button.objetivo-nome:hover {
 
 .historico-quando {
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   white-space: nowrap;
 }
 
@@ -2547,7 +2548,7 @@ button.objetivo-nome:hover {
   flex-wrap: wrap;
   margin-top: 2px;
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .historico-rotulo {
@@ -2755,6 +2756,7 @@ button.objetivo-nome:hover {
 
 .cadeia-sankey {
   margin-top: var(--sp-4);
+  container-type: inline-size;
 }
 
 .sankey {
@@ -2764,9 +2766,29 @@ button.objetivo-nome:hover {
   font-family: var(--font-sans);
 }
 
+/* O desenho encolhe com o cartão e o texto encolheria junto (9px a 1440px de
+   janela). O corpo sobe por degrau de largura para ficar em 12px ou mais na
+   tela; o número da coluna acompanha. */
+.sankey {
+  --sankey-corpo: 12px;
+  --sankey-cifra: 20px;
+}
+
+@container (max-width: 999px) {
+  .sankey { --sankey-corpo: 15px; --sankey-cifra: 24px; }
+}
+
+@container (max-width: 799px) {
+  .sankey { --sankey-corpo: 18px; --sankey-cifra: 26px; }
+}
+
+@container (max-width: 659px) {
+  .sankey { --sankey-corpo: 20px; --sankey-cifra: 28px; }
+}
+
 .sankey text {
   fill: var(--ink-2);
-  font-size: 12px;
+  font-size: var(--sankey-corpo);
   /* Halo de superfície: o texto atravessa faixa e toco sem perder leitura. */
   paint-order: stroke;
   stroke: var(--bg-surface);
@@ -2794,7 +2816,6 @@ button.objetivo-nome:hover {
 }
 
 .sankey-rotulo {
-  font-size: 12px;
   font-weight: var(--fw-bold);
   letter-spacing: var(--tracking-rotulo);
   text-transform: uppercase;
@@ -2807,8 +2828,8 @@ button.objetivo-nome:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.sankey-total {
-  font-size: 20px;
+.sankey .sankey-total {
+  font-size: var(--sankey-cifra);
   font-weight: var(--fw-heavy);
   letter-spacing: var(--tracking-tighter);
   fill: var(--ink-1);
@@ -2827,7 +2848,6 @@ button.objetivo-nome:hover {
 .sankey-faixa[data-camada='trabalho'] { fill: color-mix(in oklab, var(--camada-trabalho) 28%, transparent); }
 
 .sankey-n {
-  font-size: 13px;
   font-weight: var(--fw-bold);
   fill: var(--ink-1);
 }
@@ -2852,11 +2872,9 @@ button.objetivo-nome:hover {
   fill: var(--brand-red);
 }
 
-/* O rótulo do toco fica sobre o próprio toco, encostado no nó: o halo de
-   superfície o segura sobre qualquer preenchimento, e o vão entre colunas
-   fica livre para o número da faixa. */
+/* O rótulo do toco começa depois da ponta dele. O halo de superfície o segura
+   quando atravessa a faixa. */
 .sankey-solto-n {
-  font-size: 13px;
   font-weight: var(--fw-heavy);
   fill: var(--coral-texto);
 }
@@ -3089,7 +3107,7 @@ button.objetivo-nome:hover {
 .stack-seg[data-serie='conf_sem_leitura'],
 .serie-dot[data-serie='conf_sem_leitura'] { --c: var(--badge-neutro); }
 .stack-seg[data-serie='conf_vaga'],
-.serie-dot[data-serie='conf_vaga'] { --c: var(--tier-null); }
+.serie-dot[data-serie='conf_vaga'] { --c: var(--tier-null); --on-c: var(--on-tier-null); }
 
 .plano-confianca {
   display: flex;

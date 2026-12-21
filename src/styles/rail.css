@@ -276,6 +276,10 @@
   color: var(--rail-ink-3);
 }
 
+.nav-rail .rail-item[data-ativo='true'] .rail-item-count:not([data-alarme]) {
+  color: var(--rail-ink-2);
+}
+
 .nav-rail .rail-item-count[data-alarme] {
   background: var(--rail-alarme-bg);
   color: var(--rail-alarme-ink);
@@ -308,7 +312,7 @@
 }
 
 .rail-toggle {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .nav-rail .rail-toggle {
