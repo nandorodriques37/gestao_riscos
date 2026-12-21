@@ -228,14 +228,18 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   destino é `LACUNAS` (`src/lib/portfolioUi.ts`). `fluxoDaCadeia` é o que o
   Sankey desenha e **reusa** `cadeiaQuebrada` para as pontas soltas — um elo
   partido no desenho é a mesma lacuna da lista, com o mesmo número; o
-  componente `SankeyCadeia` não calcula nada. Régua de status e de faixa vem
-  de `normTaskStatus`/`scoreTier` — nunca reimplementada.
+  componente `SankeyCadeia` não calcula nada. **As lacunas não se sobrepõem:**
+  risco sem tratamento não entra também em `risco_sem_objetivo` — o mesmo risco
+  virava dois elos no total do Painel (64 onde havia 52). Régua de status e de
+  faixa vem de `normTaskStatus`/`scoreTier` — nunca reimplementada.
 - **Uma régua por pergunta:** "quantos riscos eu mapeei" conta linhas COM
   descrição, no Painel, no Registro, na Análise, no Rastro e nas lacunas de risco
   de `cadeiaQuebrada` (o Rastro listava as 62 linhas e dizia "38 sem tratamento"
   onde as outras diziam 20). "Criticidade crítica" é o score (P × I) acima de 14,
   na tabela e na Análise — a priorização é outra pergunta. Linha em branco é como se adiciona uma, não é risco — e
-  a lista de atenção não cobra tratamento dela. O nome das faixas sai de `ROTULO_TIER`
+  a lista de atenção não cobra tratamento dela. Exposição (`exposicaoResidual`),
+  prontos para fechar (`prontosParaFechar`) e completude do cadastro seguem a mesma
+  base, filtrada dentro da função. O nome das faixas sai de `ROTULO_TIER`
   (`calculations.ts`) — havia quatro cópias de "Crítico/Alto/Médio/Baixo".
 - **`useTasks` mora no `App`**, como `usePortfolio`: o Painel precisa contar
   tarefa e a aba Tarefas não está montada quando ele está. O quadro recebe o
@@ -554,6 +558,46 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
   recolher fica à direita. No escuro a escala de criticidade/priorização sobe
   em CLAREZA (baixo escuro, crítico claro) — é de propósito, não falta de cor.
 
+### Lote 1 da revisão de design (12/2026): número, destino e acabamento
+- **A Análise lê o plano de ação**, nunca `risk_records.status` (legado, vazio em
+  quase todo risco): o grupo de cada um é `grupoDaFila`, o mesmo da Fila de
+  decisão (`null` = encerrado), com nome em `ROTULO_GRUPO` e cor em `--fila-*`
+  por `data-grupo`. "Ações concluídas" é `andamentoDoTratamento`: ação dentro de
+  iniciativa só conta quando a iniciativa conclui. No heatmap, empate de
+  concentração fica com a célula de maior P × I.
+- **Destino certo:** `irPara(destino, recorte?, modo?)`. Recorte de risco só
+  existe na Tabela (`modoAoAbrirRiscos`), também quando chega pela URL ou pelo
+  Voltar; a faixa do recorte só aparece onde ele vale (`recorteNaTela`) e diz o
+  nome do elo. O botão da lacuna é `rotuloAbrir` ("Abrir os 12"), nunca o nome de
+  uma tela, e a lista vai da maior para a menor.
+- **"Comece por aqui" só recomenda o que está aberto** (Priorização mandava
+  começar por iniciativa concluída). A concluída segue no ranking, com a palavra;
+  no empate de prioridade vem antes quem custa menos (`compararPrioridade`). No
+  Painel a frase é `LACUNAS[].resolver` + a parte do total.
+- **Data do marco é `dataPlanoMarco`** (`lib/marcos.ts`): a atual ou, sem
+  replanejamento, a original. Toda conta passa por ela — "Faltam dados" olhava só
+  a atual e dizia 3 de 90 com os 90 datados.
+- **"Faltam dados" nomeia a base** quando ela não é a da tela ("Valor de impacto
+  das ativas", "Exposição em R$ dos abertos").
+- **Nota e média passam por `formatarNota`** (vírgula, até duas casas); número cru
+  no JSX sai com ponto.
+- **Um primitivo por papel, também na Fila:** `Criticidade` e `EstadoTarefa`
+  (`formaDoTratamento`), sem cópia local. A escala roxa só veste criticidade e
+  priorização: limite de WIP é `.acima-do-limite`; na trilha, só o marco ADIADO é
+  alerta (`data-atrasou`), o antecipado leva o mesmo traço, quieto.
+- **Cabeçalho diz a gravação em todas as abas** (`estadoDaSincronizacao`), Tarefas
+  inclusive; recusa já dispensada não é falha.
+- **Diálogos:** `window.prompt` também não existe mais (`NomeModal`). `ModalShell`
+  devolve o foco a quem abriu. O botão cheio é o que conclui ("Salvar e fechar").
+  Compacto guarda os quatro cantos no celular. O rótulo é "risco", não "registro".
+- **`.form-aviso` é âmbar** (falta ou cuidado) e fica laranja só com
+  `role="alert"` (erro). Menu que abre usa `.seta-menu`; grupo que recolhe, ▾/▸.
+  Campo que não cabe termina em reticências.
+- **O CSS tem teste** (`src/styles/contrato.test.ts`): contraste AA calculado dos
+  tokens nos dois temas, `--ink-4` fora de texto, KPI e faixa de grupo desenhados
+  num lugar só, escala de criticidade só em criticidade. Par novo de tinta e
+  fundo entra lá.
+
 ### Identidade Pague Menos (redesign de 10/2026 — superada pelo Atlas onde divergir)
 A tese: o app é um **registro de governança** — guarda decisões, cobra donos e
 mede promessa contra entrega — com a linguagem visual do sistema Pague Menos:
@@ -648,8 +692,8 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   o juízo em pílula ("Fora do prazo"): a barra colorida sozinha não diz nada.
 - **Faixa de insight** (`common/Insight.tsx`, `.insight`): uma frase calculada
   que fecha o visual dominante da tela — o que fazer primeiro, com o número. No
-  Painel fecha o Sankey; na Priorização, a matriz ("N iniciativas de alto
-  impacto e baixo esforço lideram a fila. Comece por X, com prioridade 8,00").
+  Painel fecha o Sankey; na Priorização, a matriz ("Comece por aqui: X,
+  com prioridade 6,25 e esforço 2").
   Uma por tela, no máximo; texto fixo nunca. O quadrante de alto impacto e
   baixo esforço continua se chamando **Ganho rápido** (não "Fazer agora") e é o
   único em azul na matriz.
@@ -701,9 +745,9 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
 - **Não existe mais `redesign.css`.** A identidade nova foi fundida nas folhas
   donas (tokens, base, primitives, layout, rail, table, kanban, charts, modal,
   portfolio, triagem, responsive); **não recriar uma camada final** sobre elas.
-  Exceção conhecida de hex fora de `tokens.css`: a seta do `<select>`
-  (`modal.css`) e a lupa do `.search-input` (`primitives.css`) são SVG em data-URI
-  e não trocam com o tema.
+  Exceção conhecida de hex fora de `tokens.css`: a lupa do `.search-input`
+  (`primitives.css`), SVG em data-URI que não troca com o tema. A seta do
+  `<select>` é o token `--seta-select`.
 - **Nenhum hex literal fora de `tokens.css`.** Nenhum espaçamento fora da escala
   `--sp-*`; nenhum tamanho de fonte fora de `--fs-*`. Altura de controle vem de
   `--control-h`, alvo de toque de `--tap-min`, corpo de campo de `--fs-field` —
@@ -876,9 +920,14 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   escala linear os objetivos viravam um fio de 10px; as partes dentro de uma
   coluna continuam proporcionais e todo número está escrito. Abaixo de 760px
   o desenho some e a fileira de elos (`.cadeia`) volta, por CSS — os dois ficam
-  no DOM. Na Priorização, as seis primeiras bolhas levam o nome escrito
-  embaixo (com supressão da que cairia sobre outro rótulo), hover cruzado com
-  a lista, rótulos de quadrante no canto em `--ink-3`, eixos com 1 e 5.
+  no DOM. O nome da ponta solta começa DEPOIS do toco e nunca encosta em outro
+  (`semEncostar`); o número da faixa pousa perto da coluna de chegada.
+- Na **matriz da Priorização**, as seis primeiras bolhas levam o nome, em seis
+  lugares possíveis (`rotulosQueCabem`): ele nunca cobre outro nome, outra
+  bolha nem o nome do quadrante — sem lugar, some e continua no hover. A margem
+  vertical é maior que a horizontal (`posicaoVertical`) para deixar livre a
+  faixa do nome dos quadrantes; o limite 2,5 continua a 50%. Gráfico com menos
+  de 500px (container query) não escreve nome nenhum. Hover cruzado com a lista.
 
 ## Idioma
 Toda a UI e cópia em **português (Brasil)**.
