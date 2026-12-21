@@ -134,17 +134,21 @@ const ROTULO_VAZIO: Partial<Record<ColunaPlanilha, string>> = {
 };
 
 /** Prazo filtra por faixa, não por data: 40 datas diferentes não ajudam ninguém. */
-const FAIXAS_PRAZO = ['atrasada', 'semana', 'adiante', 'sem', 'rotina'] as const;
+const FAIXAS_PRAZO = ['atrasada', 'semana', 'adiante', 'sem', 'rotina', 'encerrada'] as const;
 const ROTULO_PRAZO: Record<(typeof FAIXAS_PRAZO)[number], string> = {
   atrasada: 'Atrasada',
   semana: 'Vence em 7 dias',
   adiante: 'Mais adiante',
   sem: 'Sem prazo',
   rotina: 'Rotina',
+  encerrada: 'Encerrada',
 };
 
 function faixaDoPrazo(row: EnrichedTaskRow): (typeof FAIXAS_PRAZO)[number] {
   if (row.vinculo?.rotina || row.task.triagem === 'rotina') return 'rotina';
+  // Encerrada não atrasa nem vence (`buildTaskRows` zera os dois sinais):
+  // sem esta faixa, toda concluída com prazo cairia em "Mais adiante".
+  if (encerrada(row)) return 'encerrada';
   if (!row.task.prazo) return 'sem';
   if (row.atrasada) return 'atrasada';
   if (row.venceEmDias != null) return 'semana';

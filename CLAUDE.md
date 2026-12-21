@@ -445,7 +445,8 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     coluna** (`FiltroColuna`, painel por portal no `<body>`): valores com
     contagem, "só" e Limpar; nada marcado = todos, marcar o último volta a
     todos (`alternarValor`). Texto livre casa por `chaveDoNome`; Prazo filtra
-    por faixa (Atrasada, Vence em 7 dias, Mais adiante, Sem prazo, Rotina).
+    por faixa (Atrasada, Vence em 7 dias, Mais adiante, Sem prazo, Rotina,
+    Encerrada — encerrada não atrasa nem vence, e caía em "Mais adiante").
     Filtros e ordem em `useSessionState`. Valem SOBRE o recorte da aba
     (busca, situação, pessoas, KPIs): `linhasDaPlanilha(visibleRows, …)`, e a
     contagem e o **CSV da Planilha** (`planilhaParaCSV`, as onze colunas na

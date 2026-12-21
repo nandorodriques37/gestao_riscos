@@ -63,8 +63,17 @@ describe('filtro por coluna', () => {
 
   it('prazo filtra por faixa: atrasada, vence em 7 dias, adiante, sem prazo', () => {
     const op = opcoesDoFiltro(rows, 'prazo').map(o => o.rotulo);
-    expect(op).toEqual(['Atrasada', 'Mais adiante', 'Sem prazo']);
+    expect(op).toEqual(['Atrasada', 'Mais adiante', 'Sem prazo', 'Encerrada']);
     expect(ids(aplicarFiltros(rows, { prazo: ['atrasada'] }))).toEqual(['c']);
+  });
+
+  it('encerrada tem faixa própria, mesmo com prazo vencido ou na semana', () => {
+    const fechadas = buildTaskRows([
+      tarefa({ id: 'x', prazo: '2026-12-01', status: 'Concluída' }),
+      tarefa({ id: 'y', prazo: '2026-12-23', status: 'Cancelada' }),
+    ], { riscos: [], iniciativas: [], pessoas: PESSOAS, hoje: HOJE });
+    expect(fechadas.map(r => valorDoFiltro(r, 'prazo'))).toEqual(['encerrada', 'encerrada']);
+    expect(ids(aplicarFiltros(rows, { prazo: ['adiante'] }))).toEqual(['a', 'b']);
   });
 
   it('responsável: sem dono é um valor próprio', () => {
