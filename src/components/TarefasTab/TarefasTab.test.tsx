@@ -501,6 +501,17 @@ describe('Minha semana', () => {
     await screen.findByText('Sua semana: 3 tarefas, 1 atrasada');
   });
 
+  it('Planilha: a escolha fica gravada e a grade abre com as tarefas', async () => {
+    render(<Quadro autor="João Fernando" />);
+    await screen.findByText('Sua semana: 3 tarefas, 1 atrasada');
+    fireEvent.click(screen.getByRole('button', { name: 'Planilha' }));
+    expect(localStorage.getItem('riskMatrix.tasks.view.v2')).toBe('"planilha"');
+    const grade = await screen.findByRole('grid', { name: 'Tarefas em planilha' });
+    expect(within(grade).getByText('Plano de excessos')).toBeTruthy();
+    // Agrupar não existe na planilha: ela é plana.
+    expect(screen.queryByRole('combobox', { name: 'Agrupar a lista' })).toBeNull();
+  });
+
   it('quem escolhe Lista fica na Lista', async () => {
     render(<Quadro autor="João Fernando" />);
     await screen.findByText('Sua semana: 3 tarefas, 1 atrasada');

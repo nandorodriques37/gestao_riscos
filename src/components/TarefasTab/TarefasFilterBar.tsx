@@ -35,6 +35,7 @@ const VIEW_OPTIONS: { value: TaskView; label: string; title: string }[] = [
   { value: 'semana', label: 'Semana', title: 'Só o que é seu: Agora, atrasadas e o que vence em 7 dias' },
   { value: 'lista', label: 'Lista', title: 'Tabela com todas as colunas' },
   { value: 'kanban', label: 'Quadro', title: 'Quadro com colunas arrastáveis' },
+  { value: 'planilha', label: 'Planilha', title: 'Uma linha por tarefa, todas as colunas, edição na célula' },
 ];
 
 interface AlternarVistaProps {
@@ -171,7 +172,7 @@ export function TarefasFilterBar({
               </button>
             </>
           ) : (
-            <> · clique {view === 'kanban' ? 'em um card' : 'em uma linha'} para editar</>
+            <> · clique {view === 'kanban' ? 'em um card' : view === 'planilha' ? 'numa célula' : 'em uma linha'} para editar</>
           )}
         </div>
       }
@@ -210,7 +211,7 @@ export function TarefasFilterBar({
           <option value="responsavel">Agrupar por responsável</option>
           <option value="frente">Agrupar por frente</option>
         </select>
-      ) : (
+      ) : view === 'planilha' ? null : (
         <select
           className="select-filter"
           value={listGroupBy}

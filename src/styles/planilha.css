@@ -1,0 +1,418 @@
+/* ============================================================================
+   Modo Planilha da aba Tarefas (`TarefasPlanilha`).
+
+   Uma grade de verdade: linhas de grade nas duas direções, cabeçalho e coluna
+   Tarefa fixos, a grade rola dentro de si nos dois sentidos — no celular
+   também (sem cartões: quem escolhe a Planilha quer as colunas). Texto longo
+   quebra e corta em três linhas; a célula em edição mostra tudo.
+   ========================================================================= */
+
+.planilha {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.planilha-grade {
+  --planilha-offset: 360px;
+  position: relative;
+  overflow: auto;
+  max-height: max(360px, calc(100dvh - var(--planilha-offset)));
+  background: var(--bg-surface);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-card);
+  overscroll-behavior: contain;
+}
+
+.planilha-tabela {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--fs-sm);
+}
+
+/* ---------- Cabeçalho ---------- */
+.planilha-tabela thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 0;
+  border-right: 1px solid var(--line-hairline);
+  background: var(--bg-sunken);
+}
+
+.planilha-th {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-right: var(--sp-2);
+}
+
+.planilha-ordenar {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.planilha-ordenar:hover {
+  color: var(--ink-1);
+}
+
+.planilha-filtro {
+  flex: 0 0 auto;
+  min-width: max(var(--sp-5), var(--tap-min));
+  height: var(--sp-5);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  position: relative;
+  z-index: 2;
+}
+
+.planilha-filtro:hover {
+  border-color: var(--line-border);
+  color: var(--ink-1);
+}
+
+.planilha-filtro[data-ativo] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+
+/* ---------- Células ---------- */
+.planilha-tabela tbody td {
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--line-hairline);
+  border-right: 1px solid var(--line-hairline);
+  vertical-align: top;
+  background: var(--bg-surface);
+  color: var(--ink-1);
+  cursor: cell;
+  overflow: hidden;
+}
+
+.planilha-tabela tbody td[aria-readonly] {
+  cursor: default;
+}
+
+.planilha-tabela tbody tr:hover td {
+  background: var(--bg-hover);
+}
+
+.planilha-tabela tbody tr[data-encerrada] td {
+  color: var(--ink-3);
+}
+
+/* Tarefa fixa à esquerda: rola com a grade até encostar na borda e fica. */
+.planilha-tabela th[data-col='tarefa'],
+.planilha-tabela td[data-col='tarefa'] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  box-shadow: 1px 0 0 var(--line-border);
+}
+
+.planilha-tabela th[data-col='tarefa'] {
+  z-index: 4;
+}
+
+.planilha-tabela td[data-col='tarefa'] {
+  font-weight: var(--fw-semibold);
+}
+
+/* A célula ativa: anel sólido por dentro, como a seleção de uma planilha. */
+.planilha-tabela td:focus,
+.planilha-tabela td[aria-selected='true']:focus-within {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-w));
+}
+
+.planilha-tabela td[data-editando] {
+  padding: 0;
+  overflow: visible;
+}
+
+.planilha-tabela td[data-salvando] {
+  color: var(--ink-3);
+}
+
+.planilha-tabela td[data-recusada-celula] {
+  background: var(--alerta-fundo);
+  box-shadow: inset 0 0 0 2px var(--alerta);
+}
+
+.planilha-texto {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.planilha-vazio {
+  color: var(--ink-4);
+}
+
+.planilha-sem-dono {
+  color: var(--alerta-texto);
+  font-weight: var(--fw-semibold);
+}
+
+.planilha-tarefa {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.planilha-tarefa .planilha-texto {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.planilha-abrir {
+  flex: 0 0 auto;
+  min-width: max(var(--sp-5), var(--tap-min));
+  height: var(--sp-5);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.planilha-tabela tr:hover .planilha-abrir,
+.planilha-tabela td:focus-within .planilha-abrir,
+.planilha-abrir:focus-visible {
+  opacity: 1;
+}
+
+.planilha-abrir:hover {
+  border-color: var(--line-border);
+  color: var(--brand-text);
+}
+
+@media (hover: none) {
+  .planilha-abrir { opacity: 1; }
+}
+
+/* ---------- Pílulas: fila e status ----------
+   Agora em petróleo (a faixa que cobra), Próximo em contorno, Depois neutro.
+   Status pelos papéis de etiqueta: em andamento é atenção, concluída é ok,
+   a fazer e cancelada são texto. A palavra sempre vai junto. */
+.planilha-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-full);
+  border: 1px solid var(--line-border);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+
+.planilha-pill[data-fila='agora'] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--ink-on-solid);
+}
+
+.planilha-pill[data-fila='proximo'] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+
+.planilha-pill[data-fila='depois'] {
+  color: var(--ink-3);
+}
+
+.planilha-pill[data-status='Em andamento'] {
+  --c: var(--badge-atencao);
+  color: var(--c);
+  background: color-mix(in oklab, var(--c) 13%, var(--bg-surface));
+  border-color: color-mix(in oklab, var(--c) 22%, transparent);
+}
+
+.planilha-pill[data-status='Concluída'] {
+  --c: var(--badge-ok);
+  color: var(--c);
+  background: color-mix(in oklab, var(--c) 13%, var(--bg-surface));
+  border-color: color-mix(in oklab, var(--c) 22%, transparent);
+}
+
+.planilha-pill[data-status='Cancelada'] {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+/* O prazo da planilha cabe numa coluna estreita: o selo desce. */
+.planilha-tabela td[data-col='prazo'] .prazo-cell {
+  flex-wrap: wrap;
+  row-gap: var(--sp-1);
+}
+
+/* ---------- Editor da célula ---------- */
+.planilha-editor {
+  display: block;
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  border-radius: 0;
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-w));
+  background: var(--bg-surface);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: var(--fs-field);
+  line-height: 1.4;
+  resize: vertical;
+}
+
+select.planilha-editor,
+input.planilha-editor {
+  height: var(--control-h);
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* ---------- Painel do filtro (portal no body) ---------- */
+.planilha-filtro-painel {
+  position: fixed;
+  z-index: 60;
+  width: 260px;
+  max-height: min(360px, 60dvh);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-control);
+  box-shadow: var(--elev-2);
+  font-size: var(--fs-sm);
+  color: var(--ink-1);
+}
+
+.planilha-filtro-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--line-hairline);
+}
+
+.planilha-filtro-lista {
+  margin: 0;
+  padding: var(--sp-1) 0;
+  list-style: none;
+  overflow: auto;
+}
+
+.planilha-filtro-lista li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding-right: var(--sp-2);
+}
+
+.planilha-filtro-lista li:hover {
+  background: var(--bg-hover);
+}
+
+.planilha-filtro-lista label {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: max(var(--sp-6), var(--tap-min));
+  padding: 0 var(--sp-3);
+  cursor: pointer;
+}
+
+.planilha-filtro-rotulo {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.planilha-filtro-n {
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+
+.planilha-filtro-so {
+  padding: 0 var(--sp-2);
+  height: var(--sp-5);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--brand-text);
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.planilha-filtro-lista li:hover .planilha-filtro-so,
+.planilha-filtro-so:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .planilha-filtro-so { opacity: 1; }
+}
+
+.planilha-filtro-vazio {
+  margin: 0;
+  padding: var(--sp-3);
+  color: var(--ink-3);
+}
+
+/* ---------- Nova tarefa ---------- */
+.planilha-nova-abrir {
+  align-self: flex-start;
+}
+
+.planilha-nova {
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-card);
+  background: var(--bg-surface);
+}
+
+/* ---------- Celular ----------
+   Sem cartões: a grade rola nos dois sentidos com a Tarefa presa à esquerda.
+   A coluna Tarefa estreita para sobrar tela para a vizinha. */
+@media (max-width: 760px) {
+  .planilha-grade {
+    max-height: max(320px, calc(100dvh - var(--planilha-offset) - var(--sp-7)));
+  }
+
+}
