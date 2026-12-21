@@ -177,6 +177,11 @@ export function formatarNumero(v: number | null | undefined, casas = 0): string 
   return v.toFixed(casas).replace('.', ',');
 }
 
+/** Nota ou média de nota: vírgula e só as casas que ela tem, até duas. 2.5 → '2,5'; 4 → '4'. */
+export function formatarNota(v: number | null | undefined): string {
+  return v == null ? '—' : String(Number(v.toFixed(2))).replace('.', ',');
+}
+
 /** 'YYYY-MM-DD' → 'DD/MM/AA'. Vazio vira travessão, não string vazia. */
 export function formatarData(iso: string | null | undefined): string {
   if (!iso) return '—';

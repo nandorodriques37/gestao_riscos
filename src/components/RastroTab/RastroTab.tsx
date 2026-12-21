@@ -72,8 +72,8 @@ export function RastroTab({
     () => prontosParaFechar(mapeados, acoes_risco, iniciativas),
     [mapeados, acoes_risco, iniciativas],
   );
-  const mitigados = useMemo(() => riscosMitigados(records, ano), [records, ano]);
-  const exposicao = useMemo(() => exposicaoResidual(records), [records]);
+  const mitigados = useMemo(() => riscosMitigados(mapeados, ano), [mapeados, ano]);
+  const exposicao = useMemo(() => exposicaoResidual(mapeados), [mapeados]);
 
   /**
    * Riscos que não chegam a objetivo nenhum. Tratar não é o mesmo que proteger
@@ -81,8 +81,8 @@ export function RastroTab({
    * ela defende. É o elo que o Painel cobra, marcado aqui na própria linha.
    */
   const semObjetivo = useMemo(
-    () => new Set(riscosSemObjetivo(records, acoes_risco, iniciativas).map(r => r.id)),
-    [records, acoes_risco, iniciativas],
+    () => new Set(riscosSemObjetivo(mapeados, acoes_risco, iniciativas).map(r => r.id)),
+    [mapeados, acoes_risco, iniciativas],
   );
 
   /** Riscos com ao menos uma ação viva ou tratamento entregue: tudo que não é "sem tratamento" nem aceito. */
@@ -161,7 +161,10 @@ export function RastroTab({
         <Kpi
           label="Sem tratamento"
           valor={contagem.get('sem_tratamento') ?? 0}
-          sub={`${formatarMoeda(exposicao.total)} de exposição aberta no total`}
+          // "R$ 0" seria o campo em branco passando por resultado.
+          sub={exposicao.semValor === exposicao.riscos
+            ? 'nenhum risco aberto com exposição declarada'
+            : `${formatarMoeda(exposicao.total)} de exposição aberta no total`}
           acento="critico"
           {...((contagem.get('sem_tratamento') ?? 0) > 0 ? julgar('risco', 'Sem tratamento') : {})}
         />
@@ -242,7 +245,7 @@ export function RastroTab({
             </button>
           ))}
         </div>
-        <span className="filter-count">{visiveis.length} de {records.length}</span>
+        <span className="filter-count">{visiveis.length} de {tratamento.length}</span>
       </div>
 
       <div className="card rastro-lista">

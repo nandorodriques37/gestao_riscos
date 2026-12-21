@@ -681,11 +681,15 @@ export function riscosSemTratamento(
  * Riscos cujo tratamento terminou mas que ninguém fechou ainda. É a fila de
  * trabalho do gestor: o sistema provou a entrega, falta a decisão de que a
  * ameaça de fato caiu.
+ *
+ * A linha em branco sai AQUI, e não em quem chama: linha sem descrição com ação
+ * concluída existe no registro, e o contador que esqueceu de filtrar anunciava
+ * 33 onde a fila tinha 23.
  */
 export function prontosParaFechar(
   riscos: RiscoComId[], acoes: AcaoRisco[], iniciativas: Iniciativa[],
 ): RiscoComTratamento[] {
-  return tratamentoDosRiscos(riscos, acoes, iniciativas)
+  return tratamentoDosRiscos(riscosMapeados(riscos), acoes, iniciativas)
     .filter(t => t.estado === 'tratamento_concluido'
       && !SITUACOES_FINAIS.has(t.risco.situacao ?? ''));
 }
@@ -719,6 +723,19 @@ function scoreDoRegistro(r: Pick<RiskRecord, 'probab' | 'impact'>): number | nul
 }
 
 /**
+ * O grupo de UM risco, para quem precisa do estado risco a risco (a Análise).
+ * `null` = encerrado (obsoleto ou descartado): saiu do radar, não tem grupo.
+ */
+export function grupoDaFila(t: RiscoComTratamento): GrupoFila | null {
+  const situacao = t.risco.situacao ?? '';
+  if (situacao === 'mitigado') return 'mitigado';
+  if (SITUACOES_FINAIS.has(situacao)) return null;
+  if (t.estado === 'aceito') return 'aceito';
+  if (t.estado === 'tratamento_concluido') return 'pronto_fechar';
+  return t.estado === 'sem_tratamento' ? 'sem_tratamento' : 'em_tratamento';
+}
+
+/**
  * Agrupa os riscos MAPEADOS pelo estado único da fila. Reusa as réguas que o
  * Painel já lê — `tratamentoDosRiscos`, via `estadoTratamento` — e por isso
  * `pronto_fechar` e `sem_tratamento` têm o mesmo tamanho de `prontosParaFechar`
@@ -733,13 +750,9 @@ export function filaDeDecisao(
   };
   let encerrados = 0;
   for (const t of tratamentoDosRiscos(riscosMapeados(riscos), acoes, iniciativas)) {
-    const situacao = t.risco.situacao ?? '';
-    if (situacao === 'mitigado') grupos.mitigado.push(t);
-    else if (SITUACOES_FINAIS.has(situacao)) encerrados++;
-    else if (t.estado === 'aceito') grupos.aceito.push(t);
-    else if (t.estado === 'tratamento_concluido') grupos.pronto_fechar.push(t);
-    else if (t.estado === 'sem_tratamento') grupos.sem_tratamento.push(t);
-    else grupos.em_tratamento.push(t);
+    const grupo = grupoDaFila(t);
+    if (grupo) grupos[grupo].push(t);
+    else encerrados++;
   }
   const ordem = (a: RiscoComTratamento, b: RiscoComTratamento) => {
     const sa = scoreDoRegistro(a.risco);
@@ -836,9 +849,13 @@ export interface ExposicaoResidual {
   semValor: number;
 }
 
-/** Σ da exposição dos riscos ainda abertos. Saúde do registro de risco. */
+/**
+ * Σ da exposição dos riscos ainda abertos. Saúde do registro de risco.
+ * Só linha com descrição (`riscosMapeados`): a em branco não é risco, e
+ * contá-la fazia o Painel falar em 60 riscos abertos onde há 45.
+ */
 export function exposicaoResidual(riscos: RiscoComId[]): ExposicaoResidual {
-  const abertos = riscosAbertos(riscos);
+  const abertos = riscosAbertos(riscosMapeados(riscos));
   let total = 0;
   let semValor = 0;
   for (const r of abertos) {
@@ -1541,8 +1558,13 @@ export function cadeiaQuebrada(e: EntradaCadeia): Lacuna[] {
   // `saudeRiscos`, do Registro e da Análise; contá-la aqui fazia a lista de
   // atenção cobrar tratamento de uma linha que ninguém escreveu ainda.
   const mapeados = riscosMapeados(e.riscos);
-  const semTratamento = tratamentoDosRiscos(mapeados, e.acoes, e.iniciativas)
-    .filter(t => t.estado === 'sem_tratamento' && !SITUACOES_FINAIS.has(t.risco.situacao ?? ''));
+  const semTratamento = riscosSemTratamento(mapeados, e.acoes, e.iniciativas).map(t => t.risco.id);
+  // Risco sem ação nenhuma também não chega a objetivo — mas o elo que falta é
+  // o tratamento, e ele já está cobrado ali. Nas duas lacunas, o mesmo risco
+  // virava dois elos soltos no total do Painel.
+  const jaCobrados = new Set(semTratamento);
+  const semObjetivo = riscosSemObjetivo(mapeados, e.acoes, e.iniciativas)
+    .map(r => r.id).filter(id => !jaCobrados.has(id));
 
   const abertas = e.trabalho.filter(t => {
     const norm = normTaskStatus(t.status);
@@ -1556,8 +1578,8 @@ export function cadeiaQuebrada(e: EntradaCadeia): Lacuna[] {
     lacuna('iniciativa_sem_objetivo', e.iniciativas.filter(i => !i.objetivo_id).map(i => i.id)),
     lacuna('iniciativa_sem_marco', saudeIni.semMarco.map(i => i.id)),
     lacuna('iniciativa_parada', parados.map(z => z.iniciativa.id)),
-    lacuna('risco_sem_tratamento', semTratamento.map(t => t.risco.id)),
-    lacuna('risco_sem_objetivo', riscosSemObjetivo(mapeados, e.acoes, e.iniciativas).map(r => r.id)),
+    lacuna('risco_sem_tratamento', semTratamento),
+    lacuna('risco_sem_objetivo', semObjetivo),
     lacuna('trabalho_sem_dono', abertas.filter(t => !t.dono_id).map(t => t.id)),
     lacuna('trabalho_atrasado', abertas
       .filter(t => t.triagem !== 'rotina' && !!t.prazo && t.prazo < hojeStr)
@@ -1616,8 +1638,8 @@ export interface FluxoDaCadeia {
  *
  * Risco sem tratamento aparece uma vez só, na ponta risco → trabalho. Na
  * ponta iniciativa → risco fica o que TEM trabalho mas por mitigação
- * autônoma — é a subtração das duas lacunas, e por isso o número pode ser
- * menor que o recorte que o clique abre.
+ * autônoma. As duas lacunas já nascem separadas em `cadeiaQuebrada`, então o
+ * número do desenho é o da lista e o do recorte que o clique abre.
  */
 export function fluxoDaCadeia(
   e: EntradaCadeia,
@@ -1665,7 +1687,7 @@ export function fluxoDaCadeia(
       {
         de: 'iniciativa', para: 'risco', ligados: mapeados.filter(r => riscosCobertos.has(r.id)).length,
         soltosDe: [{ n: e.iniciativas.filter(i => !iniciativasComRisco.has(i.id)).length, chave: null }],
-        soltosPara: [{ n: Math.max(0, n('risco_sem_objetivo') - n('risco_sem_tratamento')), chave: 'risco_sem_objetivo' }],
+        soltosPara: [{ n: n('risco_sem_objetivo'), chave: 'risco_sem_objetivo' }],
       },
       {
         de: 'risco', para: 'trabalho', ligados: trabalhoDeRisco,

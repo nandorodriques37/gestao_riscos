@@ -1,6 +1,7 @@
 import type { RiskRecord } from '../../types';
 import { computeScore, round1, barTier, type TierKind } from '../../lib/calculations';
-import type { EnrichedRow } from '../../lib/rows';
+import { GRUPOS_FILA, type GrupoFila } from '../../lib/portfolioMetrics';
+import { recursoDoRisco, SEM_RECURSO, type LinhaAnalise } from './graphFilter';
 
 export interface ScoreBar {
   name: string;
@@ -36,34 +37,39 @@ export function buildScoreBars(records: RiskRecord[], field: 'categoria' | 'area
   }));
 }
 
-export interface ResourceStatusBar {
+export interface RecursoBar {
   name: string;
+  /** Riscos sem recurso no cadastro: lacuna, não recurso. Fica por último. */
+  semRecurso: boolean;
   total: number;
-  ni: number;
-  ea: number;
-  cc: number;
   wrapPct: number;
-  niW: number;
-  eaW: number;
-  ccW: number;
+  /** Só os grupos com risco, na ordem da Fila. */
+  partes: { grupo: GrupoFila; n: number; pct: number }[];
 }
 
-export function buildResourceStatusBars(actionRows: EnrichedRow[]): ResourceStatusBar[] {
-  const map: Record<string, { ni: number; ea: number; cc: number; total: number }> = {};
-  actionRows.forEach(row => {
-    const key = row.record.recurso && row.record.recurso.trim() !== '' ? row.record.recurso : 'Sem recurso definido';
-    if (!map[key]) map[key] = { ni: 0, ea: 0, cc: 0, total: 0 };
-    if (row.normSt === 'Concluído') map[key].cc++;
-    else if (row.normSt === 'Em andamento') map[key].ea++;
-    else map[key].ni++;
-    map[key].total++;
-  });
-  const maxTotal = Math.max(...Object.values(map).map(v => v.total), 1);
-  return Object.entries(map)
-    .map(([name, v]) => ({
-      name, total: v.total, ni: v.ni, ea: v.ea, cc: v.cc,
-      wrapPct: Math.max(5, (v.total / maxTotal) * 100),
-      niW: (v.ni / v.total) * 100, eaW: (v.ea / v.total) * 100, ccW: (v.cc / v.total) * 100,
-    }))
-    .sort((a, b) => b.total - a.total);
+/** Riscos por recurso, divididos pelo estado do tratamento. Encerrado fica de fora, como na Fila. */
+export function buildRecursoBars(linhas: LinhaAnalise[]): RecursoBar[] {
+  const porRecurso = new Map<string, Map<GrupoFila, number>>();
+  for (const l of linhas) {
+    if (!l.grupo) continue;
+    const nome = recursoDoRisco(l.risco);
+    const grupos = porRecurso.get(nome) ?? new Map<GrupoFila, number>();
+    grupos.set(l.grupo, (grupos.get(l.grupo) ?? 0) + 1);
+    porRecurso.set(nome, grupos);
+  }
+  const bruto = [...porRecurso].map(([name, grupos]) => ({
+    name, grupos, semRecurso: name === SEM_RECURSO, total: [...grupos.values()].reduce((a, b) => a + b, 0),
+  }));
+  const maior = Math.max(1, ...bruto.map(b => b.total));
+  return bruto
+    .sort((a, b) => (
+      Number(a.semRecurso) - Number(b.semRecurso) || b.total - a.total || a.name.localeCompare(b.name, 'pt-BR')
+    ))
+    .map(({ name, grupos, semRecurso, total }) => ({
+      name, semRecurso, total,
+      wrapPct: Math.max(5, (total / maior) * 100),
+      partes: GRUPOS_FILA
+        .filter(g => grupos.has(g))
+        .map(g => ({ grupo: g, n: grupos.get(g)!, pct: (grupos.get(g)! / total) * 100 })),
+    }));
 }

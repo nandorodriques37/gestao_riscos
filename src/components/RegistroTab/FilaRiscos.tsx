@@ -7,7 +7,7 @@ import {
   acoesPorRisco, donoDoRisco, faltamDadosDosRiscos, filaDeDecisao, hojeISO, riscosMapeados,
   riscosMitigados, GRUPOS_FILA, type GrupoFila, type RiscoComTratamento,
 } from '../../lib/portfolioMetrics';
-import { criticosDoGrupo, dicaDaFila, textoTratamento, tituloDaFila } from '../../lib/filaRiscosUi';
+import { criticosDoGrupo, dicaDaFila, ROTULO_GRUPO, textoTratamento, tituloDaFila } from '../../lib/filaRiscosUi';
 import { julgar } from '../../lib/portfolioUi';
 import { Kpi, KpiRow } from '../common/Kpi';
 import { Insight } from '../common/Insight';
@@ -36,13 +36,8 @@ interface FilaRiscosProps {
   hoje?: string;
 }
 
-const ROTULO_GRUPO: Record<GrupoFila, string> = {
-  pronto_fechar: 'Pronto para fechar',
-  sem_tratamento: 'Sem tratamento',
-  em_tratamento: 'Em tratamento',
-  mitigado: 'Mitigado',
-  aceito: 'Aceito (convivência declarada)',
-};
+/** Na faixa da Fila, o "Aceito" explica o que é: conviver foi a decisão. */
+const TITULO_FAIXA: Record<GrupoFila, string> = { ...ROTULO_GRUPO, aceito: 'Aceito (convivência declarada)' };
 
 const COR_GRUPO: Record<GrupoFila, CorFaixa> = {
   pronto_fechar: 'iniciativa',
@@ -282,9 +277,9 @@ export function FilaRiscos({
                 const aberto = expandidos.has(g) && lista.length > 0;
                 const visiveis = todos.has(g) ? lista : lista.slice(0, LINHAS_VISIVEIS);
                 return (
-                  <section key={g} className="fila-grupo" aria-label={ROTULO_GRUPO[g]} data-grupo={g}>
+                  <section key={g} className="fila-grupo" aria-label={TITULO_FAIXA[g]} data-grupo={g}>
                     <FaixaGrupo
-                      titulo={ROTULO_GRUPO[g]}
+                      titulo={TITULO_FAIXA[g]}
                       contagem={plural(lista.length, 'risco', 'riscos')}
                       cor={COR_GRUPO[g]}
                       direita={(

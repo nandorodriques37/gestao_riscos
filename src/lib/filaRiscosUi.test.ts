@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { AcaoRisco, RiskRecord } from '../types';
 import { filaDeDecisao } from './portfolioMetrics';
-import { criticosDoGrupo, dicaDaFila, textoTratamento, tituloDaFila } from './filaRiscosUi';
+import { achadoDoTratamento, criticosDoGrupo, dicaDaFila, textoTratamento, tituloDaFila } from './filaRiscosUi';
 
 let seq = 0;
 type R = RiskRecord & { id: string };
@@ -51,5 +51,23 @@ describe('dicaDaFila e criticosDoGrupo', () => {
   it('sem prontos, sugere plano de ação; sem nada, null', () => {
     expect(dicaDaFila(filaDeDecisao([risco({ probab: 5, impact: 5 })], [], []))).toContain('1 risco crítico');
     expect(dicaDaFila(filaDeDecisao([], [], []))).toBeNull();
+  });
+});
+
+describe('achadoDoTratamento', () => {
+  const zero = { pronto_fechar: 0, sem_tratamento: 0, em_tratamento: 0, mitigado: 0, aceito: 0 };
+  it('nomeia o maior grupo, com a base', () => {
+    expect(achadoDoTratamento({ ...zero, pronto_fechar: 23, sem_tratamento: 12, em_tratamento: 10, mitigado: 1 }))
+      .toBe('23 de 46 riscos estão prontos para fechar');
+    expect(achadoDoTratamento({ ...zero, sem_tratamento: 3, em_tratamento: 1 }))
+      .toBe('3 de 4 riscos estão sem tratamento');
+  });
+  it('concorda no singular, e empate fica com o que pede decisão antes', () => {
+    expect(achadoDoTratamento({ ...zero, em_tratamento: 1 })).toBe('1 de 1 risco está em tratamento');
+    expect(achadoDoTratamento({ ...zero, pronto_fechar: 2, em_tratamento: 2 }))
+      .toBe('2 de 4 riscos estão prontos para fechar');
+  });
+  it('sem risco na fila, a reserva', () => {
+    expect(achadoDoTratamento(zero)).toBe('Ainda não há risco para acompanhar o tratamento');
   });
 });

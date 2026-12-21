@@ -1,6 +1,6 @@
 import type { PriorityGroup } from './priorityGroups';
 import { EmptyState } from '../common/EmptyState';
-import { formatarNumero } from '../../lib/portfolioLabels';
+import { formatarNota, formatarNumero } from '../../lib/portfolioLabels';
 
 interface ResourceSummaryProps {
   groups: PriorityGroup[];
@@ -28,8 +28,8 @@ export function ResourceSummary({
           <div key={grp.name} className="priority-group">
             <div className="priority-group-header">
               <span className="priority-group-name">{grp.name}</span>
-              <span className="priority-group-meta">Esforço {grp.avgEsforco} · Impacto {grp.avgImpacto} · Gravidade {grp.avgGravidade}</span>
-              <span className="priority-group-avg">Priorização média {grp.avgPrioriz}</span>
+              <span className="priority-group-meta">Esforço {formatarNota(grp.avgEsforco)} · Impacto {formatarNota(grp.avgImpacto)} · Gravidade {formatarNota(grp.avgGravidade)}</span>
+              <span className="priority-group-avg">Priorização média {formatarNota(grp.avgPrioriz)}</span>
             </div>
             <div className="priority-group-table-wrap">
               <table>
@@ -48,9 +48,9 @@ export function ResourceSummary({
                     <tr key={i}>
                       <td>{act.acoes}</td>
                       <td className="muted">{act.combo}</td>
-                      <td className="num">{act.esforco}</td>
-                      <td className="num">{act.impacto2}</td>
-                      <td className="num">{act.gravidade}</td>
+                      <td className="num">{formatarNota(act.esforco)}</td>
+                      <td className="num">{formatarNota(act.impacto2)}</td>
+                      <td className="num">{formatarNota(act.gravidade)}</td>
                       <td className="center">
                         <span className="tier-chip" data-tier={act.tier}>
                           <span className="tier-dot" />

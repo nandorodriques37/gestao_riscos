@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { canNavigate, guardNavigation, readRoute, routeHash, temGuard } from './navigation';
+import { canNavigate, guardNavigation, modoAoAbrirRiscos, readRoute, recorteNaTela, routeHash, temGuard } from './navigation';
 
 const soltar: Array<() => void> = [];
 afterEach(() => { soltar.splice(0).forEach(f => f()); });
@@ -40,4 +40,25 @@ it('a página aberta da aba Anotações vai e volta pela URL', () => {
 it('sem página na URL, nota é null; destino desconhecido cai no Painel', () => {
   expect(readRoute('#tab=anotacoes').nota).toBeNull();
   expect(readRoute('#tab=cadernos&nota=x').tab).toBe('painel');
+});
+
+it('a aba Riscos abre na leitura que o botão pediu', () => {
+  expect(modoAoAbrirRiscos(null, 'fila')).toBe('fila');
+  expect(modoAoAbrirRiscos(undefined, 'rastro')).toBe('rastro');
+});
+it('recorte só existe na Tabela, e por isso manda nela', () => {
+  expect(modoAoAbrirRiscos('risco_sem_tratamento')).toBe('tabela');
+  expect(modoAoAbrirRiscos('risco_sem_tratamento', 'fila')).toBe('tabela');
+});
+it('sem recorte e sem pedido, fica a última leitura usada', () => {
+  expect(modoAoAbrirRiscos()).toBeNull();
+});
+
+it('a faixa do recorte só aparece onde a lista está recortada: em Riscos, na Tabela', () => {
+  const riscos = { tab: 'registro', recorte: 'risco_sem_tratamento' } as const;
+  expect(recorteNaTela(riscos, 'tabela')).toBe('risco_sem_tratamento');
+  expect(recorteNaTela(riscos, 'fila')).toBeNull();
+  expect(recorteNaTela(riscos, 'analise')).toBeNull();
+  expect(recorteNaTela({ tab: 'tarefas', recorte: 'trabalho_atrasado' }, 'fila')).toBe('trabalho_atrasado');
+  expect(recorteNaTela({ tab: 'tarefas', recorte: null }, 'tabela')).toBeNull();
 });

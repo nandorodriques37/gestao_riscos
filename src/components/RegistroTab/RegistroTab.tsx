@@ -6,7 +6,7 @@ import { buildRows, type EnrichedRow } from '../../lib/rows';
 import { computeCompletude, computeScore, scoreTier, COMPLETUDE_FIELDS } from '../../lib/calculations';
 import { riscosMapeados, riscosSemTratamento } from '../../lib/portfolioMetrics';
 import { plural } from '../../lib/portfolioLabels';
-import { julgar } from '../../lib/portfolioUi';
+import { LACUNAS, julgar } from '../../lib/portfolioUi';
 import { readColWidths, readDensity, readStatusFilter, writeDensity, writePref } from '../../lib/uiPrefs';
 import { Kpi, KpiRow } from '../common/Kpi';
 import { FilterBar } from './FilterBar';
@@ -31,6 +31,8 @@ function campoVazio(r: RiskRecord, f: keyof RiskRecord): boolean {
 
 interface RegistroTabProps {
   idsDoRecorte?: Set<string> | null;
+  /** Que elo solto trouxe a pessoa até aqui (`ChaveLacuna`): o título fala dele. */
+  recorte?: string | null;
   records: StoredRiskRecord[];
   /** Ações e iniciativas: o título conta os riscos sem tratamento, que é derivado. */
   acoes: AcaoRisco[];
@@ -59,7 +61,7 @@ function sortValue(row: EnrichedRow, key: SortKey): number | null {
 
 export function RegistroTab({
   records, acoes, iniciativas, onOpenEdit, onDeleteRow, onAddRow, onExportCSV,
-  areaOptions, categoriaOptions, modoToggle, idsDoRecorte,
+  areaOptions, categoriaOptions, modoToggle, idsDoRecorte, recorte,
 }: RegistroTabProps) {
   const [search, setSearch] = useSessionState('riscos.busca', '');
   // Seleção múltipla de status persistida entre sessões; array vazio = todos.
@@ -110,22 +112,27 @@ export function RegistroTab({
     () => semTratamento.filter(t => scoreTier(computeScore(t.risco)) === 'critico').length,
     [semTratamento],
   );
-  const completude = useMemo(() => computeCompletude(records), [records]);
+  // A qualidade do cadastro também mede só risco: a linha em branco tem os dez
+  // campos vazios por definição, e com ela a tela dizia "57 incompletos" ao
+  // lado de "46 riscos mapeados". Ela é dita à parte, na contagem da lista.
+  const mapeados = useMemo(() => rowsMapeadas.map(row => row.record), [rowsMapeadas]);
+  const completude = useMemo(() => computeCompletude(mapeados), [mapeados]);
   /** Campos mais vazios, do pior para o melhor — é o que a barra de qualidade cita. */
   const camposVazios = useMemo(() => COMPLETUDE_FIELDS
-    .map(f => ({ campo: f, n: records.filter(r => campoVazio(r, f)).length }))
+    .map(f => ({ campo: f, n: mapeados.filter(r => campoVazio(r, f)).length }))
     .filter(x => x.n > 0)
-    .sort((a, b) => b.n - a.n), [records]);
-  const nIncompletos = useMemo(
-    () => rows.filter(row => COMPLETUDE_FIELDS.some(f => campoVazio(row.record, f))).length,
-    [rows],
+    .sort((a, b) => b.n - a.n), [mapeados]);
+  const incompletos = useMemo(
+    () => new Set(rowsMapeadas.filter(row => COMPLETUDE_FIELDS.some(f => campoVazio(row.record, f)))),
+    [rowsMapeadas],
   );
+  const nIncompletos = incompletos.size;
 
   const visibleRows = useMemo(() => {
     const q = search.toLowerCase().trim();
     let result = rows.filter(row => {
       if (idsDoRecorte) return idsDoRecorte.has((row.record as RiskRecord & { id: string }).id);
-      if (soIncompletos && !COMPLETUDE_FIELDS.some(f => campoVazio(row.record, f))) return false;
+      if (soIncompletos && !incompletos.has(row)) return false;
       if (statusFilter.length > 0 && !statusFilter.includes(row.normSt as RegistroStatus)) return false;
       if (areaFilter !== 'Todos' && row.record.area !== areaFilter) return false;
       if (categoriaFilter !== 'Todos' && row.record.categoria !== categoriaFilter) return false;
@@ -146,7 +153,7 @@ export function RegistroTab({
       });
     }
     return result;
-  }, [rows, idsDoRecorte, soIncompletos, search, statusFilter, areaFilter, categoriaFilter, sortKey, sortDir]);
+  }, [rows, idsDoRecorte, incompletos, soIncompletos, search, statusFilter, areaFilter, categoriaFilter, sortKey, sortDir]);
 
   function handleSort(key: NonNullable<SortKey>) {
     if (sortKey === key) {
@@ -188,6 +195,11 @@ export function RegistroTab({
         }
       : undefined;
 
+  // O título do registro inteiro fala dos sem tratamento. Quem chega pelo elo
+  // "não sustenta objetivo" via "12 riscos sem tratamento" sobre 21 riscos que
+  // não eram esses: neste recorte, o título é o do elo.
+  const nSemObjetivo = recorte === 'risco_sem_objetivo' ? idsDoRecorte?.size ?? 0 : 0;
+
   return (
     <div className="tab-page">
       {/* Título e ações numa barra própria; os KPIs abaixo, em faixa inteira.
@@ -196,7 +208,12 @@ export function RegistroTab({
       <div className="page-bar">
         <div>
           <div className="page-title">
-            {totalRiscos === 0 ? 'Registro de riscos e ações' : semTratamento.length === 0 ? 'Nenhum risco sem tratamento' : (
+            {nSemObjetivo > 0 ? (
+              <>
+                <em>{plural(nSemObjetivo, 'risco', 'riscos')}</em>
+                {nSemObjetivo === 1 ? ' não sustenta' : ' não sustentam'} objetivo nenhum
+              </>
+            ) : totalRiscos === 0 ? 'Registro de riscos e ações' : semTratamento.length === 0 ? 'Nenhum risco sem tratamento' : (
               <>
                 <em>{plural(semTratamento.length, 'risco sem tratamento', 'riscos sem tratamento')}</em>
                 {semTratamentoCriticos > 0 && `, ${semTratamentoCriticos} ${semTratamentoCriticos === 1 ? 'deles crítico' : 'deles críticos'}`}
@@ -204,7 +221,9 @@ export function RegistroTab({
             )}
           </div>
           <div className="page-subtitle">
-            {plural(totalRiscos, 'risco mapeado', 'riscos mapeados')} · criticidade = probabilidade × impacto · clique em uma linha para editar
+            {nSemObjetivo > 0
+              ? LACUNAS.risco_sem_objetivo.ajuda
+              : `${plural(totalRiscos, 'risco mapeado', 'riscos mapeados')} · criticidade = probabilidade × impacto · clique em uma linha para editar`}
           </div>
         </div>
         <div className="actions-row">
@@ -217,7 +236,7 @@ export function RegistroTab({
       {/* A melhor métrica da tela estava enterrada como quinto KPI. Vira uma
           régua sob o título, com os campos mais vazios e o botão que abre só
           o que falta preencher — preencher aqui muda decisão lá na Priorização. */}
-      {rows.length > 0 && (
+      {totalRiscos > 0 && (
         <div className="qualidade-bar" role="group" aria-label="Qualidade do cadastro">
           <span className="qualidade-rotulo">Cadastro preenchido</span>
           <span className="qualidade-track" aria-hidden="true">
@@ -268,6 +287,7 @@ export function RegistroTab({
         categoriaOptions={categoriaOptions}
         visibleCount={visibleRows.length}
         totalCount={rows.length}
+        semDescricao={rows.length - totalRiscos}
         density={density}
         onDensityChange={setDensity}
       />

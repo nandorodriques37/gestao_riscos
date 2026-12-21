@@ -24,10 +24,13 @@ describe('faltamDadosDoPainel', () => {
       ] as never,
     });
     const por = Object.fromEntries(itens.map(i => [i.chave, `${i.feitos}/${i.total}`]));
+    // A linha em branco não é risco: exposição e P × I contam sobre a mesma base.
     expect(por).toEqual({
-      marco_data: '1/2', impacto_valor: '1/2', exposicao_valor: '1/3',
+      marco_data: '1/2', impacto_valor: '1/2', exposicao_valor: '1/2',
       medicao_indicador: '0/2', capacidade_pessoa: '1/2', risco_pxi: '1/2',
     });
+    // O Plano conta ativas E concluídas; aqui só as ativas, e o rótulo diz isso.
+    expect(itens.find(i => i.chave === 'impacto_valor')?.rotulo).toBe('Valor de impacto das ativas');
   });
 });
 

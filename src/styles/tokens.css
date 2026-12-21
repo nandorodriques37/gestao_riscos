@@ -153,6 +153,16 @@
   /* Âmbar escurecido, para o raro texto na cor da camada (>= 4,5:1). */
   --camada-trabalho-texto: light-dark(#7A5110, #E3A94A);
 
+  /* ---------- Grupos da Fila de decisão ----------
+     O estado do risco tem uma cor só, na faixa do grupo (Fila) e nos gráficos
+     da Análise. No anel, os vizinhos seguem a ordem da fila: nela o par mais
+     próximo ainda separa em daltonismo (ΔE 13); fora dela, azul e roxo não. */
+  --fila-pronto_fechar: var(--camada-iniciativa);
+  --fila-sem_tratamento: var(--alerta);
+  --fila-em_tratamento: var(--camada-risco);
+  --fila-mitigado: var(--camada-objetivo);
+  --fila-aceito: var(--brand);
+
   /* ---------- Quadrantes da matriz esforço × impacto ---------- */
   --quad-qw: var(--camada-iniciativa);
   --quad-ga: var(--camada-risco);

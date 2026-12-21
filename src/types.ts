@@ -95,7 +95,7 @@ export type SortKey = 'probab' | 'impact' | 'score' | 'prioriz' | null;
 export type SortDir = 'asc' | 'desc';
 
 export type GraphFilter =
-  | { type: 'categoria' | 'area' | 'rotina' | 'recurso' | 'status' | 'criticidade'; value: string }
+  | { type: 'categoria' | 'area' | 'rotina' | 'recurso' | 'tratamento' | 'criticidade'; value: string }
   | { type: 'heat'; prob: number; imp: number }
   | null;
 

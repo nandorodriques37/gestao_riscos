@@ -17,6 +17,8 @@ interface FilterBarProps {
   categoriaOptions: string[];
   visibleCount: number;
   totalCount: number;
+  /** Linhas em branco: aparecem na tabela, mas não contam como risco mapeado. */
+  semDescricao: number;
   density: Density;
   onDensityChange: (v: Density) => void;
 }
@@ -26,7 +28,7 @@ export function FilterBar({
   statusFilter, onToggleStatus, onClearStatus,
   areaFilter, onAreaFilterChange, areaOptions,
   categoriaFilter, onCategoriaFilterChange, categoriaOptions,
-  visibleCount, totalCount,
+  visibleCount, totalCount, semDescricao,
   density, onDensityChange,
 }: FilterBarProps) {
   // Quantos recortes estão ativos: é o selo do botão "Filtros" no celular, onde
@@ -48,7 +50,7 @@ export function FilterBar({
         />
       }
       contagem={
-        <div className="filter-count">{visibleCount} de {totalCount} registros · clique em uma linha para editar</div>
+        <div className="filter-count">{visibleCount} de {totalCount} registros{semDescricao > 0 && `, ${semDescricao} sem descrição`} · clique em uma linha para editar</div>
       }
     >
       <div className="filter-pills">

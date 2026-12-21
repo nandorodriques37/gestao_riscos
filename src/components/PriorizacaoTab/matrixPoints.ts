@@ -1,6 +1,7 @@
 import type { Quadrant } from '../../types';
 import type { ActionableItem } from './actionable';
 import { priorizTier, round2, type TierKind } from '../../lib/calculations';
+import { formatarNota } from '../../lib/portfolioLabels';
 import { quadrantOf } from './quadrant';
 
 export interface MembroDoPonto {
@@ -75,8 +76,8 @@ export function buildMatrixPoints(
       size: 22 + gravidade * 3.6,
       tier: priorizTier(x.prioriz),
       tooltip: indices.length === 1
-        ? `${rotuloLider} — Priorização ${round2(x.prioriz)}`
-        : `${indices.length} no mesmo ponto (esforço ${esforco}, impacto ${impacto2}): ${membros.map(m => m.rotulo).join('; ')}`,
+        ? `${rotuloLider} — Priorização ${formatarNota(x.prioriz)}`
+        : `${indices.length} no mesmo ponto (esforço ${formatarNota(esforco)}, impacto ${formatarNota(impacto2)}): ${membros.map(m => m.rotulo).join('; ')}`,
       rotulo: indices.length === 1 ? rotuloLider : `${rotuloLider} +${indices.length - 1}`,
       isSelected: noPonto,
       dimmed: (sel != null && !noPonto) || quadDim,
@@ -111,9 +112,9 @@ export interface RankedListItem {
   num: number;
   quadrant: Quadrant;
   acoes: string;
-  esforco: number | string;
-  impacto2: number | string;
-  gravidade: number | string;
+  esforco: number | null;
+  impacto2: number | null;
+  gravidade: number | null;
   prioriz: number;
   tier: TierKind;
 }
@@ -124,9 +125,9 @@ export function buildRankedList(ranked: ActionableItem[]): RankedListItem[] {
     num: ri + 1,
     quadrant: quadrantOf(x.item.esforco as number, x.item.impacto2 as number),
     acoes: x.item.rotulo || '(sem descrição)',
-    esforco: x.item.esforco ?? '—',
-    impacto2: x.item.impacto2 ?? '—',
-    gravidade: x.item.gravidade ?? '—',
+    esforco: x.item.esforco,
+    impacto2: x.item.impacto2,
+    gravidade: x.item.gravidade,
     prioriz: round2(x.prioriz),
     tier: priorizTier(x.prioriz),
   }));

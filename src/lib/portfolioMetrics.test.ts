@@ -11,8 +11,8 @@ import {
   riscosPorObjetivo, riscosSemObjetivo, cadeiaQuebrada, fluxoDaCadeia, semDonoEmRiscoCritico,
   impactoDoObjetivo, ameacasDoObjetivo, ameacasSomadas, riscosMapeados, estadoDaAmeaca,
   LIMITE_WIP, DIAS_PARA_ZUMBI,
-  concentracaoDeIniciativas, filaDeDecisao, andamentoDoTratamento, donoDoRisco, faltamDadosDosRiscos, riscosSemTratamento,
-  type TrabalhoParaSaude,
+  concentracaoDeIniciativas, filaDeDecisao, grupoDaFila, andamentoDoTratamento, donoDoRisco, faltamDadosDosRiscos, riscosSemTratamento,
+  type EstadoTratamento, type TrabalhoParaSaude,
 } from './portfolioMetrics';
 
 /* ---------- fábricas mínimas ---------- */
@@ -595,6 +595,16 @@ describe('tratamentoDosRiscos e prontosParaFechar', () => {
     expect(prontosParaFechar([r], [acao({ risco_id: r.id, status: 'aberta' })], []))
       .toHaveLength(0);
   });
+
+  it('linha em branco com ação concluída não é risco pronto para fechar', () => {
+    const branco = risco({ risco: '  ' });
+    const escrito = risco({ risco: 'Ruptura' });
+    const p = prontosParaFechar([branco, escrito], [
+      acao({ risco_id: branco.id, status: 'concluida' }),
+      acao({ risco_id: escrito.id, status: 'concluida' }),
+    ], []);
+    expect(p.map(t => t.risco.id)).toEqual([escrito.id]);
+  });
 });
 
 describe('riscosMitigados', () => {
@@ -634,6 +644,11 @@ describe('exposicaoResidual', () => {
     ]);
     expect(r.total).toBe(100);
     expect(r.semValor).toBe(1);
+  });
+
+  it('linha em branco não é risco aberto: não entra na base nem em "sem valor"', () => {
+    const r = exposicaoResidual([risco({ exposicao_rs: 100 }), risco({ risco: ' ' })]);
+    expect(r).toEqual({ total: 100, riscos: 1, semValor: 0 });
   });
 
   it('riscosAbertos e exposicaoResidual concordam sobre quem está aberto', () => {
@@ -1117,9 +1132,22 @@ describe('cadeiaQuebrada', () => {
     expect(por('iniciativa_sem_objetivo')).toMatchObject({ n: 1, ids: [orfa.id] });
     expect(por('iniciativa_sem_marco')).toMatchObject({ n: 1, ids: [orfa.id] });
     expect(por('risco_sem_tratamento')).toMatchObject({ n: 1, ids: [r1.id] });
-    expect(por('risco_sem_objetivo')).toMatchObject({ n: 1, ids: [r1.id] });
     expect(por('trabalho_sem_dono')).toMatchObject({ n: 1, ids: [t.id] });
     expect(por('trabalho_atrasado')).toMatchObject({ n: 1, ids: [t.id] });
+  });
+
+  it('o mesmo risco não é dois elos soltos: sem tratamento não conta também como sem objetivo', () => {
+    const semTrato = risco({});
+    const autonomo = risco({});
+    const lacunas = cadeiaQuebrada({
+      ...vazia,
+      riscos: [semTrato, autonomo],
+      acoes: [acao({ risco_id: autonomo.id, iniciativa_id: null, status: 'aberta' })],
+      hoje: HOJE,
+    });
+    const por = (c: string) => lacunas.find(l => l.chave === c)?.ids;
+    expect(por('risco_sem_tratamento')).toEqual([semTrato.id]);
+    expect(por('risco_sem_objetivo')).toEqual([autonomo.id]);
   });
 
   it('trabalho concluído não aparece em lacuna nenhuma', () => {
@@ -1451,6 +1479,22 @@ describe('filaDeDecisao', () => {
     const r = risco();
     const f = filaDeDecisao([r], [acao({ risco_id: r.id, iniciativa_id: ini.id, status: 'aberta' })], [ini]);
     expect(f.grupos.pronto_fechar).toHaveLength(1);
+  });
+});
+
+describe('grupoDaFila', () => {
+  it('diz o grupo de um risco só, pela mesma regra da fila; encerrado não tem grupo', () => {
+    const grupo = (r: Partial<RiskRecord>, estado: EstadoTratamento) => (
+      grupoDaFila({ risco: risco(r), estado, acoes: [] })
+    );
+    expect(grupo({}, 'tratamento_concluido')).toBe('pronto_fechar');
+    expect(grupo({}, 'sem_tratamento')).toBe('sem_tratamento');
+    expect(grupo({}, 'em_tratamento')).toBe('em_tratamento');
+    expect(grupo({}, 'aceito')).toBe('aceito');
+    // A decisão tomada vence o estado do tratamento.
+    expect(grupo({ situacao: 'mitigado' }, 'tratamento_concluido')).toBe('mitigado');
+    expect(grupo({ situacao: 'obsoleto' }, 'sem_tratamento')).toBeNull();
+    expect(grupo({ situacao: 'descartado' }, 'em_tratamento')).toBeNull();
   });
 });
 

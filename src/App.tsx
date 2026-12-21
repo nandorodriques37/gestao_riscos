@@ -29,7 +29,8 @@ import { prontosParaFechar, cadeiaQuebrada } from './lib/portfolioMetrics';
 import type { AbaRisco } from './components/RegistroTab/FilaRiscos';
 import { contagemDaTriagem, triagemNoMenu } from './lib/triagem';
 import { useAppNavigation } from './hooks/useAppNavigation';
-import { readRoute, type AppRoute } from './lib/navigation';
+import { modoAoAbrirRiscos, readRoute, recorteNaTela, type AppRoute } from './lib/navigation';
+import { rotuloDoRecorte } from './lib/portfolioUi';
 import { AREAS, ROTINAS, CATEGORIAS, RECURSOS, RESPONSAVEIS } from './data/RiskData';
 import { useRecords } from './hooks/useRecords';
 import { useTasks } from './hooks/useTasks';
@@ -149,9 +150,10 @@ function App() {
    * `canNavigate` cru): a espera conta, e a correção automática da URL não
    * passa por cima dela (ver `useAppNavigation`).
    */
-  const irPara = useCallback(async (destino: Tab, recorte?: string) => {
+  const irPara = useCallback(async (destino: Tab, recorte?: string, modo?: ModoRisco) => {
     if (!(await perguntar())) return;
-    if (destino === 'registro' && recorte) setModoRisco('tabela');
+    const leitura = destino === 'registro' ? modoAoAbrirRiscos(recorte, modo) : null;
+    if (leitura) setModoRisco(leitura);
     trocarComTransicao(() => navigate({ ...readRoute(''), tab: destino, recorte: recorte ?? null }));
   }, [navigate, perguntar]);
   /**
@@ -386,6 +388,7 @@ function App() {
     if (ok && rec) scheduleUndo(rec);
   }
 
+  const recorteVisivel = recorteNaTela(route, modoRisco);
   const editingRecord = editingId != null ? records.find(r => r.id === editingId) ?? null : null;
   const showLoading = loading && records.length === 0;
   // Abas que não leem o registro de risco: o aviso de erro e o esqueleto de
@@ -464,7 +467,7 @@ function App() {
       />
 
       <div className="app-conteudo">
-      {route.recorte && <div className="context-banner" role="status"><span>Itens que precisam de atenção: {idsDoRecorte?.size ?? 0}</span><button className="btn btn-ghost" onClick={() => navigate({ ...route, recorte: null }, true)}>Limpar recorte</button></div>}
+      {recorteVisivel && <div className="context-banner" role="status"><span>{rotuloDoRecorte(recorteVisivel, idsDoRecorte?.size ?? 0)}</span><button className="btn btn-ghost" onClick={() => navigate({ ...route, recorte: null }, true)}>Limpar recorte</button></div>}
       {!semRegistro && error && (
         <div className="error-banner">
           <span>{error}</span>
@@ -532,7 +535,7 @@ function App() {
           )}
 
           {tab === 'registro' && modoRisco === 'tabela' && (
-            <RegistroTab idsDoRecorte={idsDoRecorte}
+            <RegistroTab idsDoRecorte={idsDoRecorte} recorte={route.recorte}
               records={records}
               acoes={pf.portfolio.acoes_risco}
               iniciativas={pf.portfolio.iniciativas}
@@ -564,6 +567,8 @@ function App() {
           {tab === 'registro' && modoRisco === 'analise' && (
             <GraficosTab
               records={records}
+              acoes={pf.portfolio.acoes_risco}
+              iniciativas={pf.portfolio.iniciativas}
               cabecalho={cabecalhoRisco}
             />
           )}

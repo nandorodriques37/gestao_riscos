@@ -1,6 +1,6 @@
 import type { RankedListItem } from './matrixPoints';
 import { EmptyState } from '../common/EmptyState';
-import { formatarNumero } from '../../lib/portfolioLabels';
+import { formatarNota, formatarNumero } from '../../lib/portfolioLabels';
 
 interface RankedListProps {
   items: RankedListItem[];
@@ -36,7 +36,7 @@ export function RankedList({ items, title, filterActive, selectedRanks, onItemCl
             <span className="ranked-item-num" data-tier={item.tier}>{item.num}</span>
             <div className="ranked-item-body">
               <div className="ranked-item-action clamp-2">{item.acoes}</div>
-              <div className="ranked-item-eig">E {item.esforco} · I {item.impacto2} · G {item.gravidade}</div>
+              <div className="ranked-item-eig">E {formatarNota(item.esforco)} · I {formatarNota(item.impacto2)} · G {formatarNota(item.gravidade)}</div>
             </div>
             <span className="tier-chip" data-tier={item.tier}>
               <span className="tier-dot" />

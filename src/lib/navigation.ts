@@ -1,4 +1,4 @@
-import type { Tab } from '../types';
+import type { ModoRisco, Tab } from '../types';
 const tabs: Tab[] = ['painel', 'objetivos', 'iniciativas', 'registro', 'priorizacao', 'tarefas', 'pessoas', 'anotacoes', 'triagem'];
 /**
  * Destino e seleção, na URL. `nota` é a página aberta da aba Anotações — o
@@ -15,6 +15,22 @@ export function routeHash(route: Partial<AppRoute>) {
   const q = new URLSearchParams();
   Object.entries(route).forEach(([key, value]) => { if (value) q.set(key, value); });
   return '#' + q.toString();
+}
+/**
+ * Em que leitura a aba Riscos abre quando um botão leva até ela. O recorte só
+ * existe na Tabela, e por isso manda nela; sem recorte vale o que o botão
+ * pediu; sem os dois, `null`: fica a última leitura usada.
+ */
+export function modoAoAbrirRiscos(recorte?: string | null, modo?: ModoRisco): ModoRisco | null {
+  return recorte ? 'tabela' : modo ?? null;
+}
+/**
+ * O recorte que a tela está de fato mostrando. Trocar da Tabela para a Fila
+ * deixa o recorte na URL (voltar à Tabela o devolve), mas a Fila mostra tudo —
+ * e a faixa dizendo "Risco sem tratamento: 12" sobre ela seria mentira.
+ */
+export function recorteNaTela(route: Pick<AppRoute, 'tab' | 'recorte'>, modo: ModoRisco): string | null {
+  return route.tab === 'registro' && modo !== 'tabela' ? null : route.recorte;
 }
 /**
  * Quem tem rascunho sujo registra um guard. Ele pode abrir um diálogo, então

@@ -1,14 +1,32 @@
-import type { GraphFilter, RiskRecord } from '../../types';
-import { computeScore, criticidadeLabel, normStatus } from '../../lib/calculations';
+import type { AcaoRisco, GraphFilter, RiskRecord } from '../../types';
+import { computeScore, criticidadeLabel } from '../../lib/calculations';
+import { ROTULO_GRUPO } from '../../lib/filaRiscosUi';
+import type { GrupoFila } from '../../lib/portfolioMetrics';
 
-export function matchGraphFilter(rec: RiskRecord, gf: GraphFilter): boolean {
+/** Um risco mapeado com o que a Análise precisa dele. */
+export interface LinhaAnalise {
+  risco: RiskRecord & { id: string };
+  score: number | null;
+  /** Grupo da Fila de decisão; `null` = encerrado (obsoleto ou descartado). */
+  grupo: GrupoFila | null;
+  acoes: AcaoRisco[];
+}
+
+export const SEM_RECURSO = 'Sem recurso definido';
+
+export function recursoDoRisco(r: Pick<RiskRecord, 'recurso'>): string {
+  return r.recurso?.trim() || SEM_RECURSO;
+}
+
+export function matchGraphFilter(linha: LinhaAnalise, gf: GraphFilter): boolean {
   if (!gf) return true;
+  const rec = linha.risco;
   switch (gf.type) {
     case 'categoria': return rec.categoria === gf.value;
     case 'area': return rec.area === gf.value;
     case 'rotina': return rec.rotina === gf.value;
-    case 'recurso': return (rec.recurso && rec.recurso.trim() !== '' ? rec.recurso : 'Sem recurso definido') === gf.value;
-    case 'status': return normStatus(rec.status) === gf.value;
+    case 'recurso': return recursoDoRisco(rec) === gf.value;
+    case 'tratamento': return linha.grupo != null && ROTULO_GRUPO[linha.grupo] === gf.value;
     case 'criticidade': return criticidadeLabel(computeScore(rec)) === gf.value;
     case 'heat': return rec.probab === gf.prob && rec.impact === gf.imp;
     default: return true;
@@ -16,7 +34,7 @@ export function matchGraphFilter(rec: RiskRecord, gf: GraphFilter): boolean {
 }
 
 const GRAPH_FILTER_NAMES: Record<string, string> = {
-  categoria: 'Categoria', area: 'Área', rotina: 'Rotina', recurso: 'Recurso', status: 'Status', criticidade: 'Criticidade',
+  categoria: 'Categoria', area: 'Área', rotina: 'Rotina', recurso: 'Recurso', tratamento: 'Tratamento', criticidade: 'Criticidade',
 };
 
 export function graphFilterLabel(gf: GraphFilter): string {

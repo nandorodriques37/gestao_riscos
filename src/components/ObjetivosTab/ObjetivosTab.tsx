@@ -617,7 +617,7 @@ export function ObjetivosTab({
           titulo="Para os números fecharem"
           itens={[
             {
-              rotulo: 'Iniciativas com valor de impacto',
+              rotulo: 'Iniciativas ativas ou concluídas com valor de impacto',
               feitos: totais.concluidas + totais.ativas - semValor,
               total: totais.concluidas + totais.ativas,
               onAbrir: () => onIrPara('iniciativas'),

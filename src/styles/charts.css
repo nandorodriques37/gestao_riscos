@@ -232,6 +232,13 @@
 .legend-swatch[data-tier='critico'], .color-legend-swatch[data-tier='critico'] { --c: var(--tier-critico); }
 .legend-swatch[data-tier='null'], .color-legend-swatch[data-tier='null'] { --c: var(--tier-null); }
 
+/* Grupo da Fila de decisão: a cor é a da faixa do grupo (`--fila-*`). */
+:is(.legend-swatch, .color-legend-swatch, .stack-parte)[data-grupo='pronto_fechar'] { --c: var(--fila-pronto_fechar); }
+:is(.legend-swatch, .color-legend-swatch, .stack-parte)[data-grupo='sem_tratamento'] { --c: var(--fila-sem_tratamento); }
+:is(.legend-swatch, .color-legend-swatch, .stack-parte)[data-grupo='em_tratamento'] { --c: var(--fila-em_tratamento); }
+:is(.legend-swatch, .color-legend-swatch, .stack-parte)[data-grupo='mitigado'] { --c: var(--fila-mitigado); }
+:is(.legend-swatch, .color-legend-swatch, .stack-parte)[data-grupo='aceito'] { --c: var(--fila-aceito); }
+
 .legend-label {
   font-size: var(--fs-sm);
   color: var(--ink-2);
@@ -395,15 +402,10 @@
   overflow: hidden;
 }
 
-.seg-ni,
-.seg-ea,
-.seg-cc {
+.stack-parte {
   height: 100%;
+  background: var(--c, var(--tier-null));
 }
-
-.seg-ni { background: var(--tier-null); }
-.seg-ea { background: var(--tier-alto); }
-.seg-cc { background: var(--tier-baixo); }
 
 /* ---------- Banner de filtro cruzado ---------- */
 

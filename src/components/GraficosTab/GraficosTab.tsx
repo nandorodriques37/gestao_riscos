@@ -1,24 +1,29 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import type { RiskRecord, GraphFilter } from '../../types';
-import { buildRows } from '../../lib/rows';
-import { computeScore, round1, scoreTier, ROTULO_TIER, type TierKind } from '../../lib/calculations';
+import type { AcaoRisco, GraphFilter, Iniciativa, StoredRiskRecord } from '../../types';
+import { computeScore, scoreTier, ROTULO_TIER, type TierKind } from '../../lib/calculations';
 import { buildDonutGradient } from '../../lib/donut';
-import { matchGraphFilter, graphFilterLabel } from './graphFilter';
-import { buildScoreBars, buildResourceStatusBars } from './scoreBars';
+import {
+  andamentoDoTratamento, grupoDaFila, riscosMapeados, tratamentoDosRiscos, type GrupoFila,
+} from '../../lib/portfolioMetrics';
+import { matchGraphFilter, graphFilterLabel, type LinhaAnalise } from './graphFilter';
+import { buildScoreBars, buildRecursoBars } from './scoreBars';
 import { FilterBanner } from './FilterBanner';
 import { Kpi, KpiRow } from '../common/Kpi';
-import { plural } from '../../lib/portfolioLabels';
+import { formatarNumero, plural } from '../../lib/portfolioLabels';
 import { julgar } from '../../lib/portfolioUi';
 import { Heatmap } from './Heatmap';
 import { CriticidadeDonut, type CritLegendItem } from './CriticidadeDonut';
 import { RiskDescriptionTable, type RiskListItem } from './RiskDescriptionTable';
 import { ScoreBarList } from './ScoreBarList';
 import { TierColorLegend } from './TierColorLegend';
-import { StatusDonut, type StatusLegendItem } from './StatusDonut';
-import { ResourceStackedBars } from './ResourceStackedBars';
+import { TratamentoDonut } from './TratamentoDonut';
+import { RecursoBars } from './RecursoBars';
 
 interface GraficosTabProps {
-  records: RiskRecord[];
+  records: StoredRiskRecord[];
+  /** O plano de ação: é dele que sai o estado do tratamento, nunca do `status` do risco. */
+  acoes: AcaoRisco[];
+  iniciativas: Iniciativa[];
   /**
    * Barra de título com o alternador de leitura, montada pelo `App`. Esta tela
    * era uma aba própria e começava direto num filtro, sem título nenhum — hoje
@@ -27,15 +32,6 @@ interface GraficosTabProps {
   cabecalho?: (titulo: ReactNode, subtitulo: string) => ReactNode;
 }
 
-// Os status reaproveitam as faixas de cor já existentes: cinza para não
-// iniciado, laranja para em andamento, verde para concluído — exatamente os
-// mesmos hex de antes, agora vindos dos tokens.
-const STATUS_DEFS: { label: string; tier: TierKind }[] = [
-  { label: 'Não iniciado', tier: 'null' },
-  { label: 'Em andamento', tier: 'alto' },
-  { label: 'Concluído', tier: 'baixo' },
-];
-
 // A faixa sai de `scoreTier` e o nome de `ROTULO_TIER` — os limiares estavam
 // reescritos aqui, uma quarta cópia da mesma regra de negócio.
 const CRIT_DEFS: { label: string; tier: TierKind }[] =
@@ -43,71 +39,58 @@ const CRIT_DEFS: { label: string; tier: TierKind }[] =
     tier, label: ROTULO_TIER[tier],
   }));
 
-export function GraficosTab({ records, cabecalho }: GraficosTabProps) {
+export function GraficosTab({ records, acoes, iniciativas, cabecalho }: GraficosTabProps) {
   const [graphFilter, setGraphFilterState] = useState<GraphFilter>(null);
 
   function toggleGraphFilter(gf: GraphFilter) {
     setGraphFilterState(cur => (cur && JSON.stringify(cur) === JSON.stringify(gf) ? null : gf));
   }
 
-  const rows = useMemo(() => buildRows(records), [records]);
-  const totalRiscos = useMemo(() => records.filter(r => r.risco).length, [records]);
-
-  const gfRecords = useMemo(
-    () => (graphFilter ? records.filter(r => matchGraphFilter(r, graphFilter)) : records),
-    [records, graphFilter],
+  // Só risco com descrição, com o estado que a Fila de decisão dá a ele: as
+  // duas leituras da mesma aba não podem contar bases diferentes.
+  const linhas = useMemo<LinhaAnalise[]>(
+    () => tratamentoDosRiscos(riscosMapeados(records), acoes, iniciativas).map(t => ({
+      risco: t.risco, score: computeScore(t.risco), grupo: grupoDaFila(t), acoes: t.acoes,
+    })),
+    [records, acoes, iniciativas],
   );
-  const gfRows = useMemo(
-    () => (graphFilter ? rows.filter(row => matchGraphFilter(row.record, graphFilter)) : rows),
-    [rows, graphFilter],
-  );
+  const recorte = useMemo(() => linhas.filter(l => matchGraphFilter(l, graphFilter)), [linhas, graphFilter]);
+  const riscosNoRecorte = useMemo(() => recorte.map(l => l.risco), [recorte]);
 
-  const riskList: RiskListItem[] = useMemo(() => gfRows
-    .map(row => ({
-      risco: row.record.risco && row.record.risco.trim() !== '' ? row.record.risco : '(sem descrição)',
-      combo: [row.record.area, row.record.categoria].filter(Boolean).join(' · '),
-      score: row.score,
-      normSt: row.normSt,
+  const riskList: RiskListItem[] = useMemo(() => recorte
+    .map(l => ({
+      id: l.risco.id,
+      risco: l.risco.risco,
+      combo: [l.risco.area, l.risco.categoria].filter(Boolean).join(' · '),
+      score: l.score,
+      grupo: l.grupo,
     }))
-    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1)), [gfRows]);
-  const riskListCount = riskList.length;
+    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1)), [recorte]);
 
-  const actionRows = useMemo(() => gfRows.filter(row => row.record.acoes && row.record.acoes.trim() !== ''), [gfRows]);
-  const totalAcoesComStatus = actionRows.length;
+  const porGrupo = useMemo(() => {
+    const n: Record<GrupoFila, number> = {
+      pronto_fechar: 0, sem_tratamento: 0, em_tratamento: 0, mitigado: 0, aceito: 0,
+    };
+    for (const l of recorte) if (l.grupo) n[l.grupo]++;
+    return n;
+  }, [recorte]);
 
-  const { statusLegend, donutBg } = useMemo(() => {
-    const legend: StatusLegendItem[] = STATUS_DEFS.map(d => {
-      const count = actionRows.filter(r => r.normSt === d.label).length;
-      return {
-        label: d.label,
-        tier: d.tier,
-        count,
-        pct: totalAcoesComStatus ? Math.round((count / totalAcoesComStatus) * 100) : 0,
-      };
-    });
-    return { statusLegend: legend, donutBg: buildDonutGradient(legend, totalAcoesComStatus) };
-  }, [actionRows, totalAcoesComStatus]);
-
-  const categoryBars = useMemo(() => buildScoreBars(gfRecords, 'categoria'), [gfRecords]);
-  const areaBars = useMemo(() => buildScoreBars(gfRecords, 'area'), [gfRecords]);
-  const rotinaBars = useMemo(() => buildScoreBars(gfRecords, 'rotina'), [gfRecords]);
+  const categoryBars = useMemo(() => buildScoreBars(riscosNoRecorte, 'categoria'), [riscosNoRecorte]);
+  const areaBars = useMemo(() => buildScoreBars(riscosNoRecorte, 'area'), [riscosNoRecorte]);
+  const rotinaBars = useMemo(() => buildScoreBars(riscosNoRecorte, 'rotina'), [riscosNoRecorte]);
+  const recursoBars = useMemo(() => buildRecursoBars(recorte), [recorte]);
 
   const scoredVals = useMemo(
-    () => gfRecords.map(r => computeScore(r)).filter((sc): sc is number => sc != null),
-    [gfRecords],
+    () => recorte.map(l => l.score).filter((sc): sc is number => sc != null),
+    [recorte],
   );
   const totalAvaliados = scoredVals.length;
   const criticosCount = scoredVals.filter(sc => scoreTier(sc) === 'critico').length;
   // O título fala do registro inteiro, não do recorte do heatmap: clicar numa
   // célula não pode trocar a frase da página.
-  const criticosTodos = useMemo(
-    () => records.filter(r => scoreTier(computeScore(r)) === 'critico'),
-    [records],
-  );
-  const criticosAltaProbab = criticosTodos.filter(r => (r.probab ?? 0) >= 4).length;
-  const scoreMedio: number | '—' = totalAvaliados
-    ? round1(scoredVals.reduce((a, b) => a + b, 0) / totalAvaliados)
-    : '—';
+  const criticosTodos = useMemo(() => linhas.filter(l => scoreTier(l.score) === 'critico'), [linhas]);
+  const criticosAltaProbab = criticosTodos.filter(l => (l.risco.probab ?? 0) >= 4).length;
+  const scoreMedio = totalAvaliados ? scoredVals.reduce((a, b) => a + b, 0) / totalAvaliados : null;
 
   const { critLegend, critDonutBg } = useMemo(() => {
     const legend: CritLegendItem[] = CRIT_DEFS.map(d => {
@@ -119,48 +102,54 @@ export function GraficosTab({ records, cabecalho }: GraficosTabProps) {
         pct: totalAvaliados ? Math.round((count / totalAvaliados) * 100) : 0,
       };
     });
-    return { critLegend: legend, critDonutBg: buildDonutGradient(legend, totalAvaliados) };
+    const arcos = legend.map(l => ({ cor: `--tier-${l.tier}`, count: l.count }));
+    return { critLegend: legend, critDonutBg: buildDonutGradient(arcos, totalAvaliados) };
   }, [scoredVals, totalAvaliados]);
 
-  const recStatusBars = useMemo(() => buildResourceStatusBars(actionRows), [actionRows]);
-
-  const pctConcluido = totalAcoesComStatus
-    ? Math.round((actionRows.filter(r => r.normSt === 'Concluído').length / totalAcoesComStatus) * 100)
-    : 0;
+  // A conta de `estadoTratamento`: ação cancelada some, e a que está dentro de
+  // uma iniciativa só conta como concluída quando a iniciativa conclui.
+  const plano = useMemo(
+    () => andamentoDoTratamento(recorte.flatMap(l => l.acoes), iniciativas),
+    [recorte, iniciativas],
+  );
 
   return (
     <div className="tab-page-lg">
       {cabecalho?.(
-        totalRiscos === 0 ? 'Análise de riscos' : criticosTodos.length === 0 ? 'Nenhum risco crítico' : (
+        linhas.length === 0 ? 'Análise de riscos' : criticosTodos.length === 0 ? 'Nenhum risco crítico' : (
           <>
             <em>{plural(criticosTodos.length, 'risco crítico', 'riscos críticos')}</em>
             {`, ${criticosAltaProbab} com probabilidade 4 ou 5`}
           </>
         ),
-        `${plural(totalRiscos, 'risco mapeado', 'riscos mapeados')} · criticidade = probabilidade × impacto · clique numa célula para recortar`,
+        `${plural(linhas.length, 'risco mapeado', 'riscos mapeados')} · criticidade = probabilidade × impacto · clique numa célula para recortar`,
       )}
 
       {graphFilter && (
-        <FilterBanner label={graphFilterLabel(graphFilter)} count={riskListCount} onClear={() => setGraphFilterState(null)} />
+        <FilterBanner label={graphFilterLabel(graphFilter)} count={recorte.length} onClear={() => setGraphFilterState(null)} />
       )}
 
       <KpiRow colunas={4}>
         <Kpi
           label="Riscos avaliados"
           valor={totalAvaliados}
-          sub={`de ${totalRiscos}`}
+          sub={`de ${recorte.length}`}
           acento="brand"
         />
-        <Kpi label="Score médio (P × I)" valor={scoreMedio} acento="medio" />
+        <Kpi label="Score médio (P × I)" valor={formatarNumero(scoreMedio, 1)} acento="medio" />
         <Kpi
           label="Riscos críticos" valor={criticosCount} acento="critico"
           {...(criticosCount > 0 ? julgar('risco', 'Crítico') : {})}
         />
-        <Kpi label="Ações concluídas" valor={`${pctConcluido}%`} acento="baixo" />
+        <Kpi
+          label="Ações concluídas" acento="baixo"
+          valor={plano.total > 0 ? `${Math.round((plano.concluidas / plano.total) * 100)}%` : '—'}
+          sub={plano.total > 0 ? `${plano.concluidas} de ${plano.total} no plano de ação` : 'nenhuma ação no plano'}
+        />
       </KpiRow>
 
       <div className="grid-heat">
-        <Heatmap records={gfRecords} onCellClick={(prob, imp) => toggleGraphFilter({ type: 'heat', prob, imp })} />
+        <Heatmap records={riscosNoRecorte} onCellClick={(prob, imp) => toggleGraphFilter({ type: 'heat', prob, imp })} />
         <CriticidadeDonut
           totalAvaliados={totalAvaliados}
           critLegend={critLegend}
@@ -170,7 +159,7 @@ export function GraficosTab({ records, cabecalho }: GraficosTabProps) {
         />
       </div>
 
-      <RiskDescriptionTable riskList={riskList} count={riskListCount} />
+      <RiskDescriptionTable riskList={riskList} />
 
       <div className="grid-2">
         <div className="card">
@@ -196,15 +185,13 @@ export function GraficosTab({ records, cabecalho }: GraficosTabProps) {
         <ScoreBarList bars={rotinaBars} tight onClick={name => toggleGraphFilter({ type: 'rotina', value: name })} />
       </div>
 
-      <StatusDonut
-        totalAcoesComStatus={totalAcoesComStatus}
-        statusLegend={statusLegend}
-        donutBg={donutBg}
-        activeLabel={graphFilter?.type === 'status' ? graphFilter.value : null}
-        onLegendClick={label => toggleGraphFilter({ type: 'status', value: label })}
+      <TratamentoDonut
+        contagem={porGrupo}
+        activeLabel={graphFilter?.type === 'tratamento' ? graphFilter.value : null}
+        onLegendClick={label => toggleGraphFilter({ type: 'tratamento', value: label })}
       />
 
-      <ResourceStackedBars bars={recStatusBars} onClick={name => toggleGraphFilter({ type: 'recurso', value: name })} />
+      <RecursoBars bars={recursoBars} onClick={name => toggleGraphFilter({ type: 'recurso', value: name })} />
     </div>
   );
 }

@@ -4,9 +4,9 @@ import { priorizTier, round2, type TierKind } from '../../lib/calculations';
 export interface PriorityGroupAction {
   acoes: string;
   combo: string;
-  esforco: number | string;
-  impacto2: number | string;
-  gravidade: number | string;
+  esforco: number | null;
+  impacto2: number | null;
+  gravidade: number | null;
   prioriz: number;
   tier: TierKind;
 }
@@ -41,9 +41,9 @@ export function buildPriorityGroups(actionable: ActionableItem[]): PriorityGroup
       actions: sorted.map(x => ({
         acoes: x.item.rotulo || '(sem descrição)',
         combo: x.item.contexto,
-        esforco: x.item.esforco ?? '—',
-        impacto2: x.item.impacto2 ?? '—',
-        gravidade: x.item.gravidade ?? '—',
+        esforco: x.item.esforco,
+        impacto2: x.item.impacto2,
+        gravidade: x.item.gravidade,
         prioriz: round2(x.prioriz),
         tier: priorizTier(x.prioriz),
       })),

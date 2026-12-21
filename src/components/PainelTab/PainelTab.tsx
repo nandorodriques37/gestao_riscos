@@ -1,11 +1,11 @@
 import { useMemo, useState, type CSSProperties } from 'react';
-import type { StoredRiskRecord, StoredTask, Tab } from '../../types';
+import type { ModoRisco, StoredRiskRecord, StoredTask, Tab } from '../../types';
 import { FONTES_INICIATIVA, VETORES } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import {
   impactoComprometido, marcosNoPrazo, slipMedio, wipPorDono, cargaPorPessoa,
   zumbis, mixPorVetor, portfolioPorOrigem, fonteVsVetor,
-  tratamentoDosRiscos, exposicaoResidual,
+  tratamentoDosRiscos, exposicaoResidual, riscosMapeados,
   saudeObjetivos, saudeIniciativas, saudeRiscos, saudeTrabalho, cadeiaQuebrada, fluxoDaCadeia, iniciativaAtiva,
   hojeISO, periodoDe, LIMITE_WIP, DIAS_PARA_ZUMBI, LIMITE_DEFENSIVO,
   type ChaveLacuna, type EstadoTratamento,
@@ -14,7 +14,7 @@ import {
   ROTULO_VETOR, ROTULO_FONTE, formatarMoeda, formatarMoedaCheia,
   formatarNumero, formatarPct, nomeRisco, plural,
 } from '../../lib/portfolioLabels';
-import { LACUNAS, OBJETIVO_BALDE, ROTULO_CAMADA, julgar } from '../../lib/portfolioUi';
+import { LACUNAS, OBJETIVO_BALDE, ROTULO_CAMADA, julgar, rotuloAbrir } from '../../lib/portfolioUi';
 import { ROTULO_TIER } from '../../lib/calculations';
 import { baixarPortfolioCSV, baixarBackup } from '../../lib/portfolioCsv';
 import { EmptyState } from '../common/EmptyState';
@@ -36,7 +36,8 @@ interface PainelTabProps {
    * "quantas ações eu tenho", porque a aba Tarefas não está montada aqui.
    */
   tarefas: StoredTask[];
-  onIrPara: (tab: Tab, recorte?: string) => void;
+  /** `modo` diz em que leitura a aba Riscos abre; sem ele, a última usada. */
+  onIrPara: (tab: Tab, recorte?: string, modo?: ModoRisco) => void;
   onAbrirIniciativa: (id: string) => void;
   onAbrirRisco: (id: string) => void;
 }
@@ -159,8 +160,9 @@ export function PainelTab({
   // Prova visual: mais de uma origem cruzando mais de um vetor.
   const eixosIndependentes = fontesUsadas.length > 1 && vetoresUsados.length > 1;
 
+  // Só linha com descrição: a em branco com ação concluída inflava o "entregue".
   const tratamento = useMemo(
-    () => tratamentoDosRiscos(records, acoes_risco, iniciativas),
+    () => tratamentoDosRiscos(riscosMapeados(records), acoes_risco, iniciativas),
     [records, acoes_risco, iniciativas],
   );
   const exposicao = useMemo(() => exposicaoResidual(records), [records]);
@@ -202,7 +204,9 @@ export function PainelTab({
         ? { ...l, ids: l.ids.filter(id => !balde.has(id)) }
         : l))
       .map(l => ({ ...l, n: l.ids.length }))
-      .filter(l => l.n > 0);
+      .filter(l => l.n > 0)
+      // Do maior para o menor; empate mantém a ordem da cadeia (sort estável).
+      .sort((a, b) => b.n - a.n);
   }, [lacunas, balde]);
 
   /**
@@ -220,7 +224,7 @@ export function PainelTab({
     return m;
   }, [objetivos, iniciativas, records, tarefas]);
 
-  /** Para onde a lacuna leva. Risco abre o rastro; o resto, a aba da camada. */
+  /** Para onde a lacuna leva: a aba da camada, com o recorte (em Riscos, a Tabela). */
   function irParaLacuna(chave: ChaveLacuna) {
     onIrPara(LACUNAS[chave].destino, chave);
   }
@@ -314,14 +318,14 @@ export function PainelTab({
    */
   const comeceAqui = (() => {
     if (lacunasAbertas.length === 0 || elosSoltos === 0) return null;
-    const maior = lacunasAbertas.reduce((a, b) => (b.n > a.n ? b : a));
+    const maior = lacunasAbertas[0];
     const r = LACUNAS[maior.chave];
     const pct = Math.round((maior.n / elosSoltos) * 100);
     const comExposicao = exposicao.riscos > 0 && exposicao.total > 0;
     return (
       <Insight>
-        <b>{r.titulo}</b>: {maior.n} de {elosSoltos} elos soltos ({pct}%), o maior bloco da lista.{' '}
-        {r.acao} é por onde começar.
+        <b>{r.titulo}</b>: {maior.n} de {elosSoltos} elos soltos, o maior bloco da lista.{' '}
+        {r.resolver} fecha {pct}% do total.
         {comExposicao && <> A exposição ainda aberta soma <b>{formatarMoeda(exposicao.total)}</b>.</>}
       </Insight>
     );
@@ -405,7 +409,7 @@ export function PainelTab({
           <EmptyState
             message="Nenhum objetivo e nenhuma iniciativa cadastrados"
             hint="O painel lê objetivos, iniciativas e marcos. Comece cadastrando um objetivo — ou extraia os planos de ação dos riscos pela Triagem."
-            action={{ label: 'Ir para Objetivos', onClick: () => onIrPara('objetivos') }}
+            action={{ label: 'Abrir o Plano', onClick: () => onIrPara('objetivos') }}
           />
         </div>
       </div>
@@ -590,7 +594,7 @@ export function PainelTab({
                       )}
                     </div>
                     <button className="btn btn-ghost" onClick={() => irParaLacuna(l.chave)}>
-                      {r.acao}
+                      {rotuloAbrir(l.chave, l.n)}<span aria-hidden="true"> →</span>
                     </button>
                   </div>
                 );
@@ -729,8 +733,9 @@ export function PainelTab({
               </div>
               <div className="bento-sub">Toda mitigação viva concluiu — falta declarar a ameaça derrubada.</div>
               <div className="actions-row" style={{ marginTop: 'var(--sp-2)' }}>
-                <button className="btn btn-ghost" onClick={() => onIrPara('registro')}>
-                  Abrir o rastro
+                {/* A Fila é onde se declara o risco mitigado. */}
+                <button className="btn btn-ghost" onClick={() => onIrPara('registro', undefined, 'fila')}>
+                  Abrir a fila
                 </button>
               </div>
             </div>
@@ -913,7 +918,7 @@ export function PainelTab({
               </div>
             </div>
             <div className="actions-row">
-              <button className="btn btn-ghost" onClick={() => onIrPara('registro')}>Abrir o rastro</button>
+              <button className="btn btn-ghost" onClick={() => onIrPara('registro', undefined, 'rastro')}>Abrir o rastro</button>
               <button className="btn btn-ghost" onClick={() => onIrPara('iniciativas')}>Abrir as iniciativas</button>
             </div>
           </div>
@@ -978,7 +983,8 @@ export function PainelTab({
       <div className="painel-faltam">
         <FaltamDados
           itens={faltam.map(f => ({
-            rotulo: f.rotulo, feitos: f.feitos, total: f.total, onAbrir: () => onIrPara(f.destino),
+            rotulo: f.rotulo, feitos: f.feitos, total: f.total,
+            onAbrir: () => (f.modo ? onIrPara(f.destino, undefined, f.modo) : onIrPara(f.destino)),
           }))}
         />
       </div>

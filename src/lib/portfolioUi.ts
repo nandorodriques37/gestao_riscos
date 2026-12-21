@@ -90,8 +90,12 @@ export interface RotuloLacuna {
   ajuda: string;
   /** Aba que resolve. */
   destino: Tab;
-  /** Texto do botão que leva até lá. */
-  acao: string;
+  /**
+   * O gesto que fecha o elo, como sujeito da frase do "Comece por aqui":
+   * "{resolver} fecha 40% do total." O texto do BOTÃO não mora aqui — é
+   * `rotuloAbrir`, que diz quantos itens o recorte traz.
+   */
+  resolver: string;
   /** Camada da cadeia, para agrupar a lista na ordem da jornada. */
   camada: 'objetivo' | 'iniciativa' | 'risco' | 'trabalho';
   /**
@@ -102,14 +106,6 @@ export interface RotuloLacuna {
   entidade: 'objetivo' | 'iniciativa' | 'risco' | 'trabalho';
 }
 
-/*
- * Os botões falam UMA família de verbo: "Abrir …" navega para o registro e
- * aplica o recorte daquele contexto. A outra família, "Declarar …", é para
- * quando o sistema já provou o fato e falta a pessoa assumi-lo — e não cabe
- * aqui, porque lacuna é exatamente o que ainda não foi provado. Antes
- * conviviam "Ver tarefas", "Reatribuir" e "Cadastrar marcos", cada um com
- * uma gramática, para o mesmo gesto.
- */
 /** O nome escrito de cada camada — a cor da camada nunca aparece sem ele. */
 export const ROTULO_CAMADA: Record<RotuloLacuna['camada'], string> = {
   objetivo: 'Objetivo',
@@ -122,45 +118,71 @@ export const LACUNAS: Record<ChaveLacuna, RotuloLacuna> = {
   objetivo_sem_iniciativa: {
     titulo: 'Objetivo ativo sem iniciativa ativa',
     ajuda: 'Ninguém está trabalhando neles. É intenção, não plano.',
-    destino: 'objetivos', acao: 'Abrir os objetivos', camada: 'objetivo', entidade: 'objetivo',
+    destino: 'objetivos', resolver: 'Criar uma iniciativa para cada objetivo', camada: 'objetivo', entidade: 'objetivo',
   },
   iniciativa_sem_objetivo: {
     titulo: 'Iniciativa sem objetivo',
     ajuda: 'Não deveriam existir — a regra recusa na gravação. Provavelmente o objetivo delas foi excluído.',
-    destino: 'iniciativas', acao: 'Abrir as iniciativas', camada: 'objetivo', entidade: 'iniciativa',
+    destino: 'iniciativas', resolver: 'Escolher o objetivo de cada iniciativa', camada: 'objetivo', entidade: 'iniciativa',
   },
   iniciativa_sem_marco: {
     titulo: 'Iniciativa ativa sem marco',
     ajuda: 'Sem entregável verificável, não há como saber se anda nem medir atraso.',
-    destino: 'iniciativas', acao: 'Abrir as iniciativas', camada: 'iniciativa', entidade: 'iniciativa',
+    destino: 'iniciativas', resolver: 'Definir o primeiro marco de cada iniciativa', camada: 'iniciativa', entidade: 'iniciativa',
   },
   iniciativa_parada: {
     titulo: 'Iniciativa parada',
     ajuda: 'Em execução, sem marco movimentado há mais de 30 dias. Ninguém cancela — só para de mexer.',
-    destino: 'iniciativas', acao: 'Abrir as iniciativas', camada: 'iniciativa', entidade: 'iniciativa',
+    destino: 'iniciativas', resolver: 'Movimentar um marco de cada iniciativa', camada: 'iniciativa', entidade: 'iniciativa',
   },
   risco_sem_tratamento: {
     titulo: 'Risco aberto sem tratamento',
     ajuda: 'Nenhuma ação viva vinculada, e a resposta não foi aceitar.',
-    destino: 'registro', acao: 'Abrir o rastro', camada: 'risco', entidade: 'risco',
+    destino: 'registro', resolver: 'Criar o plano de ação deles', camada: 'risco', entidade: 'risco',
   },
   risco_sem_objetivo: {
     titulo: 'Risco que não sustenta objetivo nenhum',
     ajuda: 'É tratado, mas por mitigação autônoma — não dá para dizer que resultado de negócio ele protege. '
       + 'Promover a mitigação a iniciativa, ou vinculá-la a uma, fecha o elo.',
-    destino: 'registro', acao: 'Abrir o rastro', camada: 'risco', entidade: 'risco',
+    destino: 'registro', resolver: 'Ligar a mitigação deles a uma iniciativa', camada: 'risco', entidade: 'risco',
   },
   trabalho_sem_dono: {
     titulo: 'Tarefa ou ação aberta sem dono',
     ajuda: 'Ninguém responde por ela. Prazo sem dono não cobra nada.',
-    destino: 'tarefas', acao: 'Abrir as tarefas', camada: 'trabalho', entidade: 'trabalho',
+    destino: 'tarefas', resolver: 'Atribuir donos', camada: 'trabalho', entidade: 'trabalho',
   },
   trabalho_atrasado: {
     titulo: 'Tarefa ou ação atrasada',
     ajuda: 'Prazo vencido e trabalho ainda aberto. Rotina não entra — controle contínuo nunca atrasa.',
-    destino: 'tarefas', acao: 'Abrir as tarefas', camada: 'trabalho', entidade: 'trabalho',
+    destino: 'tarefas', resolver: 'Concluir ou reprogramar as atrasadas', camada: 'trabalho', entidade: 'trabalho',
   },
 };
+
+const NOME_ENTIDADE: Record<RotuloLacuna['entidade'], { artigo: 'o' | 'a'; um: string }> = {
+  objetivo: { artigo: 'o', um: 'objetivo' },
+  iniciativa: { artigo: 'a', um: 'iniciativa' },
+  risco: { artigo: 'o', um: 'risco' },
+  trabalho: { artigo: 'a', um: 'tarefa' },
+};
+
+/**
+ * O botão de cada elo solto: "Abrir os 12", "Abrir as 9", "Abrir o risco".
+ *
+ * UMA família de verbo — "Abrir …" navega e aplica o recorte. "Declarar …" é
+ * para quando o sistema já provou o fato e falta a pessoa assumi-lo, e lacuna
+ * é justamente o que ninguém provou. O rótulo leva a contagem, e não o nome de
+ * uma tela: "Abrir o rastro" abria a Tabela, porque é nela que o recorte existe.
+ */
+export function rotuloAbrir(chave: ChaveLacuna, n: number): string {
+  const { artigo, um } = NOME_ENTIDADE[LACUNAS[chave].entidade];
+  return n === 1 ? `Abrir ${artigo} ${um}` : `Abrir ${artigo}s ${n}`;
+}
+
+/** O que a faixa do recorte escreve: o nome do elo e quantos itens ele traz. */
+export function rotuloDoRecorte(recorte: string, n: number): string {
+  const lacuna = LACUNAS[recorte as ChaveLacuna] as RotuloLacuna | undefined;
+  return `${lacuna?.titulo ?? 'Itens que precisam de atenção'}: ${n}`;
+}
 
 /**
  * O julgamento de um KPI, escrito e em cor: a etiqueta diz a palavra, o acento

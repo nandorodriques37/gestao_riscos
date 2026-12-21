@@ -1,4 +1,4 @@
-import type { Iniciativa, Kr, Marco, Medicao, Objetivo, Pessoa, RiskRecord, Tab } from '../types';
+import type { Iniciativa, Kr, Marco, Medicao, ModoRisco, Objetivo, Pessoa, RiskRecord, Tab } from '../types';
 import {
   exposicaoResidual, iniciativaAtiva, riscosMapeados, saudeObjetivos,
 } from './portfolioMetrics';
@@ -23,6 +23,8 @@ export interface FaltaDado {
   total: number;
   /** Aba de quem preenche. */
   destino: Tab;
+  /** Em que leitura a aba Riscos abre: o campo se preenche na Tabela. */
+  modo?: ModoRisco;
 }
 
 export interface EntradaFaltaDados {
@@ -52,11 +54,11 @@ export function faltamDadosDoPainel(e: EntradaFaltaDados): FaltaDado[] {
       feitos: marcosVivos.filter(m => !!m.data_plano_atual).length, total: marcosVivos.length,
     },
     {
-      chave: 'impacto_valor', rotulo: 'Valor de impacto', destino: 'iniciativas',
+      chave: 'impacto_valor', rotulo: 'Valor de impacto das ativas', destino: 'iniciativas',
       feitos: ativas.filter(i => i.impacto_rs != null).length, total: ativas.length,
     },
     {
-      chave: 'exposicao_valor', rotulo: 'Exposição em R$', destino: 'registro',
+      chave: 'exposicao_valor', rotulo: 'Exposição em R$', destino: 'registro', modo: 'tabela',
       feitos: exp.riscos - exp.semValor, total: exp.riscos,
     },
     {
@@ -68,7 +70,7 @@ export function faltamDadosDoPainel(e: EntradaFaltaDados): FaltaDado[] {
       feitos: pessoasAtivas.filter(p => p.dias_projeto_mes != null).length, total: pessoasAtivas.length,
     },
     {
-      chave: 'risco_pxi', rotulo: 'P × I dos riscos', destino: 'registro',
+      chave: 'risco_pxi', rotulo: 'P × I dos riscos', destino: 'registro', modo: 'tabela',
       feitos: mapeados.filter(r => r.probab != null && r.impact != null).length, total: mapeados.length,
     },
   ];
@@ -84,7 +86,7 @@ export function faltamDadosDasIniciativas(e: Pick<EntradaFaltaDados, 'iniciativa
       feitos: marcosVivos.filter(m => !!m.data_plano_atual).length, total: marcosVivos.length,
     },
     {
-      chave: 'impacto_valor', rotulo: 'Valor de impacto', destino: 'iniciativas',
+      chave: 'impacto_valor', rotulo: 'Valor de impacto das ativas', destino: 'iniciativas',
       feitos: ativas.filter(i => i.impacto_rs != null).length, total: ativas.length,
     },
     {
