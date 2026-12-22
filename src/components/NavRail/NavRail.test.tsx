@@ -72,8 +72,8 @@ it('entre 761 e 1100px recolhe à força: só ícones, nome no tooltip e no leit
   expect(screen.queryByRole('button', { name: /Recolher o menu|Expandir o menu/ })).toBeNull();
 
   const itens = within(nav).getAllByRole('button');
-  // Oito destinos + Triagem, cada um com nome e tooltip iguais ao rótulo.
-  expect(itens).toHaveLength(9);
+  // Sete destinos + Triagem, cada um com nome e tooltip iguais ao rótulo.
+  expect(itens).toHaveLength(8);
   for (const item of itens) {
     const nome = item.getAttribute('aria-label') ?? '';
     expect(nome).not.toBe('');

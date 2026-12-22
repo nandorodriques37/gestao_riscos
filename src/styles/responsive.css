@@ -32,10 +32,6 @@
     grid-template-columns: 1fr;
   }
 
-  .matrix-layout {
-    grid-template-columns: minmax(0, 5fr) minmax(300px, 3fr);
-  }
-
   /* Colunas de prioridade baixa saem primeiro — a tabela continua rolando na
      horizontal, mas com menos distância a percorrer. */
   .risk-table [data-priority='low'] {
@@ -96,23 +92,6 @@
 
 /* ---------- Celular / tablet retrato ---------- */
 
-@media (max-width: 900px) {
-  /* Empilhado, o painel volta a ter altura própria em vez de acompanhar a
-     matriz. */
-  .matrix-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .matrix-plot-row {
-    position: relative;
-    top: auto;
-  }
-
-  .ranked-list-panel {
-    max-height: 560px;
-  }
-}
-
 @media (max-width: 760px) {
   /* Alvo de toque: em tela estreita todo controle tem 44px, mesmo com ponteiro
      fino (janela de desktop redimensionada). `pointer: coarse` já cobre o
@@ -124,11 +103,10 @@
     min-height: 44px;
   }
 
-  button[aria-label]:not(.bar-row):not(.legend-item) {
+  button[aria-label]:not(.bar-row):not(.legend-item):not(.matriz-ponto) {
     min-width: 44px;
   }
 
-  .prio-filter-row,
   .filter-row {
     position: relative;
     top: auto;
@@ -141,10 +119,6 @@
 
   .kanban-column {
     scroll-snap-align: start;
-  }
-
-  .ranked-list-panel {
-    max-height: 520px;
   }
 
   /* O `max()` com o inset lateral é por causa do viewport-fit=cover: em
@@ -482,12 +456,6 @@
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .priority-group-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--sp-1);
-  }
-
   .legend-status-row {
     gap: var(--sp-4);
   }
@@ -510,5 +478,77 @@
 
   .brand-name {
     font-size: var(--fs-sm);
+  }
+}
+
+/* ---------- Impressão ----------
+   O que vai para a reunião é a folha, não a tela: navegação, botões e o
+   alternador de tema não são dados. O Painel sai em uma folha A4, que mede
+   menos de 760px: é a forma do celular que se imprime. Cada cartão ganha uma
+   borda sólida — fundo colorido some na impressora de escritório e a hierarquia
+   iria junto. */
+
+@media print {
+  .nav-bottom,
+  .app-header,
+  .nav-rail,
+  .sem-impressao,
+  .error-banner,
+  .undo-snackbar,
+  /* Botão em papel não faz nada — e "Ver objetivos" ao lado de um número vira
+     ruído numa folha que vai para a reunião. */
+  .btn,
+  .link-ini {
+    display: none !important;
+  }
+
+  body,
+  .app-shell,
+  .app-conteudo {
+    display: block;
+    padding: 0;
+    background: var(--print-paper);
+  }
+
+  /* 1px de lado: a folha A4 não tem largura inteira em px, e a borda direita
+     dos cartões saía cortada. */
+  .tab-page-lg,
+  .tab-page {
+    gap: var(--sp-3);
+    padding: 0 1px;
+    max-width: none;
+  }
+
+  .card {
+    border: 1px solid var(--print-line);
+    padding: 10px 12px;
+    /* Um tile partido no meio de duas páginas não se lê. */
+    break-inside: avoid;
+  }
+
+  .page-title {
+    font-size: var(--fs-xl);
+  }
+
+  /* A linha não leva a lugar nenhum no papel: sai sem verbo e sem seta, e mais
+     baixa, para o Painel caber numa folha. */
+  .quebra-linha {
+    min-height: 40px;
+    padding-block: var(--sp-1);
+  }
+
+  .quebra-abrir,
+  .quebra-seta {
+    display: none;
+  }
+
+  /* Fundos de série somem em impressão P&B; forçar a cor mantém a legenda
+     ligada à barra que ela explica. */
+  .stack-seg,
+  .serie-dot,
+  .carga-fill,
+  .quebra-barra {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }

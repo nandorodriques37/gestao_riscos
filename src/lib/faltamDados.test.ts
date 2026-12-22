@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { faltamDadosDoPainel, faltamDadosDasIniciativas, faltamDadosDaPriorizacao } from './faltamDados';
+import { faltamDadosDoPainel, faltamDadosDasIniciativas } from './faltamDados';
 import type { Iniciativa, Marco, Objetivo, Pessoa } from '../types';
 
 const base = { version: 1, updated_at: '' };
@@ -61,17 +61,4 @@ it('marco nunca replanejado tem data: vale a original', () => {
   for (const itens of [doPainel, dasIniciativas]) {
     expect(itens.find(i => i.chave === 'marco_data')).toMatchObject({ feitos: 2, total: 3 });
   }
-});
-
-describe('faltamDadosDaPriorizacao', () => {
-  it('conta esforço e impacto das iniciativas vivas e guarda quem falta', () => {
-    const inis = [
-      { id: 'a', status: 'em_execucao', esforco: 2, impacto2: 4 },
-      { id: 'b', status: 'aprovada', esforco: null, impacto2: 3 },
-      { id: 'c', status: 'cancelada', esforco: null, impacto2: null },
-    ] as unknown as Iniciativa[];
-    const [esf, imp] = faltamDadosDaPriorizacao(inis);
-    expect(esf).toMatchObject({ feitos: 1, total: 2, ids: ['b'] });
-    expect(imp).toMatchObject({ feitos: 2, total: 2, ids: [] });
-  });
 });

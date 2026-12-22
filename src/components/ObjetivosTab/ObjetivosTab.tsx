@@ -6,13 +6,16 @@ import {
   CRITERIOS_OBJETIVOS, aplicarOrdemVisivel, moverPara, moverUm, ordenarObjetivos,
   type CriterioObjetivos,
 } from '../../lib/ordemObjetivos';
-import { formatarData, formatarMoeda, formatarMoedaCheia, formatarPct, plural } from '../../lib/portfolioLabels';
-import { CONFIANCAS_KR, contarConfianca, revisaoDoPlano, ritmosDoPlano, type PinoRevisao } from '../../lib/planoKr';
-import { REGRA_CONFIANCA, ROTULO_CONFIANCA, contarPinos, tituloDaRevisao, tituloDoPlano } from '../../lib/planoUi';
+import { formatarData, formatarMoeda, formatarPct, plural } from '../../lib/portfolioLabels';
+import {
+  contarConfianca, iniciativaAberta, iniciativasSemKr, revisaoDoPlano, ritmosDoPlano, type PinoRevisao,
+} from '../../lib/planoKr';
+import { contarPinos, tituloDaRevisao, tituloDoPlano } from '../../lib/planoUi';
+import { ameacasSomadas } from '../../lib/portfolioMetrics';
+import { RECORTE_SEM_KR } from '../../lib/recortes';
 import { CabecalhoAba } from '../common/CabecalhoAba';
 import { EmptyState } from '../common/EmptyState';
 import { FaltamDados } from '../common/FaltamDados';
-import { Kpi, KpiRow, type KpiProps } from '../common/Kpi';
 import { Insight } from '../common/Insight';
 import { RecorteContext } from '../common/recorte';
 import { Composicao, type Fatia } from '../common/Composicao';
@@ -24,8 +27,11 @@ import { ObjetivoDetalhe } from './ObjetivoDetalhe';
 import { KrModal } from './KrModal';
 import { VinculoKrModal, type AlvoVinculo } from './VinculoKrModal';
 import { RevisaoPlano } from './RevisaoPlano';
+import { ResumoPlano, type NumeroDoPlano } from './ResumoPlano';
 import type { AcoesKr } from './KrsDoObjetivo';
-import { ehBalde, montarLinhas, numeroIndicador, somarTotais, type LinhaObjetivo } from './objetivosUi';
+import {
+  ehBalde, montarLinhas, numeroIndicador, pedidoDeHoje, somarTotais, valorDoKr, type LinhaObjetivo,
+} from './objetivosUi';
 
 interface ObjetivosTabProps {
   idsDoRecorte?: Set<string> | null;
@@ -33,7 +39,7 @@ interface ObjetivosTabProps {
   /** Para o bloco "riscos que ameaçam este objetivo", derivado das iniciativas. */
   riscos: StoredRiskRecord[];
   pf: UsePortfolio;
-  onIrPara: (tab: Tab) => void;
+  onIrPara: (tab: Tab, recorte?: string) => void;
   onAbrirIniciativa: (id: string) => void;
   onAbrirRisco: (id: string) => void;
 }
@@ -52,12 +58,11 @@ const CRITERIOS_VALIDOS = new Set<string>(CRITERIOS_OBJETIVOS.map(c => c.id));
  * Revisão é só a pauta: os pinos de `revisaoDoPlano`, por tipo, com o verbo de
  * quem resolve — os números da Árvore não voltam ali.
  *
- * A lista virou gráfico.
- *
- * Cada objetivo é uma linha que responde, de relance, às três perguntas da
- * cadeia — o número andou, quanto as entregas renderam, o que ainda ameaça —
- * e abre para o detalhe que prova cada uma. Tudo nasce recolhido: com seis
- * objetivos abertos a tela era uma pilha de cartões e ninguém comparava nada.
+ * A Árvore é uma faixa com o plano inteiro e uma linha por objetivo: o KR 1,
+ * onde ele está, a confiança e o que ainda ameaça; o detalhe prova cada um.
+ * Tudo nasce recolhido: com seis objetivos abertos a tela era uma pilha de
+ * cartões e ninguém comparava nada. O que não tem dado não ocupa lugar: impacto
+ * e tendência voltam com o primeiro valor, e o que falta fica no pé da lista.
  *
  * A ordem da lista É a ordem manual, gravada para todos (`position` no
  * servidor). Impacto, progresso e prazo são VISTAS: reordenam na tela e não
@@ -264,25 +269,14 @@ export function ObjetivosTab({
   const soltar = (id: string, alvoId: string) => { void gravarOrdem(moverPara(idsNaVista, id, alvoId), id); };
 
   const rotuloCriterio = CRITERIOS_OBJETIVOS.find(c => c.id === criterio)?.rotulo ?? '';
-  const textoEstado: ReactNode = estadoOrdem === 'salvando'
+  // Em repouso não há o que dizer: a alça explica a si mesma no `title`.
+  const textoEstado: string | null = estadoOrdem === 'salvando'
     ? 'Salvando a ordem…'
     : criterio !== 'manual'
       ? `Vista por ${rotuloCriterio.toLowerCase()}. A ordem manual continua guardada.`
       : estadoOrdem === 'salvo'
         ? 'Ordem salva · vale para todos'
-        : reordenando
-          ? 'Use ↑ ↓ em cada linha. A ordem vale para todos.'
-          : (
-              // Abaixo de 760px a alça some (portfolio.css), e a dica que manda
-              // arrastá-la apontava para um controle que não está na tela. As
-              // duas frases ficam no DOM e o CSS escolhe — a mesma régua de
-              // largura que esconde a alça.
-              <>
-                <span className="objetivos-dica-alca">Arraste pela alça, ou foque nela e use ↑ ↓.</span>
-                <span className="objetivos-dica-toque">Toque em Reordenar para mover com ↑ ↓.</span>
-                {' '}A ordem vale para todos.
-              </>
-            );
+        : reordenando ? 'Use ↑ ↓ em cada linha. A ordem vale para todos.' : null;
 
   /* ---------------- Ações do objetivo ---------------- */
 
@@ -411,13 +405,14 @@ export function ObjetivosTab({
     };
   }
 
-  /** Da linha recolhida: sem KR, define o primeiro; com KR, mede o KR 1. */
-  function medirPelaLinha(id: string) {
-    const o = porId(id);
-    if (!o) return;
-    const primeiro = krsDe(id)[0];
-    if (primeiro) setMedindo({ objetivo: o, kr: primeiro });
-    else setKrEditando({ objetivo: o });
+  /** Da linha recolhida, o próximo passo do KR 1: definir, completar a régua ou medir. */
+  function passoDoKr(id: string) {
+    const l = linhas.get(id);
+    if (!l) return;
+    const primeiro = l.krs[0];
+    if (!primeiro) setKrEditando({ objetivo: l.objetivo });
+    else if (primeiro.ritmo.faltam.length > 0) setKrEditando({ objetivo: l.objetivo, kr: primeiro.kr });
+    else setMedindo({ objetivo: l.objetivo, kr: primeiro.kr });
   }
 
   /* ---------------- Pinos da revisão ---------------- */
@@ -449,62 +444,37 @@ export function ObjetivosTab({
     abrirEIr(p.objetivo_id);
   }
 
-  /* ---------------- KPIs ---------------- */
+  /* ---------------- Faixa do plano ---------------- */
 
   /*
-   * Os dois tiles em R$ seguem a régua do Painel: não se aplica é travessão;
-   * se aplica e ninguém preencheu é estado vazio com o botão de quem preenche;
-   * alguém preencheu é o número, com o aviso de que ele é piso. "R$ 0" por
-   * campo em branco grita sem informar.
+   * A base é o plano, não a lista: com um recorte na tela, "6 objetivos" ao lado
+   * da confiança dos 4 KRs continua sendo verdade.
    */
-  const kpiEntregue: Omit<KpiProps, 'label'> = totais.concluidas === 0
-    ? { valor: '—', sub: 'Nenhuma iniciativa concluída' }
-    : totais.entreguesSemValor === totais.concluidas
-      ? {
-          valor: '—',
-          sub: 'Nenhuma concluída com valor declarado',
-        }
-      : {
-          valor: formatarMoeda(totais.entregue),
-          sub: plural(totais.concluidas, 'iniciativa concluída', 'iniciativas concluídas'),
-          title: formatarMoedaCheia(totais.entregue),
-          alerta: totais.entreguesSemValor > 0
-            ? `${totais.entreguesSemValor} sem valor de impacto`
-            : undefined,
-        };
+  const noPlano = [...linhas.values()].filter(l => l.objetivo.status !== 'abandonado');
+  const semKr = noPlano.filter(l => !l.balde && l.objetivo.status === 'ativo' && l.krs.length === 0).length;
+  const abertas = iniciativas.filter(iniciativaAberta).length;
+  const semVinculo = iniciativasSemKr(iniciativas, krs).length;
+  const riscosNoPlano = ameacasSomadas(noPlano.map(l => l.ameacas));
+  const numeros: NumeroDoPlano[] = [
+    {
+      camada: 'objetivo', n: ativosNoPortfolio, rotulo: ativosNoPortfolio === 1 ? 'objetivo' : 'objetivos',
+      ...(semKr > 0 ? { apoio: `${semKr} sem KR`, onAbrir: () => trocarVista('revisao') } : { apoio: 'todos com KR' }),
+    },
+    {
+      camada: 'iniciativa', n: abertas, rotulo: abertas === 1 ? 'iniciativa aberta' : 'iniciativas abertas',
+      ...(semVinculo > 0
+        ? { apoio: `${semVinculo} não ${semVinculo === 1 ? 'move' : 'movem'} KR`, onAbrir: () => onIrPara('iniciativas', RECORTE_SEM_KR) }
+        : { apoio: abertas > 0 ? 'todas movem um KR' : 'nenhuma em andamento' }),
+    },
+    {
+      camada: 'risco', n: riscosNoPlano.total, rotulo: riscosNoPlano.total === 1 ? 'risco' : 'riscos',
+      apoio: plural(riscosNoPlano.neutralizados, 'neutralizado', 'neutralizados'),
+      title: 'Riscos que as iniciativas do plano tratam. Só conta como neutralizado o mitigado confirmado; tratamento entregue e ainda não fechado continua ameaçando.',
+    },
+  ];
 
-  const kpiEmJogo: Omit<KpiProps, 'label'> = totais.ativas === 0
-    ? { valor: '—', sub: 'Nenhuma iniciativa ativa' }
-    : totais.emCursoSemValor === totais.ativas
-      ? {
-          valor: '—',
-          sub: 'Nenhuma ativa com valor declarado',
-        }
-      : {
-          valor: formatarMoeda(totais.emJogo),
-          sub: plural(totais.ativas, 'iniciativa ativa', 'iniciativas ativas'),
-          title: formatarMoedaCheia(totais.emJogo),
-          alerta: totais.emCursoSemValor > 0
-            ? `${totais.emCursoSemValor} sem valor de impacto`
-            : undefined,
-        };
+  /* ---------------- Título e "Comece por aqui" ---------------- */
 
-  const { ameacas } = totais;
-  const kpiRiscos: Omit<KpiProps, 'label'> = ameacas.total === 0
-    ? { valor: '—', sub: 'Nenhum risco chega a estes objetivos pelas iniciativas' }
-    : {
-        valor: `${ameacas.neutralizados} de ${ameacas.total}`,
-        progresso: ameacas.neutralizados / ameacas.total,
-        sub: ameacas.semTratamento > 0 ? `${ameacas.semTratamento} sem tratamento` : undefined,
-        title: 'Só conta o mitigado confirmado. Tratamento entregue e ainda não fechado continua ameaçando.',
-      };
-
-  /* ---------------- Confiança dos KRs ---------------- */
-
-  const totalKrs = CONFIANCAS_KR.reduce((soma, c) => soma + confianca[c], 0);
-  const fatiasConfianca: Fatia[] = CONFIANCAS_KR.map(c => ({
-    chave: c, serie: `conf_${c}`, label: ROTULO_CONFIANCA[c], valor: confianca[c],
-  }));
   const titulo = tituloDoPlano(confianca, ativosNoPortfolio);
   const naRevisao = vista === 'revisao' && todasVisiveis.length > 0;
   const tituloRevisao = tituloDaRevisao(pinos);
@@ -522,12 +492,12 @@ export function ObjetivosTab({
   const primeiroTipo = pinos[0]?.tipo;
 
   function comeceAqui(): ReactNode {
-    if (krMaisAtras && krMaisAtras.k.ritmo.atual != null && krMaisAtras.k.ritmo.valorEsperado != null) {
+    if (krMaisAtras) {
       const { l, k } = krMaisAtras;
       const nome = <b>{k.kr.titulo}</b>;
       // A unidade vai uma vez só, na segunda cifra: nas duas, a frase não cabia numa linha.
       const atual = <b>{numeroIndicador(k.ritmo.atual)}</b>;
-      const pedido = <b>{numeroIndicador(Math.round(k.ritmo.valorEsperado! * 10) / 10)}{k.sufixo}</b>;
+      const pedido = <b>{valorDoKr(pedidoDeHoje(k.kr, k.ritmo), k.kr.unidade)}</b>;
       return k.ritmo.leituraVencida ? (
         <Insight acao={{ rotulo: 'Registrar leitura', onClick: () => setMedindo({ objetivo: l.objetivo, kr: k.kr }) }}>
           meça {nome}: a última leitura é de {formatarData(k.ritmo.data).slice(0, 5)} e deu {atual}; o ritmo já pede {pedido}.
@@ -610,9 +580,8 @@ export function ObjetivosTab({
           : titulo ?? 'Plano'}
         subtitulo={naRevisao
           ? 'Regras fixas, recalculadas a cada mudança. Cada ponto leva a quem preenche.'
-          : `${plural(ativosNoPortfolio, 'objetivo ativo', 'objetivos ativos')}, `
-            + `${atingidos === 0 ? 'nenhum atingido' : plural(atingidos, 'atingido', 'atingidos')}. `
-            + 'Cada linha diz se o número andou e quem o move.'}
+          : `${atingidos === 0 ? 'Nenhum objetivo atingido ainda' : plural(atingidos, 'objetivo atingido', 'objetivos atingidos')}. `
+            + 'Cada linha diz se o número andou e o que ainda ameaça.'}
         vistas={todasVisiveis.length > 0 ? {
           rotulo: 'Vista do plano',
           valor: vista,
@@ -629,45 +598,7 @@ export function ObjetivosTab({
         faixa={naRevisao ? undefined : comeceAqui()}
       />
 
-      {!naRevisao && ativosNoPortfolio > 0 && (
-        <section className="card plano-confianca" aria-labelledby="plano-confianca-titulo">
-          <div className="section-title" id="plano-confianca-titulo">
-            Confiança {totalKrs === 1 ? 'do KR' : `dos ${totalKrs} KRs`}
-          </div>
-          <div className="bento-sub">{REGRA_CONFIANCA}</div>
-          <Composicao
-            fatias={fatiasConfianca}
-            vazio="Nenhum objetivo ativo tem KR ainda. Defina o primeiro pelo detalhe do objetivo ou pela Revisão."
-          />
-        </section>
-      )}
-
-      {!naRevisao && objetivos.length > 0 && (
-        <KpiRow colunas={3}>
-          <Kpi label="Impacto entregue" acento="baixo" {...kpiEntregue} />
-          <Kpi label="Em jogo" acento="brand" {...kpiEmJogo} />
-          <Kpi label="Riscos neutralizados" acento="baixo" {...kpiRiscos} />
-        </KpiRow>
-      )}
-
-      {!naRevisao && objetivos.length > 0 && (
-        <FaltamDados
-          titulo="Para os números fecharem"
-          itens={[
-            {
-              rotulo: 'Iniciativas ativas ou concluídas com valor de impacto',
-              feitos: totais.concluidas + totais.ativas - semValor,
-              total: totais.concluidas + totais.ativas,
-              onAbrir: () => onIrPara('iniciativas'),
-            },
-            {
-              rotulo: 'Objetivos com KR medido',
-              feitos: totais.ativos - totais.semNumero,
-              total: totais.ativos,
-            },
-          ]}
-        />
-      )}
+      {!naRevisao && ativosNoPortfolio > 0 && <ResumoPlano confianca={confianca} numeros={numeros} />}
 
       {todasVisiveis.length === 0 ? (
         <div className="card">
@@ -703,102 +634,104 @@ export function ObjetivosTab({
             />
           ) : (
           <>
-          <section className="card objetivos-impacto" aria-labelledby="objetivos-impacto-titulo">
-            <div className="section-title" id="objetivos-impacto-titulo">De onde vem o impacto</div>
-            {comprometido > 0 && (entregueDeclarado ? (
-              <div className="bento-sub">
-                <span className="tabular">{formatarMoeda(totais.entregue)}</span> entregues de
-                {' '}<span className="tabular">{formatarMoeda(comprometido)}</span> comprometidos ·
-                {' '}<span className="tabular">{formatarPct(totais.entregue / comprometido)}</span> já virou resultado
-              </div>
-            ) : (
-              <div className="bento-sub">
-                <span className="tabular">{formatarMoeda(totais.emJogo)}</span> em jogo ·
-                {' '}{totais.concluidas === 0
-                  ? 'nenhuma iniciativa concluída ainda'
-                  : `${plural(totais.concluidas, 'concluída', 'concluídas')} sem valor de impacto declarado`}
-              </div>
-            ))}
-            <Composicao
-              fatias={fatiasImpacto}
-              vazio={comIniciativa === 0
-                ? 'Nenhuma iniciativa concluída ou ativa nos objetivos à vista — ainda não há entrega para somar.'
-                : semValor === comIniciativa
-                  ? 'Nenhuma iniciativa daqui tem valor de impacto declarado. O valor entra pela ficha de cada '
-                    + 'iniciativa, no campo Impacto financeiro — sem ele não dá para dizer o que as entregas renderam.'
-                  : 'O valor de impacto declarado nas iniciativas daqui soma zero — não há o que compor.'}
-            />
-            {semValor > 0 && semValor < comIniciativa && (
-              <div className="bento-lacuna">
-                <span aria-hidden="true">▲</span>
-                {plural(semValor, 'iniciativa sem valor de impacto', 'iniciativas sem valor de impacto')} — os totais são piso
-              </div>
-            )}
-          </section>
-
-          <div className="objetivos-bloco">
-            <div className="objetivos-ferramentas">
-              <div className="objetivos-ordenar">
-                <span className="objetivo-rotulo" id="objetivos-ordenar-rotulo">Ordenar</span>
-                <div className="view-toggle" role="group" aria-labelledby="objetivos-ordenar-rotulo">
-                  {CRITERIOS_OBJETIVOS.map(c => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      className={criterio === c.id ? 'active' : ''}
-                      aria-pressed={criterio === c.id}
-                      onClick={() => trocarCriterio(c.id)}
-                    >
-                      {c.rotulo}
-                    </button>
-                  ))}
+          {comprometido > 0 && (
+            <section className="card objetivos-impacto" aria-labelledby="objetivos-impacto-titulo">
+              <div className="section-title" id="objetivos-impacto-titulo">De onde vem o impacto</div>
+              {entregueDeclarado ? (
+                <div className="bento-sub">
+                  <span className="tabular">{formatarMoeda(totais.entregue)}</span> entregues de
+                  {' '}<span className="tabular">{formatarMoeda(comprometido)}</span> comprometidos ·
+                  {' '}<span className="tabular">{formatarPct(totais.entregue / comprometido)}</span> já virou resultado
                 </div>
-              </div>
-              <span className="objetivos-estado" aria-live="polite">{textoEstado}</span>
-              <div className="actions-row objetivos-ferramentas-acoes">
+              ) : (
+                <div className="bento-sub">
+                  <span className="tabular">{formatarMoeda(totais.emJogo)}</span> em jogo ·
+                  {' '}{totais.concluidas === 0
+                    ? 'nenhuma iniciativa concluída ainda'
+                    : `${plural(totais.concluidas, 'concluída', 'concluídas')} sem valor de impacto declarado`}
+                </div>
+              )}
+              <Composicao fatias={fatiasImpacto} vazio="Nenhum valor de impacto declarado." />
+              {semValor > 0 && (
+                <div className="bento-lacuna">
+                  <span aria-hidden="true">▲</span>
+                  {plural(semValor, 'iniciativa sem valor de impacto', 'iniciativas sem valor de impacto')} — os totais são piso
+                </div>
+              )}
+            </section>
+          )}
+
+          <div className="sr-only" aria-live="polite">{anuncio}</div>
+          <ListaObjetivos
+            linhas={naVista}
+            baldes={baldes}
+            abertos={abertos}
+            onAlternar={alternar}
+            onAbrir={id => setAbertos(prev => (prev.includes(id) ? prev : [...prev, id]))}
+            podeReordenar={criterio === 'manual'}
+            reordenando={reordenando}
+            onMover={mover}
+            onSoltar={soltar}
+            totais={totais}
+            estado={textoEstado}
+            ferramentas={(
+              <div className="objetivos-ferramentas">
+                <label className="objetivos-ordem">
+                  <span>Ordem</span>
+                  <select
+                    className="select-filter" value={criterio}
+                    onChange={e => trocarCriterio(e.target.value as CriterioObjetivos)}
+                  >
+                    {CRITERIOS_OBJETIVOS.map(c => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
+                  </select>
+                </label>
+                {/* No computador a alça já move; o modo é o caminho do celular (portfolio.css). */}
                 <button
                   type="button"
-                  className="btn btn-ghost"
+                  className="btn btn-ghost objetivos-reordenar"
                   aria-pressed={reordenando}
                   disabled={criterio !== 'manual' || (naVista.length < 2 && !reordenando)}
-                  title={criterio !== 'manual' ? 'Volte ao critério Manual para reordenar' : undefined}
                   onClick={() => setModoReordenar(v => !v)}
                 >
-                  Reordenar
+                  {reordenando ? 'Pronto' : 'Reordenar'}
                 </button>
                 <button type="button" className="btn btn-ghost" onClick={alternarTudo} disabled={reordenando}>
                   {tudoAberto ? 'Recolher tudo' : 'Expandir tudo'}
                 </button>
               </div>
-            </div>
-            <div className="sr-only" aria-live="polite">{anuncio}</div>
+            )}
+            onPassoKr={passoDoKr}
+            onDeclararValor={() => onIrPara('iniciativas')}
+            detalhe={l => (
+              <ObjetivoDetalhe
+                id={`objetivo-detalhe-${l.objetivo.id}`}
+                linha={l}
+                onEditar={() => setEditando(l.objetivo)}
+                acoesKr={acoesKrDe(l.objetivo)}
+                onCriarIniciativa={() => onCriarIniciativa(l.objetivo.id)}
+                onAbrirIniciativa={onAbrirIniciativa}
+                onAbrirRisco={onAbrirRisco}
+              />
+            )}
+          />
 
-            <ListaObjetivos
-              linhas={naVista}
-              baldes={baldes}
-              abertos={abertos}
-              onAlternar={alternar}
-              onAbrir={id => setAbertos(prev => (prev.includes(id) ? prev : [...prev, id]))}
-              podeReordenar={criterio === 'manual'}
-              reordenando={reordenando}
-              onMover={mover}
-              onSoltar={soltar}
-              totais={totais}
-              onMedir={medirPelaLinha}
-              onDeclararValor={() => onIrPara('iniciativas')}
-              detalhe={l => (
-                <ObjetivoDetalhe
-                  id={`objetivo-detalhe-${l.objetivo.id}`}
-                  linha={l}
-                  onEditar={() => setEditando(l.objetivo)}
-                  acoesKr={acoesKrDe(l.objetivo)}
-                  onCriarIniciativa={() => onCriarIniciativa(l.objetivo.id)}
-                  onAbrirIniciativa={onAbrirIniciativa}
-                  onAbrirRisco={onAbrirRisco}
-                />
-              )}
-            />
-          </div>
+          <FaltamDados
+            linha
+            itens={[
+              {
+                rotulo: 'Valor de impacto das iniciativas',
+                feitos: comIniciativa - semValor,
+                total: comIniciativa,
+                onAbrir: () => onIrPara('iniciativas'),
+              },
+              {
+                rotulo: 'Objetivos com KR medido',
+                feitos: totais.ativos - totais.semNumero,
+                total: totais.ativos,
+                onAbrir: () => trocarVista('revisao'),
+              },
+            ]}
+          />
           </>
           )}
         </>

@@ -1,5 +1,6 @@
 // As regras do CLAUDE.md que o CSS já quebrou uma vez, lidas do próprio CSS.
 import { describe, expect, it } from 'vitest';
+import { GRAFICO, LARGURA_NOME_PCT } from '../components/IniciativasTab/matriz';
 
 const folhas = import.meta.glob<string>(
   ['./*.css', '../components/**/*.css'], { query: '?raw', import: 'default', eager: true },
@@ -41,13 +42,23 @@ const ler = (corpo: string, prop: string) => new RegExp(`(?:^|[;\\s])${prop}:\\s
 const corpoDe = (seletor: string) => regras.filter(r => r.seletor.split(',').some(x => x.trim() === seletor)).map(r => r.corpo).join(';');
 
 describe('o cinza mais claro não escreve texto', () => {
-  /** Seta decorativa de 21px entre os elos: a palavra está nos vizinhos. */
-  const DECORATIVOS = ['.cadeia-seta'];
-
   it('--ink-4 como cor de texto só em controle desabilitado', () => {
     const fora = regras
       .filter(r => /(^|;)\s*color:\s*var\(--(ink-4|ink-subtle|viz-axis)\)/.test(r.corpo))
-      .filter(r => !r.seletor.includes(':disabled') && !DECORATIVOS.includes(r.seletor))
+      .filter(r => !r.seletor.includes(':disabled'))
+      .map(r => `${r.folha}: ${r.seletor}`);
+    expect(fora).toEqual([]);
+  });
+});
+
+describe('o laranja cheio não escreve texto corrido', () => {
+  // `--alerta` passa 3:1, que é a régua do texto grande; abaixo dela é `--alerta-texto`.
+  const GRANDE = ['--fs-xl', '--fs-2xl', '--fs-num', '--fs-num-lg', '--fs-display'];
+
+  it('--alerta como cor de texto só em cifra de 21px ou mais, no título e em glifo', () => {
+    const fora = regras
+      .filter(r => ler(r.corpo, 'color') === '--alerta')
+      .filter(r => !GRANDE.includes(ler(r.corpo, 'font-size') ?? '') && !/^\.page-title em$|::(before|after)$/.test(r.seletor))
       .map(r => `${r.folha}: ${r.seletor}`);
     expect(fora).toEqual([]);
   });
@@ -71,6 +82,18 @@ describe('um primitivo por papel', () => {
   });
 });
 
+describe('a Matriz e a conta dos nomes medem o mesmo gráfico', () => {
+  // `nomesQueCabem` roda sobre o menor gráfico com nomes: se o CSS mostrasse os
+  // nomes num menor, ou mudasse a altura, eles cairiam uns sobre os outros.
+  const css = folhas['../components/IniciativasTab/iniciativas.css'];
+
+  it('abaixo da largura da conta, os nomes não aparecem; e a altura é a mesma', () => {
+    expect(css).toContain(`@container matriz (max-width: ${GRAFICO.largura - 1}px) { .matriz-rotulo { display: none; } }`);
+    expect(corpoDe('.matriz-quadro')).toContain(`grid-template-rows: ${GRAFICO.altura}px`);
+    expect(corpoDe('.matriz-rotulo')).toContain(`width: ${LARGURA_NOME_PCT}%`);
+  });
+});
+
 describe('um topo só para todas as abas', () => {
   const telas = import.meta.glob<string>(
     ['../App.tsx', '../components/**/*.tsx', '!../components/**/*.test.tsx'], { query: '?raw', import: 'default', eager: true },
@@ -85,12 +108,12 @@ describe('um topo só para todas as abas', () => {
     expect(fora).toEqual(['CabecalhoAba.tsx']);
   });
 
-  it('o cabeçalho é desenhado em layout.css e, no celular, em responsive.css; a impressão ajusta o título', () => {
+  it('o cabeçalho é desenhado em layout.css e, no celular e no papel, em responsive.css', () => {
     const fora = regras
       .filter(r => !['layout.css', 'responsive.css'].includes(r.folha))
       .filter(r => r.seletor.split(',').some(s => NU.test(s.trim())))
       .map(r => `${r.folha}: ${r.seletor}`);
-    expect(fora).toEqual(['portfolio.css: .page-title']);
+    expect(fora).toEqual([]);
   });
 
   it('no celular o "⋯" aparece mesmo quando a ação é uma só', () => {
@@ -164,7 +187,7 @@ describe('sobre a faixa cheia, a tinta é a da faixa', () => {
   // Branco sobre o roxo claro do "baixo" media 1,9:1: a tinta muda de lado no meio da escala.
   it('toda marca preenchida com --tier-* declara o --on-tier-* do mesmo degrau', () => {
     const errados = regras
-      .filter(r => /^\.(ranked-item-num|matrix-bubble|stack-seg)\b/.test(r.seletor))
+      .filter(r => /^\.stack-seg\b/.test(r.seletor))
       .flatMap(r => {
         const faixa = /--c:\s*var\(--tier-(\w+)\)/.exec(r.corpo)?.[1];
         return faixa && !new RegExp(`(color|--on-c):\\s*var\\(--on-tier-${faixa}\\)`).test(r.corpo) ? [r.seletor] : [];
@@ -201,6 +224,17 @@ describe('o número se lê sobre o próprio fundo', () => {
       const fundo = ler(degrau, '--c')!;
       const tinta = ler(degrau, 'color') ?? ler(corpoDe('.concentracao-fatia'), 'color')!;
       expect(contraste(cor(tinta, tema), cor(fundo, tema)), `fatia ${n}: ${tinta} sobre ${fundo}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it.each(TEMAS)('na Matriz: o número do ponto e o nome do ganho rápido, no %s', (_nome, tema) => {
+    const ponto = corpoDe('.matriz-ponto');
+    expect(contraste(cor(ler(ponto, 'color')!, tema), cor(ler(ponto, 'background')!, tema)), 'ponto').toBeGreaterThanOrEqual(4.5);
+    // Os dois escrevem sobre a própria cor, tingida: a região do gráfico e a etiqueta da fila.
+    for (const [texto, fundo] of [[".matriz-quad[data-quadrante='qw']", '.matriz-ganho'], ['.matriz-etiqueta', '.matriz-etiqueta']]) {
+      const [, tinta, parte] = /color-mix\(in oklab, var\((--[\w-]+)\) (\d+)%/.exec(corpoDe(fundo))!;
+      const tingido = tingir(cor(tinta, tema), cor('--bg-surface', tema), Number(parte) / 100);
+      expect(contraste(cor(ler(corpoDe(texto), 'color')!, tema), tingido), texto).toBeGreaterThanOrEqual(4.5);
     }
   });
 

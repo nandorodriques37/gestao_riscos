@@ -62,3 +62,12 @@ it('a faixa do recorte só aparece onde a lista está recortada: em Riscos, na T
   expect(recorteNaTela({ tab: 'tarefas', recorte: 'trabalho_atrasado' }, 'fila')).toBe('trabalho_atrasado');
   expect(recorteNaTela({ tab: 'tarefas', recorte: null }, 'tabela')).toBeNull();
 });
+
+it('o endereço da antiga aba Priorização abre a vista Matriz de Iniciativas', () => {
+  const rota = readRoute('#tab=priorizacao');
+  expect([rota.tab, rota.vista]).toEqual(['iniciativas', 'matriz']);
+  // E a rota que o app escreve a partir dela já é a nova.
+  expect(routeHash(rota)).toBe('#tab=iniciativas&vista=matriz');
+  expect(readRoute(routeHash(rota))).toEqual(rota);
+  expect(readRoute('#tab=iniciativas').vista).toBeNull();
+});

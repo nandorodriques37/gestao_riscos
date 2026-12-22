@@ -825,13 +825,6 @@ textarea:focus,
   box-shadow: none;
 }
 
-.empty-state-overlay {
-  position: absolute;
-  inset: 0;
-  background: var(--bg-surface);
-  z-index: 3;
-}
-
 /* O glifo do estado vazio é a rede de decisão, com um nó em cada cor de camada. */
 .empty-state-icon {
   display: grid;
@@ -1109,6 +1102,41 @@ textarea:focus,
   color: var(--ink-3);
 }
 
+/* ---------- Seção que nasce recolhida (`<Dobra>`) ----------
+   A mesma faixa, sobre a página e não dentro de um cartão: por isso branca. O
+   resumo à direita diz o que há dentro sem abrir. */
+
+.dobra .faixa-grupo {
+  background: var(--bg-surface);
+}
+
+.dobra .faixa-grupo:hover {
+  background: var(--bg-hover);
+}
+
+.dobra-resumo {
+  color: var(--ink-2);
+}
+
+/* Encosta na faixa: os dois são um cartão só, aberto. */
+.dobra-corpo {
+  margin-top: calc(-1 * var(--sp-1));
+  padding: var(--sp-4) var(--sp-5);
+  border: 1px solid var(--line-hairline);
+  border-radius: 0 0 var(--r-card) var(--r-card);
+  background: var(--bg-surface);
+}
+
+@media (max-width: 760px) {
+  .dobra-resumo {
+    display: none;
+  }
+
+  .dobra-corpo {
+    padding: var(--sp-4);
+  }
+}
+
 /* ---------- Faltam dados ----------
    Painel âmbar-claro: o campo em branco que impede a medição, cada linha
    levando a quem preenche. Não é alarme (não é laranja). */
@@ -1178,6 +1206,113 @@ button.faltam-dados-linha:hover .faltam-dados-seta { color: var(--ink-1); }
 .faltam-dados-seta {
   font-weight: var(--fw-regular);
   color: var(--ink-3);
+}
+
+/* No pé das listas, uma linha: os campos lado a lado, sem a frase de apoio. */
+.faltam-dados[data-linha] {
+  flex-direction: row;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--sp-1) var(--sp-4);
+  padding: var(--sp-1) var(--sp-4);
+}
+
+.faltam-dados[data-linha] .faltam-dados-titulo {
+  flex: none;
+  font-size: var(--fs-lg);
+}
+
+.faltam-dados[data-linha] .faltam-dados-apoio {
+  display: none;
+}
+
+.faltam-dados[data-linha] .faltam-dados-lista {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+  gap: 0 var(--sp-5);
+}
+
+.faltam-dados[data-linha] .faltam-dados-linha {
+  width: auto;
+  gap: var(--sp-2);
+  border-top: 0;
+}
+
+.faltam-dados-dobra {
+  display: none;
+}
+
+/* "Faltam dados em 5 campos ▾": o quadro de 334px vira uma linha de 52px. */
+@media (max-width: 760px) {
+  .faltam-dados[data-dobra] {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0 var(--sp-4);
+  }
+
+  .faltam-dados[data-dobra] .faltam-dados-dobra {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 52px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-1);
+    font: inherit;
+    font-weight: var(--fw-semibold);
+    text-align: left;
+  }
+
+  .faltam-dados[data-dobra] > .faltam-dados-titulo,
+  .faltam-dados[data-dobra] > .faltam-dados-apoio,
+  .faltam-dados[data-dobra]:not([data-aberto]) > .faltam-dados-lista {
+    display: none;
+  }
+
+  .faltam-dados[data-dobra] .faltam-dados-lista {
+    display: block;
+    padding-bottom: var(--sp-2);
+  }
+
+  .faltam-dados[data-dobra] .faltam-dados-linha {
+    width: 100%;
+    border-top: 1px solid var(--faltam-borda);
+  }
+}
+
+/* No papel não se clica: a lista dobrada sai inteira, sem a frase que manda
+   abrir, e a seção recolhida não sai. Em duas colunas, para o Painel caber numa
+   folha com folga. */
+@media print {
+  .dobra:not([data-aberta]),
+  .faltam-dados-seta,
+  .faltam-dados[data-dobra] > .faltam-dados-apoio,
+  .faltam-dados[data-dobra] .faltam-dados-dobra {
+    display: none;
+  }
+
+  .faltam-dados[data-dobra] {
+    padding-block: var(--sp-2) 0;
+  }
+
+  .faltam-dados[data-dobra] > .faltam-dados-titulo {
+    display: block;
+    margin-bottom: var(--sp-1);
+  }
+
+  .faltam-dados[data-dobra]:not([data-aberto]) > .faltam-dados-lista,
+  .faltam-dados[data-dobra] > .faltam-dados-lista {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--sp-6);
+  }
+
+  .faltam-dados[data-dobra] .faltam-dados-linha {
+    min-height: 30px;
+  }
 }
 
 /* ---------- "Mais filtros" da barra de Tarefas ----------

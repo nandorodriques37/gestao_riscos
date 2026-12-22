@@ -1,12 +1,12 @@
 import { formatarData } from '../../lib/portfolioLabels';
-import { descreverSerie, numeroIndicador } from './objetivosUi';
+import { descreverSerie, valorDoKr } from './objetivosUi';
 
 interface SerieIndicadorProps {
   serie: { data: string; valor: number }[];
   baseline: number | null;
   meta: number | null;
-  /** ' %', ' dias'… — já com o espaço. */
-  sufixo: string;
+  /** '%', 'dias', 'R$'… — a do KR. */
+  unidade: string;
 }
 
 const W = 320;
@@ -29,7 +29,7 @@ const PAD_Y = 20;
  * redonda (continuam redondos em qualquer proporção) e os rótulos de
  * referência são HTML posicionado por cima, não `<text>`.
  */
-export function SerieIndicador({ serie, baseline, meta, sufixo }: SerieIndicadorProps) {
+export function SerieIndicador({ serie, baseline, meta, unidade }: SerieIndicadorProps) {
   const valores = [
     ...serie.map(p => p.valor),
     ...(baseline != null ? [baseline] : []),
@@ -57,8 +57,8 @@ export function SerieIndicador({ serie, baseline, meta, sufixo }: SerieIndicador
   const ladoMeta = baseline != null && meta != null && !baselineAbaixo ? 'abaixo' : 'acima';
 
   const extremos = [
-    baseline != null ? `baseline ${numeroIndicador(baseline)}${sufixo}` : null,
-    meta != null ? `meta ${numeroIndicador(meta)}${sufixo}` : null,
+    baseline != null ? `baseline ${valorDoKr(baseline, unidade)}` : null,
+    meta != null ? `meta ${valorDoKr(meta, unidade)}` : null,
   ].filter(Boolean).join(', ');
 
   return (
@@ -68,7 +68,7 @@ export function SerieIndicador({ serie, baseline, meta, sufixo }: SerieIndicador
           viewBox={`0 0 ${W} ${H}`}
           preserveAspectRatio="none"
           role="img"
-          aria-label={`${descreverSerie(serie, sufixo)}${extremos ? ` (${extremos})` : ''}`}
+          aria-label={`${descreverSerie(serie, unidade)}${extremos ? ` (${extremos})` : ''}`}
         >
           {caminho && <polygon className="serie-caminho" points={caminho} />}
           {baseline != null && (
@@ -91,12 +91,12 @@ export function SerieIndicador({ serie, baseline, meta, sufixo }: SerieIndicador
             faixa: mesmo com as duas linhas quase juntas, não se atropelam. */}
         {baseline != null && (
           <span className="serie-ref-rotulo" data-ref="baseline" data-lado={ladoBaseline} style={{ top: topo(baseline) }} aria-hidden="true">
-            baseline <span className="tabular">{numeroIndicador(baseline)}{sufixo}</span>
+            baseline <span className="tabular">{valorDoKr(baseline, unidade)}</span>
           </span>
         )}
         {meta != null && (
           <span className="serie-ref-rotulo" data-ref="meta" data-lado={ladoMeta} style={{ top: topo(meta) }} aria-hidden="true">
-            meta <span className="tabular">{numeroIndicador(meta)}{sufixo}</span>
+            meta <span className="tabular">{valorDoKr(meta, unidade)}</span>
           </span>
         )}
       </div>

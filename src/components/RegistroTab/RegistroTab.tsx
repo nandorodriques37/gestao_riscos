@@ -214,7 +214,7 @@ export function RegistroTab({
 
       {/* A melhor métrica da tela estava enterrada como quinto KPI. Vira uma
           régua sob o título, com os campos mais vazios e o botão que abre só
-          o que falta preencher — preencher aqui muda decisão lá na Priorização. */}
+          o que falta preencher. */}
       {totalRiscos > 0 && (
         <div className="qualidade-bar" role="group" aria-label="Qualidade do cadastro">
           <span className="qualidade-rotulo">Cadastro preenchido</span>

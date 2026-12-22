@@ -4,7 +4,7 @@ import { formatarData } from '../../lib/portfolioLabels';
 import { listarFaltas } from '../../lib/planoUi';
 import { KrBarra, PilulaConfianca } from './KrBarra';
 import { SerieIndicador } from './SerieIndicador';
-import { numeroIndicador, type KrDaLinha, type LinhaObjetivo } from './objetivosUi';
+import { caminhoDoKr, pedidoDeHoje, valorDoKr, type KrDaLinha, type LinhaObjetivo } from './objetivosUi';
 
 export interface AcoesKr {
   onNovoKr: () => void;
@@ -16,22 +16,12 @@ export interface AcoesKr {
   onDeclarar: () => void;
 }
 
-/** "de 44 para 41 dias até 31/12/26". */
-function trilhaEscrita({ kr, sufixo }: KrDaLinha): string {
-  const partes = [
-    `de ${numeroIndicador(kr.baseline)}${sufixo} para ${numeroIndicador(kr.meta)}${sufixo}`,
-    kr.prazo ? `até ${formatarData(kr.prazo)}` : null,
-  ];
-  return partes.filter(Boolean).join(' ');
-}
-
-/** "44 dias em 26/09/26 · esperado hoje 41,3". */
-function leituraEscrita({ ritmo, sufixo }: KrDaLinha): string {
+/** "44 dias em 26/09/26 · esperado hoje 41,3 dias". */
+function leituraEscrita({ kr, ritmo }: KrDaLinha): string {
   if (ritmo.atual == null || !ritmo.data) return 'Nenhuma leitura registrada';
-  const esperado = ritmo.valorEsperado != null && ritmo.pct != null && ritmo.pct < 1
-    ? ` · esperado hoje ${numeroIndicador(Math.round(ritmo.valorEsperado * 10) / 10)}${sufixo}`
-    : '';
-  return `${numeroIndicador(ritmo.atual)}${sufixo} em ${formatarData(ritmo.data)}${esperado}`;
+  const pedido = pedidoDeHoje(kr, ritmo);
+  return `${valorDoKr(ritmo.atual, kr.unidade)} em ${formatarData(ritmo.data)}`
+    + (pedido != null ? ` · esperado hoje ${valorDoKr(pedido, kr.unidade)}` : '');
 }
 
 /**
@@ -87,7 +77,7 @@ export function KrsDoObjetivo({ id, linha, acoes }: { id: string; linha: LinhaOb
 }
 
 function ItemKr({ item, acoes }: { item: KrDaLinha; acoes: AcoesKr }) {
-  const { kr, n, ritmo, movem, sufixo } = item;
+  const { kr, n, ritmo, movem } = item;
   const nome = kr.titulo.trim() || 'KR sem título';
   return (
     <li className="kr-item" data-confianca={ritmo.confianca}>
@@ -100,7 +90,7 @@ function ItemKr({ item, acoes }: { item: KrDaLinha; acoes: AcoesKr }) {
               Falta {listarFaltas(ritmo.faltam)}
             </button>
           ) : (
-            <span className="kr-trilha">{trilhaEscrita(item)}</span>
+            <span className="kr-trilha">{caminhoDoKr(kr)}{kr.prazo && ` até ${formatarData(kr.prazo)}`}</span>
           )}
         </div>
         <div className="kr-estado">
@@ -119,7 +109,7 @@ function ItemKr({ item, acoes }: { item: KrDaLinha; acoes: AcoesKr }) {
       {ritmo.serie.length > 1 && (
         <details className="kr-serie">
           <summary>Série · {ritmo.serie.length} leituras</summary>
-          <SerieIndicador serie={ritmo.serie} baseline={kr.baseline} meta={kr.meta} sufixo={sufixo} />
+          <SerieIndicador serie={ritmo.serie} baseline={kr.baseline} meta={kr.meta} unidade={kr.unidade} />
         </details>
       )}
 

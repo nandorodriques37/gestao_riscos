@@ -56,6 +56,13 @@ it('o rótulo da ponta solta fica depois do toco, nunca em cima da borda dele', 
   }
 });
 
+it('o título e a legenda vêm antes do desenho, numa linha só', () => {
+  montar();
+  const topo = screen.getByRole('heading', { name: 'A cadeia, de ponta a ponta' }).parentElement!;
+  expect(topo.querySelector('.sankey-legenda')).toBeTruthy();
+  expect(topo.compareDocumentPosition(document.querySelector('svg')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 it('o risco solto leva o nome da lacuna que o conta: sem objetivo', () => {
   montar();
   expect(screen.getByRole('button', { name: '21 riscos sem objetivo — abrir' })).toBeTruthy();
@@ -82,4 +89,17 @@ it('o rótulo de um lado não entra no toco do outro', () => {
   const [semTratamento, livres] = [...riscoTrabalho.querySelectorAll('.sankey-solto')];
   const pontaDoToco = Math.min(...[...livres.querySelector('path')!.getAttribute('d')!.matchAll(/[ML] ([\d.]+) /g)].map(m => Number(m[1])));
   expect(caixa(semTratamento.querySelector('text')!).ate).toBeLessThanOrEqual(pontaDoToco);
+});
+
+it('o nome da coluna não encosta no total dela, nem sai por cima do desenho', () => {
+  montar();
+  // Na maior letra: 20 de corpo no nome (a cedilha desce ~5) e 28 na cifra (~20 de altura).
+  for (const no of document.querySelectorAll('.sankey-no')) {
+    const nome = Number(no.querySelector('.sankey-rotulo')!.getAttribute('y'));
+    const total = Number(no.querySelector('.sankey-total')!.getAttribute('y'));
+    const coluna = Number(no.querySelector('rect')!.getAttribute('y'));
+    expect(nome - 15).toBeGreaterThanOrEqual(0);
+    expect(total - 20).toBeGreaterThan(nome + 5);
+    expect(total).toBeLessThan(coluna);
+  }
 });

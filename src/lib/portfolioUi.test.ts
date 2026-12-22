@@ -41,6 +41,10 @@ describe('rotuloDoRecorte', () => {
     expect(rotuloDoRecorte('risco_sem_objetivo', 21)).toBe(`${LACUNAS.risco_sem_objetivo.titulo}: 21`);
   });
 
+  it('recorte que não é elo partido também tem nome próprio', () => {
+    expect(rotuloDoRecorte('iniciativa_sem_kr', 21)).toBe('Iniciativa aberta que não move KR: 21');
+  });
+
   it('chave desconhecida na URL não quebra a faixa', () => {
     expect(rotuloDoRecorte('inventada', 0)).toBe('Itens que precisam de atenção: 0');
   });

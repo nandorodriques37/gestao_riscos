@@ -65,25 +65,21 @@ td.num,
 .tier-chip,
 .kpi-value,
 .donut-center-value,
-.bento-valor,
 .stat-valor,
 .fato-valor,
-.cadeia-valor,
-.lacuna-n,
+.quebra-n,
+.cadeia-curta-n,
 .heatmap-cell,
 .risk-score,
 .bar-score,
 .legend-pct,
 .legend-status-pct,
-.ranked-item-num,
-.ranked-item-eig,
 .task-date,
-.ini-date,
 .prazo-cell,
 .prazo-atraso,
+.plano-numero,
 .objetivo-num,
 .objetivo-cifra,
-.objetivo-cifra-meta,
 .objetivo-det-valor,
 .objetivo-ini-valor,
 .lista-valor {
@@ -129,8 +125,7 @@ h1, h2, h3, h4 {
 /* Em linha de tabela e célula de heatmap o anel externo é cortado pelo
    overflow do container, então ele vai para dentro. */
 tr:focus-visible,
-.heatmap-cell:focus-visible,
-.matrix-bubble:focus-visible {
+.heatmap-cell:focus-visible {
   outline-offset: calc(-1 * var(--focus-offset));
 }
 

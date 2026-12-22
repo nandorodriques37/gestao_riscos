@@ -2,9 +2,10 @@
 // `portfolioMetrics.ts` de propósito: aquele arquivo é de funções puras de
 // domínio, e não deve conhecer nome de balde de migração nem cor de badge.
 import type { BadgeKind, TierKind } from './calculations';
-import type { ChaveLacuna, EstadoAmeaca, EstadoTratamento } from './portfolioMetrics';
+import type { CamadaCadeia, ChaveLacuna, EstadoAmeaca, EstadoTratamento } from './portfolioMetrics';
 import type { Tab } from '../types';
 import { plural } from './portfolioLabels';
+import { RECORTE_SEM_KR } from './recortes';
 
 /**
  * Nome do objetivo temporário criado pela migração para acolher as iniciativas
@@ -115,6 +116,14 @@ export const ROTULO_CAMADA: Record<RotuloLacuna['camada'], string> = {
   trabalho: 'Trabalho',
 };
 
+/** A camada como coluna da cadeia: o nome no plural e a aba que a mostra. */
+export const COLUNA_CAMADA: Record<CamadaCadeia, { nome: string; destino: Tab }> = {
+  objetivo: { nome: 'Objetivos', destino: 'objetivos' },
+  iniciativa: { nome: 'Iniciativas', destino: 'iniciativas' },
+  risco: { nome: 'Riscos', destino: 'registro' },
+  trabalho: { nome: 'Tarefas e ações', destino: 'tarefas' },
+};
+
 export const LACUNAS: Record<ChaveLacuna, RotuloLacuna> = {
   objetivo_sem_iniciativa: {
     titulo: 'Objetivo ativo sem iniciativa ativa',
@@ -214,7 +223,8 @@ export function rotuloAbrir(chave: ChaveLacuna, n: number): string {
 /** O que a faixa do recorte escreve: o nome do elo e quantos itens ele traz. */
 export function rotuloDoRecorte(recorte: string, n: number): string {
   const lacuna = LACUNAS[recorte as ChaveLacuna] as RotuloLacuna | undefined;
-  return `${lacuna?.titulo ?? 'Itens que precisam de atenção'}: ${n}`;
+  const nome = recorte === RECORTE_SEM_KR ? 'Iniciativa aberta que não move KR' : lacuna?.titulo;
+  return `${nome ?? 'Itens que precisam de atenção'}: ${n}`;
 }
 
 /**

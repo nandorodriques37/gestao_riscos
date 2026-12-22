@@ -70,7 +70,7 @@ export interface StoredRiskRecord extends RiskRecord {
  * ao lado, e como aba interrompiam a jornada entre risco e tarefa.
  */
 export type Tab =
-  | 'painel' | 'objetivos' | 'iniciativas' | 'priorizacao'
+  | 'painel' | 'objetivos' | 'iniciativas'
   | 'registro'
   | 'tarefas' | 'pessoas' | 'anotacoes' | 'triagem';
 
@@ -81,8 +81,6 @@ export type Tab =
  */
 export type ModoRisco = 'fila' | 'tabela' | 'rastro' | 'analise';
 export const MODOS_RISCO: readonly ModoRisco[] = ['fila', 'tabela', 'rastro', 'analise'];
-
-export type StatusFilterValue = 'Todos' | 'Não iniciado' | 'Em andamento' | 'Concluído';
 
 /** Status "reais" da aba Registro (sem "Todos"), usados na seleção múltipla do filtro. */
 export type RegistroStatus = 'Não iniciado' | 'Em andamento' | 'Concluído';

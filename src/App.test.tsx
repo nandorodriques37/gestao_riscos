@@ -140,3 +140,28 @@ it('voltar no navegador para um recorte de Riscos também abre a Tabela', async 
   expect(await leituraAberta('Tabela')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Limpar recorte' })).toBeTruthy();
 });
+
+it('o endereço da antiga Priorização abre a Matriz, e trocar de vista acerta o endereço', async () => {
+  window.history.replaceState(null, '', '/#tab=priorizacao');
+  render(<App />);
+  expect(await leituraAberta('Matriz')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Lista' }));
+  expect(await leituraAberta('Lista')).toBeTruthy();
+  expect(window.location.hash).toBe('#tab=iniciativas');
+  fireEvent.click(screen.getByRole('button', { name: 'Matriz' }));
+  expect(await leituraAberta('Matriz')).toBeTruthy();
+  expect(window.location.hash).toBe('#tab=iniciativas&vista=matriz');
+});
+
+it('"priorização" na paleta leva à Matriz, perguntando antes aos guards', async () => {
+  const guard = vi.fn(() => true);
+  const soltar = guardNavigation(guard);
+  try {
+    render(<App />);
+    await escolherNaPaleta('priorização', /Matriz de priorização/);
+    expect(guard).toHaveBeenCalledTimes(1);
+    expect(await leituraAberta('Matriz')).toBeTruthy();
+  } finally {
+    soltar();
+  }
+});

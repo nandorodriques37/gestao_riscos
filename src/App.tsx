@@ -12,7 +12,6 @@ const FilaRiscos = lazy(() => import('./components/RegistroTab/FilaRiscos').then
 const RegistroTab = lazy(() => import('./components/RegistroTab/RegistroTab').then(m => ({ default: m.RegistroTab })));
 const RastroTab = lazy(() => import('./components/RastroTab/RastroTab').then(m => ({ default: m.RastroTab })));
 const GraficosTab = lazy(() => import('./components/GraficosTab/GraficosTab').then(m => ({ default: m.GraficosTab })));
-const PriorizacaoTab = lazy(() => import('./components/PriorizacaoTab/PriorizacaoTab').then(m => ({ default: m.PriorizacaoTab })));
 const TarefasTab = lazy(() => import('./components/TarefasTab/TarefasTab').then(m => ({ default: m.TarefasTab })));
 const PessoasTab = lazy(() => import('./components/PessoasTab/PessoasTab').then(m => ({ default: m.PessoasTab })));
 const TriagemTab = lazy(() => import('./components/TriagemTab/TriagemTab').then(m => ({ default: m.TriagemTab })));
@@ -21,7 +20,7 @@ const AnotacoesTab = lazy(() => import('./components/AnotacoesTab/AnotacoesTab')
 import { EditModal } from './components/EditModal/EditModal';
 import { CabecalhoAba, type Vista } from './components/common/CabecalhoAba';
 import { PromoverAcaoModal } from './components/RegistroTab/PromoverAcaoModal';
-import { PaletaComando, type AberturaPorTipo, type ItemPaleta } from './components/common/PaletaComando';
+import { PaletaComando, type AberturaPorTipo, type AtalhoPaleta, type ItemPaleta } from './components/common/PaletaComando';
 import { useConfirmacao } from './components/common/Confirmacao';
 import { NomeModal } from './components/common/NomeModal';
 import { RecorteContext } from './components/common/recorte';
@@ -33,6 +32,7 @@ import { contagemDaTriagem, triagemNoMenu } from './lib/triagem';
 import { useAppNavigation } from './hooks/useAppNavigation';
 import { modoAoAbrirRiscos, readRoute, recorteNaTela, type AppRoute } from './lib/navigation';
 import { rotuloDoRecorte } from './lib/portfolioUi';
+import { itensDoRecorte } from './lib/recortes';
 import { AREAS, ROTINAS, CATEGORIAS, RECURSOS, RESPONSAVEIS } from './data/RiskData';
 import { useRecords } from './hooks/useRecords';
 import { useTasks } from './hooks/useTasks';
@@ -133,8 +133,9 @@ function App() {
   const notas = useNotas();
   const idsDoRecorte = useMemo(() => {
     if (!route.recorte) return null;
-    const lacunas = cadeiaQuebrada({ ...pf.portfolio, riscos: records, acoes: pf.portfolio.acoes_risco, trabalho: tarefas.tasks });
-    return new Set(lacunas.find(l => l.chave === route.recorte)?.ids ?? []);
+    return itensDoRecorte(route.recorte, {
+      ...pf.portfolio, riscos: records, acoes: pf.portfolio.acoes_risco, trabalho: tarefas.tasks,
+    });
   }, [route.recorte, records, pf.portfolio, tarefas.tasks]);
   // Selos do trilho: a MESMA conta das lacunas do Painel (laranja só em alarme).
   const pendencias = useMemo(() => pendenciasDoTrilho(
@@ -276,6 +277,12 @@ function App() {
     pessoa: () => { void irPara('pessoas'); },
     nota: id => { void selecionarNota(id); },
   }), [irPara, abrirIniciativa, abrirRisco, navegarGuardado, selecionarNota]);
+
+  /** Vistas que se procura pelo nome. A Priorização foi aba até virar a Matriz de Iniciativas. */
+  const atalhosPaleta = useMemo<AtalhoPaleta[]>(() => [{
+    chave: 'matriz', rotulo: 'Matriz de priorização', sub: 'Iniciativas',
+    acao: () => { void navegarGuardado({ ...readRoute(''), tab: 'iniciativas', vista: 'matriz' }); },
+  }], [navegarGuardado]);
 
   /** Excluir um risco desvincula as mitigações — não as apaga. O diálogo diz quantas. */
   function pedidoExcluirRisco(rec: StoredRiskRecord) {
@@ -528,8 +535,6 @@ function App() {
               pf={pf}
               tarefas={tarefas.tasks}
               onIrPara={irPara}
-              onAbrirIniciativa={abrirIniciativa}
-              onAbrirRisco={abrirRisco}
             />
           )}
 
@@ -548,9 +553,12 @@ function App() {
               riscos={records}
               pf={pf}
               selecionada={iniciativaSel}
-              onSelecionar={setIniciativaSel} idsDoRecorte={idsDoRecorte} novoObjetivoId={route.objetivo}
+              onSelecionar={setIniciativaSel} idsDoRecorte={idsDoRecorte} recorte={route.recorte} novoObjetivoId={route.objetivo}
               onNovaIniciativaFechada={() => navigate({ ...route, objetivo: null }, true)}
               onAbrirRisco={abrirRisco}
+              onIrPara={irPara}
+              vistaPedida={route.vista}
+              onMudarVista={vista => navigate({ ...route, vista: vista === 'matriz' ? vista : null }, true)}
             />
           )}
 
@@ -602,16 +610,6 @@ function App() {
               acoes={pf.portfolio.acoes_risco}
               iniciativas={pf.portfolio.iniciativas}
               cabecalho={cabecalhoRisco}
-            />
-          )}
-
-          {tab === 'priorizacao' && (
-            <PriorizacaoTab
-              records={records}
-              iniciativas={pf.portfolio.iniciativas}
-              objetivos={pf.portfolio.objetivos}
-              pessoas={pf.portfolio.pessoas}
-              onAbrirIniciativa={abrirIniciativa}
             />
           )}
 
@@ -682,6 +680,7 @@ function App() {
         aberta={paletaAberta}
         onFechar={() => setPaletaAberta(false)}
         grupos={gruposCom(mostrarTriagem)}
+        atalhos={atalhosPaleta}
         itens={itensPaleta}
         onIrPara={irPara}
         abrir={abrirDaPaleta}

@@ -207,6 +207,21 @@ export function iniciativaAberta(i: Pick<Iniciativa, 'status'>): boolean {
   return i.status !== 'concluida' && i.status !== 'cancelada';
 }
 
+/** O KR que ela move, do PRÓPRIO objetivo. O de outro objetivo não conta: o servidor nem deixa gravar. */
+export function krQueMove(i: Iniciativa, krPorId: ReadonlyMap<string, Kr>): Kr | null {
+  const kr = i.kr_id ? krPorId.get(i.kr_id) : undefined;
+  return kr && kr.objetivo_id === i.objetivo_id ? kr : null;
+}
+
+/**
+ * Abertas que não movem KR do próprio objetivo. Uma regra só para o pino
+ * "Vínculo fraco", a visão "Sem KR" das Iniciativas e o número do Plano.
+ */
+export function iniciativasSemKr(iniciativas: Iniciativa[], krs: Kr[]): Iniciativa[] {
+  const porId = new Map(krs.map(k => [k.id, k]));
+  return iniciativas.filter(i => iniciativaAberta(i) && !krQueMove(i, porId));
+}
+
 /** Fim que vale: o replanejado, ou o original quando ninguém replanejou. */
 export function fimDaIniciativa(i: Pick<Iniciativa, 'fim_plano_atual' | 'fim_plano_original'>): string | null {
   return i.fim_plano_atual ?? i.fim_plano_original ?? null;
@@ -231,11 +246,7 @@ export function revisaoDoPlano(e: EntradaPlano, hoje: string = hojeISO()): PinoR
   const ritmos = ritmosDoPlano(e.objetivos, e.krs, e.medicoes, hoje);
 
   // Quem move cada KR: só a iniciativa aberta do PRÓPRIO objetivo do KR.
-  const movem = new Map<string, number>();
-  for (const i of abertas) {
-    const kr = i.kr_id ? krPorId.get(i.kr_id) : undefined;
-    if (kr && kr.objetivo_id === i.objetivo_id) movem.set(kr.id, (movem.get(kr.id) ?? 0) + 1);
-  }
+  const movem = new Set(abertas.filter(i => krQueMove(i, krPorId)).map(i => i.kr_id));
 
   for (const o of ativos) {
     const dosKrs = e.krs.filter(k => k.objetivo_id === o.id);
@@ -269,9 +280,10 @@ export function revisaoDoPlano(e: EntradaPlano, hoje: string = hojeISO()): PinoR
 
   for (const i of abertas) {
     const base = { camada: 'iniciativa' as const, id: i.id, objetivo_id: i.objetivo_id };
-    const kr = i.kr_id ? krPorId.get(i.kr_id) : undefined;
-    if (!kr) pinos.push({ ...base, tipo: 'vinculo_fraco', motivo: 'nao_move_kr' });
-    else if (kr.objetivo_id !== i.objetivo_id) pinos.push({ ...base, tipo: 'vinculo_fraco', motivo: 'kr_de_outro_objetivo' });
+    if (!krQueMove(i, krPorId)) {
+      const deOutro = !!i.kr_id && krPorId.has(i.kr_id);
+      pinos.push({ ...base, tipo: 'vinculo_fraco', motivo: deOutro ? 'kr_de_outro_objetivo' : 'nao_move_kr' });
+    }
 
     const fim = fimDaIniciativa(i);
     const atrasoFim = fim ? diasEntre(fim, hoje) : null;

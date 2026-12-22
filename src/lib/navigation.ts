@@ -1,15 +1,18 @@
 import type { ModoRisco, Tab } from '../types';
-const tabs: Tab[] = ['painel', 'objetivos', 'iniciativas', 'registro', 'priorizacao', 'tarefas', 'pessoas', 'anotacoes', 'triagem'];
+const tabs: Tab[] = ['painel', 'objetivos', 'iniciativas', 'registro', 'tarefas', 'pessoas', 'anotacoes', 'triagem'];
 /**
  * Destino e seleção, na URL. `nota` é a página aberta da aba Anotações — o
  * link direto para uma página, como `tarefa` é para um card do quadro — e
- * `notaAbaixo` a da metade de baixo, quando a tela está dividida.
+ * `notaAbaixo` a da metade de baixo, quando a tela está dividida. `vista` é a
+ * leitura que o link pede à aba (hoje, só a Matriz de Iniciativas).
  */
-export interface AppRoute { tab: Tab; risco: string | null; iniciativa: string | null; tarefa: string | null; objetivo: string | null; recorte: string | null; nota: string | null; notaAbaixo: string | null }
+export interface AppRoute { tab: Tab; risco: string | null; iniciativa: string | null; tarefa: string | null; objetivo: string | null; recorte: string | null; vista: string | null; nota: string | null; notaAbaixo: string | null }
 export function readRoute(hash: string): AppRoute {
   const q = new URLSearchParams(hash.replace(/^#/, ''));
+  // A Priorização era aba e virou a vista Matriz de Iniciativas: o link antigo continua valendo.
+  if (q.get('tab') === 'priorizacao') { q.set('tab', 'iniciativas'); q.set('vista', 'matriz'); }
   const tab = q.get('tab') as Tab;
-  return { tab: tabs.includes(tab) ? tab : 'painel', risco: q.get('risco'), iniciativa: q.get('iniciativa'), tarefa: q.get('tarefa'), objetivo: q.get('objetivo'), recorte: q.get('recorte'), nota: q.get('nota'), notaAbaixo: q.get('notaAbaixo') };
+  return { tab: tabs.includes(tab) ? tab : 'painel', risco: q.get('risco'), iniciativa: q.get('iniciativa'), tarefa: q.get('tarefa'), objetivo: q.get('objetivo'), recorte: q.get('recorte'), vista: q.get('vista'), nota: q.get('nota'), notaAbaixo: q.get('notaAbaixo') };
 }
 export function routeHash(route: Partial<AppRoute>) {
   const q = new URLSearchParams();

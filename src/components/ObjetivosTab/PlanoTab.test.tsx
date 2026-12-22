@@ -4,6 +4,7 @@ import type { ContextType } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ObjetivosTab } from './ObjetivosTab';
 import { RecorteContext } from '../common/recorte';
+import { REGRA_CONFIANCA } from '../../lib/planoUi';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import type { Iniciativa, Kr, Medicao, Objetivo } from '../../types';
 
@@ -122,12 +123,59 @@ it('chegar com recorte abre a Árvore, onde ele vale; ir à Revisão solta o rec
   expect(limpar).toHaveBeenCalled();
 });
 
-it('a linha recolhida mostra o KR 1 com a confiança escrita', () => {
+const celula = (nome: string, area: string) => screen.getByRole('button', { name: `Detalhe de ${nome}` })
+  .closest('li')!.querySelector<HTMLElement>(`[data-area="${area}"]`)!;
+
+it('a linha recolhida diz o que é o KR 1, onde ele está e a confiança escrita', () => {
+  montar({ krs: [...krs, { ...krs[0], id: 'k3', titulo: 'Fill rate' }] });
+  expect(celula('Disponibilidade', 'ind').textContent).toBe('Rupturade 8 para 4 % · +1 KR');
+  expect(celula('Disponibilidade', 'regua').textContent).toBe('7,5 % em 01/12 · hoje pede 4,1');
+  expect(celula('Disponibilidade', 'conf').textContent).toBe('Em risco');
+  expect(celula('Margem', 'conf').textContent).toBe('Meta vaga');
+});
+
+it('a meta de 5,89 não vira 5,9: nem na linha, nem no detalhe, nem nas leituras', async () => {
+  montar({ krs: [{ ...krs[0], baseline: 6.2, meta: 5.89 }], medicoes: [{ ...medicoes[0], valor: 6.05 }] });
+  expect(celula('Disponibilidade', 'ind').textContent).toContain('de 6,2 para 5,89 %');
+  expect(celula('Disponibilidade', 'regua').textContent).toContain('6,05 % em 01/12');
+  fireEvent.click(screen.getByRole('button', { name: 'Detalhe de Disponibilidade' }));
+  const detalhe = screen.getByRole('region', { name: 'Detalhe de Disponibilidade' });
+  expect(detalhe.textContent).toContain('de 6,2 para 5,89 %');
+  fireEvent.click(within(detalhe).getByRole('button', { name: '+ Leitura' }));
+  const leituras = await screen.findByRole('dialog', { name: /Leituras · KR 1/ });
+  const numeros = [...leituras.querySelectorAll('.stat-valor')].map(el => el.textContent);
+  expect(numeros.slice(0, 3)).toEqual(['6,2 %', '6,05 %', '5,89 %']);
+  expect(within(leituras).getByRole('cell', { name: '6,05 %' })).toBeTruthy();
+});
+
+it('meta em reais leva o R$ na frente e abrevia o milhão', () => {
+  montar({ krs: [{ ...krs[0], unidade: 'R$', baseline: null, meta: 15_000_000 }], medicoes: [] });
+  expect(celula('Disponibilidade', 'ind').textContent).toBe('Rupturameta R$ 15 mi');
+});
+
+it('a linha oferece o próximo passo do KR: definir, completar ou medir', async () => {
+  montar({ medicoes: [], krs });
+  fireEvent.click(within(celula('Disponibilidade', 'regua')).getByRole('button', { name: 'Registrar 1ª leitura do KR 1' }));
+  fireEvent.click(within(await screen.findByRole('dialog', { name: /Leituras · KR 1/ })).getAllByRole('button', { name: 'Fechar' })[0]);
+
+  fireEvent.click(within(celula('Margem', 'regua')).getByRole('button', { name: /^Falta meta e prazo\s→$/ }));
+  expect(await screen.findByRole('dialog', { name: /KR 1/ })).toBeTruthy();
+  cleanup();
+
+  montar({ medicoes: [], krs: [] });
+  fireEvent.click(within(celula('Margem', 'ind')).getByRole('button', { name: 'Definir KR →' }));
+  expect(await screen.findByRole('dialog', { name: /KR 1/ })).toBeTruthy();
+});
+
+it('a regra da confiança abre quando alguém pergunta como se calcula', () => {
   montar();
-  const linhas = screen.getAllByRole('button', { name: /^Detalhe de / });
-  expect(linhas).toHaveLength(2);
-  expect(screen.getAllByText('Em risco').length).toBeGreaterThan(0);
-  expect(screen.getAllByText('Meta vaga').length).toBeGreaterThan(0);
+  const faixa = screen.getByRole('region', { name: 'Confiança dos 2 KRs' });
+  expect(faixa.textContent).not.toContain(REGRA_CONFIANCA);
+  const botao = within(faixa).getByRole('button', { name: 'Como se calcula' });
+  expect(botao.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(botao);
+  expect(botao.getAttribute('aria-expanded')).toBe('true');
+  expect(faixa.textContent).toContain(REGRA_CONFIANCA);
 });
 
 it('o detalhe lista o KR, quem o move, e desvincular pede confirmação e solta só o KR', async () => {

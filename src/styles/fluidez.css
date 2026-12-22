@@ -9,6 +9,6 @@
 .picker-opcao strong { font-size: var(--fs-md); }
 .picker-opcao span, .picker-opcao small { font-size: var(--fs-sm); color: var(--ink-3); }
 .picker-opcao:hover, .picker-opcao[aria-pressed='true'] { border-color: var(--brand); background: var(--bg-sunken); }
-.lista-texto, .ini-nome { font-size: var(--fs-md); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lista-texto { font-size: var(--fs-md); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 a.vinculo-chip-rotulo, a.vinculo-chip-ini { color: inherit; text-decoration: underline; text-underline-offset: var(--sp-1); }
 @media (max-width: 760px) { .modal-footer, .modal-footer-actions { flex-wrap: wrap; gap: var(--sp-2); } }

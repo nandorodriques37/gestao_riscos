@@ -776,6 +776,7 @@ tbody tr:last-child td {
 }
 
 .grupo-seta {
+  flex: none;
   width: var(--sp-3);
   color: var(--ink-3);
   font-size: var(--fs-sm);

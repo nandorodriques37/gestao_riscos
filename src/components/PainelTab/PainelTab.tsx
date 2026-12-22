@@ -3,22 +3,17 @@ import type { ModoRisco, StoredRiskRecord, StoredTask, Tab } from '../../types';
 import { FONTES_INICIATIVA, VETORES } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import {
-  impactoComprometido, marcosNoPrazo, slipMedio, wipPorDono, cargaPorPessoa,
-  zumbis, mixPorVetor, portfolioPorOrigem, fonteVsVetor,
-  tratamentoDosRiscos, exposicaoResidual, riscosMapeados,
-  saudeObjetivos, saudeIniciativas, saudeRiscos, saudeTrabalho, cadeiaQuebrada, fluxoDaCadeia, iniciativaAtiva,
-  hojeISO, periodoDe, LIMITE_WIP, DIAS_PARA_ZUMBI, LIMITE_DEFENSIVO,
-  type ChaveLacuna, type EstadoTratamento,
+  impactoComprometido, marcosNoPrazo, slipMedio, wipPorDono,
+  zumbis, mixPorVetor, portfolioPorOrigem, fonteVsVetor, exposicaoResidual,
+  saudeObjetivos, saudeRiscos, saudeTrabalho, cadeiaQuebrada, fluxoDaCadeia, iniciativaAtiva,
+  hojeISO, LIMITE_WIP, DIAS_PARA_ZUMBI, LIMITE_DEFENSIVO, type ChaveLacuna,
 } from '../../lib/portfolioMetrics';
 import {
-  ROTULO_VETOR, ROTULO_FONTE, formatarMoeda, formatarMoedaCheia,
-  formatarNumero, formatarPct, nomeRisco, plural,
+  ROTULO_VETOR, ROTULO_FONTE, formatarMoeda, formatarMoedaCheia, formatarNumero, formatarPct, plural,
 } from '../../lib/portfolioLabels';
-import { LACUNAS, OBJETIVO_BALDE, ROTULO_CAMADA, julgar, rotuloAbrir } from '../../lib/portfolioUi';
-import { ROTULO_TIER } from '../../lib/calculations';
+import { COLUNA_CAMADA, LACUNAS, OBJETIVO_BALDE, ROTULO_CAMADA, rotuloAbrir } from '../../lib/portfolioUi';
 import { baixarPortfolioCSV, baixarBackup } from '../../lib/portfolioCsv';
 import { EmptyState } from '../common/EmptyState';
-import { Composicao, type Fatia } from '../common/Composicao';
 import { Kpi, KpiRow, type KpiProps } from '../common/Kpi';
 import { CabecalhoAba } from '../common/CabecalhoAba';
 import { Insight } from '../common/Insight';
@@ -26,6 +21,7 @@ import { FaixaGrupo } from '../common/FaixaGrupo';
 import { FaltamDados } from '../common/FaltamDados';
 import { faltamDadosDoPainel } from '../../lib/faltamDados';
 import { SankeyCadeia } from './SankeyCadeia';
+import { Dobra } from '../common/Dobra';
 import { Historico } from '../common/Historico';
 
 interface PainelTabProps {
@@ -39,79 +35,19 @@ interface PainelTabProps {
   tarefas: StoredTask[];
   /** `modo` diz em que leitura a aba Riscos abre; sem ele, a última usada. */
   onIrPara: (tab: Tab, recorte?: string, modo?: ModoRisco) => void;
-  onAbrirIniciativa: (id: string) => void;
-  onAbrirRisco: (id: string) => void;
 }
 
-/** Rótulo e ordem dos estados de tratamento. A ordem é a da leitura, não do enum. */
-const ESTADOS: { estado: EstadoTratamento; label: string }[] = [
-  { estado: 'tratamento_concluido', label: 'Tratamento entregue' },
-  { estado: 'em_tratamento', label: 'Em tratamento' },
-  { estado: 'aceito', label: 'Aceito' },
-  { estado: 'sem_tratamento', label: 'Sem tratamento' },
-];
-
-/** Série de cor do estado no gráfico empilhado — casa com `portfolio.css`. */
-const SERIE_ESTADO: Record<EstadoTratamento, string> = {
-  tratamento_concluido: 'mitigado',
-  em_tratamento: 'em_tratamento',
-  aceito: 'aceito',
-  sem_tratamento: 'sem_tratamento',
-};
+/** Abaixo desta fração os marcos estão fora do prazo, e o número leva o alerta. */
+const PRAZO_ACEITAVEL = 0.7;
 
 /**
- * Série de cor do status do quadro. A chave é o status JÁ NORMALIZADO por
- * `normTaskStatus`, que é o que `saudeTrabalho` devolve — status legado fora do
- * vocabulário cai no cinza de ausência em vez de sumir da barra.
+ * Painel de direção: o que decidir hoje e onde a cadeia quebra. Fica aqui só o
+ * que muda uma decisão da semana; a explicação mora na dica de cada linha, e o
+ * que se lê de vez em quando (origem × vetor, atividade) nasce recolhido. O que
+ * outra tela já responde não se repete: carga em Pessoas, tratamento dos riscos
+ * na Análise, impacto por objetivo no Plano.
  */
-const SERIE_TRABALHO: Record<string, string> = {
-  'A fazer': 'a_fazer',
-  'Em andamento': 'em_andamento',
-  'Concluída': 'concluida',
-  'Cancelada': 'cancelada',
-};
-
-/**
- * Um elo da cadeia: a camada, quanto dela existe, quanto dela terminou e a
- * composição por estado. Os quatro juntos são as quatro perguntas que o Painel
- * precisava responder e não respondia.
- */
-interface EloProps {
-  rotulo: string;
-  valor: number;
-  /** O que o número grande conta, em uma palavra. */
-  unidade: string;
-  /** O número que fecha a pergunta "quantos eu terminei". */
-  feito: { n: number; label: string };
-  fatias: Fatia[];
-  vazio: string;
-  destino: Tab;
-  onIrPara: (tab: Tab, recorte?: string) => void;
-}
-
-function Elo({ rotulo, valor, unidade, feito, fatias, vazio, destino, onIrPara }: EloProps) {
-  return (
-    <button type="button" className="cadeia-elo" onClick={() => onIrPara(destino)}>
-      <span className="cadeia-rotulo">{rotulo}</span>
-      <span className="cadeia-numeros">
-        <span className="cadeia-valor">{valor}</span>
-        <span className="cadeia-unidade">{unidade}</span>
-      </span>
-      <span className="cadeia-feito">
-        <strong className="tabular">{feito.n}</strong> {feito.label}
-      </span>
-      <Composicao fatias={fatias} vazio={vazio} />
-    </button>
-  );
-}
-
-/**
- * Painel de direção. Cada tile responde a uma pergunta que muda uma decisão;
- * nenhum é decorativo. O tamanho do tile é a prioridade do dado.
- */
-export function PainelTab({
-  records, pf, tarefas, onIrPara, onAbrirIniciativa, onAbrirRisco,
-}: PainelTabProps) {
+export function PainelTab({ records, pf, tarefas, onIrPara }: PainelTabProps) {
   const { portfolio, loading } = pf;
   const { objetivos, krs, iniciativas, marcos, medicoes, acoes_risco, pessoas } = portfolio;
   const [baixando, setBaixando] = useState(false);
@@ -137,14 +73,11 @@ export function PainelTab({
   const prazo = useMemo(() => marcosNoPrazo(marcos, hoje), [marcos, hoje]);
   const slip = useMemo(() => slipMedio(marcos), [marcos]);
   const wip = useMemo(() => wipPorDono(iniciativas, pessoas), [iniciativas, pessoas]);
-  const carga = useMemo(
-    () => cargaPorPessoa(iniciativas, pessoas, periodoDe(hojeStr)),
-    [iniciativas, pessoas, hojeStr],
-  );
   const parados = useMemo(() => zumbis(iniciativas, marcos, hoje), [iniciativas, marcos, hoje]);
   const mix = useMemo(() => mixPorVetor(iniciativas), [iniciativas]);
   const origem = useMemo(() => portfolioPorOrigem(iniciativas), [iniciativas]);
   const matriz = useMemo(() => fonteVsVetor(iniciativas), [iniciativas]);
+  const exposicao = useMemo(() => exposicaoResidual(records), [records]);
 
   // Só as combinações que existem, na ordem em que a matriz será lida. Uma
   // grade 4×3 fixa mostraria nove células vazias e esconderia as três cheias.
@@ -158,20 +91,10 @@ export function PainelTab({
   );
   const celula = (f: string, v: string) =>
     matriz.find(c => c.fonte === f && c.vetor === v)?.iniciativas ?? 0;
-  // Prova visual: mais de uma origem cruzando mais de um vetor.
-  const eixosIndependentes = fontesUsadas.length > 1 && vetoresUsados.length > 1;
 
-  // Só linha com descrição: a em branco com ação concluída inflava o "entregue".
-  const tratamento = useMemo(
-    () => tratamentoDosRiscos(riscosMapeados(records), acoes_risco, iniciativas),
-    [records, acoes_risco, iniciativas],
-  );
-  const exposicao = useMemo(() => exposicaoResidual(records), [records]);
-
-  /* ---- A cadeia: as quatro perguntas que abrem o Painel ---- */
+  /* ---- A cadeia ---- */
 
   const saudeObj = useMemo(() => saudeObjetivos(objetivos, medicoes, krs), [objetivos, medicoes, krs]);
-  const saudeIni = useMemo(() => saudeIniciativas(iniciativas, marcos, hoje), [iniciativas, marcos, hoje]);
   const saudeRis = useMemo(
     () => saudeRiscos(records, acoes_risco, iniciativas, ano),
     [records, acoes_risco, iniciativas, ano],
@@ -210,98 +133,10 @@ export function PainelTab({
       .sort((a, b) => b.n - a.n);
   }, [lacunas, balde]);
 
-  /**
-   * Nome legível de qualquer id da cadeia — objetivo, iniciativa, risco ou
-   * tarefa. A métrica devolve só ids, de propósito: quem sabe transformar um id
-   * num rótulo é a tela, e assim `portfolioMetrics` continua sem conhecer
-   * "Iniciativa sem nome" nem `nomeRisco`.
-   */
-  const nomePorId = useMemo(() => {
-    const m = new Map<string, string>();
-    objetivos.forEach(o => m.set(o.id, o.descricao || 'Objetivo sem descrição'));
-    iniciativas.forEach(i => m.set(i.id, i.nome || 'Iniciativa sem nome'));
-    records.forEach(r => m.set(r.id, nomeRisco(r)));
-    tarefas.forEach(t => m.set(t.id, t.tarefa || 'Tarefa sem título'));
-    return m;
-  }, [objetivos, iniciativas, records, tarefas]);
-
   /** Para onde a lacuna leva: a aba da camada, com o recorte (em Riscos, a Tabela). */
   function irParaLacuna(chave: ChaveLacuna) {
     onIrPara(LACUNAS[chave].destino, chave);
   }
-
-  /**
-   * Abre o item exemplificado, quando há para onde abrir. Usa `entidade`, não
-   * `camada`: "iniciativa sem objetivo" é uma lacuna da camada do objetivo,
-   * mas os ids são de iniciativa — clicar por camada abriria a coisa errada.
-   * Tarefa não tem tela própria de item, então cai na aba.
-   */
-  function abrirItemDaLacuna(chave: ChaveLacuna, id: string) {
-    const { entidade, destino } = LACUNAS[chave];
-    if (entidade === 'risco') onAbrirRisco(id);
-    else if (entidade === 'iniciativa') onAbrirIniciativa(id);
-    else onIrPara(destino);
-  }
-
-  /**
-   * Composição da iniciativa em QUATRO grupos, não nos seis status do enum.
-   *
-   * Não é simplificação estética: "em execução" e "pausada" dividem hoje o
-   * mesmo papel de etiqueta (`atencao`) porque os dois âmbares que as separavam
-   * mediam ΔE 4.1 em visão normal e 0.1 em deuteranopia — eram a mesma cor para
-   * parte dos leitores. Como badge cada uma carrega o próprio rótulo e a
-   * diferença não importa; como segmentos VIZINHOS de uma barra, não haveria
-   * diferença nenhuma. A leitura que o Painel quer é a forma do progresso — o
-   * detalhe por status está na aba Iniciativas, onde cada um vem escrito.
-   */
-  const fatiasIniciativa = useMemo<Fatia[]>(() => {
-    const n = (...st: string[]) => saudeIni.porStatus
-      .filter(s => st.includes(s.status))
-      .reduce((soma, s) => soma + s.n, 0);
-    return [
-      { chave: 'backlog', serie: 'backlog', label: 'Não priorizadas', valor: n('backlog', '') },
-      {
-        chave: 'ativa',
-        serie: 'ativa',
-        label: 'Ativas',
-        valor: n('aprovada', 'em_execucao', 'pausada'),
-        nota: 'aprovada, em execução ou pausada',
-      },
-      { chave: 'concluida', serie: 'concluida', label: 'Concluídas', valor: n('concluida') },
-      { chave: 'cancelada', serie: 'cancelada', label: 'Canceladas', valor: n('cancelada') },
-    ];
-  }, [saudeIni]);
-
-  /**
-   * Composição do trabalho, com os quatro estados SEMPRE presentes.
-   *
-   * `saudeTrabalho` devolve só o que existe — é uma contagem, e contagem não
-   * inventa linha. Mas na legenda o zero informa: "Cancelada 0" diz que o
-   * estado existe e está vazio, e sumir dali faria a leitura pensar que o
-   * quadro não cancela nada. É a mesma regra da célula vazia do heatmap, que
-   * mostra o 0 em vez de texto transparente. Status legado fora do vocabulário
-   * entra depois, e só quando houver.
-   */
-  const fatiasTrabalho = useMemo<Fatia[]>(() => {
-    const porStatus = new Map(saudeTra.porStatus.map(s => [s.status, s.n]));
-    const conhecidos = ['A fazer', 'Em andamento', 'Concluída', 'Cancelada'];
-    const extras = saudeTra.porStatus.filter(s => !conhecidos.includes(s.status));
-    return [
-      ...conhecidos.map(status => ({
-        chave: status,
-        serie: SERIE_TRABALHO[status],
-        label: status,
-        valor: porStatus.get(status) ?? 0,
-      })),
-      ...extras.map(s => ({ chave: s.status, serie: 'null', label: s.status, valor: s.n })),
-    ];
-  }, [saudeTra]);
-
-  const porEstado = useMemo(() => {
-    const c = new Map<EstadoTratamento, number>();
-    tratamento.forEach(t => c.set(t.estado, (c.get(t.estado) ?? 0) + 1));
-    return c;
-  }, [tratamento]);
 
   /**
    * Quantos elos soltos há no total — a soma das lacunas abertas, a mesma
@@ -329,54 +164,74 @@ export function PainelTab({
     objetivos, krs, medicoes, iniciativas, marcos, pessoas, riscos: records,
   }), [objetivos, krs, medicoes, iniciativas, marcos, pessoas, records]);
 
-  /**
-   * A régua de prazo é a do produto: 90% ou mais é no prazo, de 70% a 90% pede
-   * atenção, abaixo disso é fora do prazo. O julgamento em si (`julgar`) é
-   * compartilhado com as outras abas.
-   */
-  const juizPrazo = prazo.pct == null
-    ? undefined
-    : prazo.pct >= 0.9 ? julgar('ok', 'No prazo')
-      : prazo.pct >= 0.7 ? julgar('atencao', 'Atenção')
-        : julgar('risco', 'Fora do prazo');
-
-  const maiorWip = wip[0];
-  const sobrecarregados = wip.filter(w => w.acimaDoLimite).length;
   const ativasN = useMemo(() => iniciativas.filter(iniciativaAtiva).length, [iniciativas]);
 
   /**
-   * Os dois tiles em R$ nunca mostram "R$ 0" quando a causa é campo em branco.
-   * Três situações, três respostas: não se aplica (nada ativo) é travessão;
-   * se aplica e NINGUÉM preencheu é estado vazio com o botão de quem preenche;
-   * alguém preencheu é o número, com o aviso de que ele é piso.
+   * Número sem dado não ocupa lugar: a falta está em "Faltam dados", que leva a
+   * quem preenche, e o número volta sozinho com o primeiro valor. O apoio diz
+   * sempre sobre quantos ele fala — a soma parcial não passa por total.
    */
-  const valorEmJogo: Omit<KpiProps, 'label'> = ativasN === 0
-    ? { valor: '—', sub: 'Nenhuma iniciativa ativa' }
-    : impacto.semValor === ativasN
-      // Nenhuma ativa tem valor: o tile não grita "R$ 0", mostra o travessão e
-      // a causa vai para o painel "Faltam dados", que leva a quem preenche.
-      ? { valor: '—', sub: 'Nenhuma iniciativa ativa tem valor declarado' }
-      : {
-          valor: formatarMoeda(impacto.total),
-          sub: plural(ativasN, 'iniciativa ativa', 'iniciativas ativas'),
-          title: formatarMoedaCheia(impacto.total),
-          alerta: impacto.semValor > 0
-            ? `${plural(impacto.semValor, 'iniciativa ativa sem valor', 'iniciativas ativas sem valor')} — o total é piso`
-            : undefined,
-        };
-
-  const exposicaoAberta: Omit<KpiProps, 'label'> = exposicao.riscos === 0
-    ? { valor: '—', sub: 'Nenhum risco aberto' }
-    : exposicao.semValor === exposicao.riscos
-      ? { valor: '—', sub: `${plural(exposicao.riscos, 'risco aberto', 'riscos abertos')}, nenhum com exposição declarada` }
-      : {
-          valor: formatarMoeda(exposicao.total),
-          sub: `${plural(exposicao.riscos, 'risco ainda aberto', 'riscos ainda abertos')} — nem mitigados, nem obsoletos, nem descartados`,
-          title: formatarMoedaCheia(exposicao.total),
-          alerta: exposicao.semValor > 0
-            ? `${plural(exposicao.semValor, 'risco aberto sem exposição', 'riscos abertos sem exposição')} em R$`
-            : undefined,
-        };
+  const numeros: KpiProps[] = [];
+  if (prazo.pct != null) {
+    const { replanejados, diasMedioDosReplanejados } = slip;
+    numeros.push({
+      label: 'Marcos no prazo', valor: formatarPct(prazo.pct), sub: `${prazo.noPrazo} de ${prazo.total}`,
+      acento: prazo.pct < PRAZO_ACEITAVEL ? 'critico' : 'brand',
+      title: `Medidos contra a data original.${replanejados > 0
+        ? ` ${plural(replanejados, 'replanejado', 'replanejados')}, +${formatarNumero(diasMedioDosReplanejados, 0)} dias em média.` : ''}`,
+      onClick: () => onIrPara('iniciativas'),
+    });
+  }
+  if (parados.length > 0) {
+    numeros.push({
+      label: parados.length === 1 ? 'Iniciativa parada' : 'Iniciativas paradas',
+      valor: parados.length, sub: `há ${DIAS_PARA_ZUMBI}+ dias`,
+      title: `Em execução, sem marco movimentado há mais de ${DIAS_PARA_ZUMBI} dias.`,
+      onClick: () => onIrPara('iniciativas', 'iniciativa_parada'),
+    });
+  }
+  const maisCarregado = wip[0];
+  if (maisCarregado) {
+    const acima = wip.filter(w => w.acimaDoLimite).length;
+    const { pessoa, nome, wip: n, acimaDoLimite } = maisCarregado;
+    numeros.push({
+      label: `${n === 1 ? 'Iniciativa' : 'Iniciativas'} ${pessoa ? `com ${nome}` : 'sem dono'}`,
+      valor: n, sub: acimaDoLimite ? `o limite é ${LIMITE_WIP}` : 'em execução',
+      acento: acimaDoLimite ? 'critico' : 'brand',
+      title: `Iniciativas em execução ao mesmo tempo.${acima > 0 ? ` ${plural(acima, 'pessoa', 'pessoas')} acima do limite de ${LIMITE_WIP}.` : ''}`,
+      onClick: () => onIrPara('pessoas'),
+    });
+  }
+  if (saudeRis.prontosParaFechar > 0) {
+    numeros.push({
+      label: saudeRis.prontosParaFechar === 1 ? 'Risco pronto para fechar' : 'Riscos prontos para fechar',
+      valor: saudeRis.prontosParaFechar,
+      title: 'Toda mitigação viva concluiu; falta declarar a ameaça derrubada.',
+      // A Fila é onde se declara o risco mitigado.
+      onClick: () => onIrPara('registro', undefined, 'fila'),
+    });
+  }
+  if (saudeObj.prontosParaAtingir.length > 0) {
+    const n = saudeObj.prontosParaAtingir.length;
+    numeros.push({
+      label: n === 1 ? 'Objetivo pronto para atingir' : 'Objetivos prontos para atingir', valor: n,
+      title: 'Todo KR chegou à meta; falta declarar o objetivo atingido.',
+      onClick: () => onIrPara('objetivos'),
+    });
+  }
+  if (impacto.semValor < ativasN) {
+    numeros.push({
+      label: 'Valor em jogo', valor: formatarMoeda(impacto.total), sub: `${ativasN - impacto.semValor} de ${ativasN} com valor`,
+      title: `${formatarMoedaCheia(impacto.total)} nas iniciativas ativas.`,
+    });
+  }
+  if (exposicao.semValor < exposicao.riscos) {
+    numeros.push({
+      label: 'Exposição aberta', valor: formatarMoeda(exposicao.total),
+      sub: `${exposicao.riscos - exposicao.semValor} de ${exposicao.riscos} com valor`, acento: 'critico',
+      title: `${formatarMoedaCheia(exposicao.total)} nos riscos nem mitigados, nem obsoletos, nem descartados.`,
+    });
+  }
 
   if (loading && iniciativas.length === 0 && objetivos.length === 0) {
     return (
@@ -454,518 +309,139 @@ export function PainelTab({
         </div>
       )}
 
-      {/* ---- A faixa de estatística: os cinco números que abrem a conversa ----
-          Eram cinco cartões com o mesmo peso dos blocos de decisão, e
-          disputavam a primeira dobra com o que de fato pede uma decisão.
-          Viram uma faixa em linha sob o título: são contexto. O que precisa de
-          atenção vem primeiro. */}
-      <KpiRow colunas={5}>
-        <Kpi label="Valor em jogo" acento="brand" {...valorEmJogo} />
-        <Kpi
-          label="Marcos no prazo"
-          valor={prazo.pct == null ? '—' : formatarPct(prazo.pct)}
-          sub={prazo.pct == null
-            ? 'Nenhum marco venceu ainda'
-            : `${prazo.noPrazo} de ${prazo.total} medidos contra a data original`}
-          alerta={slip.replanejados > 0
-            ? `${plural(slip.replanejados, 'marco replanejado', 'marcos replanejados')} · +${formatarNumero(slip.diasMedioDosReplanejados, 0)} dias em média`
-            : undefined}
-          {...(juizPrazo ?? { acento: 'brand' as const })}
-        />
-        <Kpi
-          label="Quem está mais carregado"
-          valor={maiorWip ? maiorWip.wip : '—'}
-          sub={maiorWip ? `${maiorWip.nome} · em execução` : 'Ninguém com iniciativa em execução'}
-          alerta={sobrecarregados > 0
-            ? `${plural(sobrecarregados, 'pessoa acima', 'pessoas acima')} de ${LIMITE_WIP} em execução`
-            : undefined}
-          {...(sobrecarregados > 0 ? julgar('risco', 'Sobrecarga') : { acento: 'brand' as const })}
-        />
-        <Kpi
-          label="Iniciativas paradas"
-          valor={parados.length}
-          sub={`Sem marco movimentado há mais de ${DIAS_PARA_ZUMBI} dias`}
-          {...(parados.length > 0 ? julgar('atencao', 'Atenção') : { acento: 'null' as const })}
-        />
-        <Kpi
-          label="Exposição ainda aberta"
-          acento="brand"
-          {...exposicaoAberta}
-          {...(exposicao.riscos > 0 && exposicao.total > 0 ? julgar('risco', 'Em aberto') : {})}
-        />
-      </KpiRow>
+      {numeros.length > 0 && (
+        <KpiRow linha>
+          {numeros.map(n => <Kpi key={n.label} {...n} />)}
+        </KpiRow>
+      )}
 
-      <div className="painel-grade">
-      <div className="painel-principal">
-      <div className="bento">
-        {/* ---- O que precisa de atenção ---- */}
-
-        <div className="card" data-span="12">
+      {/* O que está solto, ao lado do que falta preencher: as duas listas de
+          pendência da tela, no mesmo idioma de linha que leva a quem resolve. */}
+      <div className="painel-topo">
+        <section className="card quebra" aria-labelledby="quebra-titulo">
           <FaixaGrupo
             como="h2"
             cor={elosSoltos > 0 ? 'alerta' : 'objetivo'}
-            titulo="Onde a cadeia quebra"
+            titulo={<span id="quebra-titulo">Onde a cadeia quebra</span>}
             contagem={elosSoltos}
             icone={<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14.5H1Z" fill="currentColor" /></svg>}
-            direita={elosSoltos > 0 ? `${plural(lacunasAbertas.length, 'tipo', 'tipos')} · soma ${elosSoltos}` : undefined}
+            direita={elosSoltos > 0 ? plural(lacunasAbertas.length, 'tipo', 'tipos') : undefined}
           />
-          <div className="bento-sub" style={{ maxWidth: '78ch', marginTop: 'var(--sp-3)' }}>
-            Todo elo solto num lugar só. Nenhum destes é erro de sistema — são
-            decisões que ninguém tomou ainda, e cada linha leva a quem as toma.
-          </div>
-
           {lacunasAbertas.length === 0 ? (
-            <div className="bento-sub" style={{ marginTop: 'var(--sp-3)' }}>
+            <p className="quebra-vazio">
               Nada solto: todo objetivo tem iniciativa, toda iniciativa tem marco, todo
               risco aberto tem tratamento e todo trabalho aberto tem dono e prazo em dia.
-            </div>
+            </p>
           ) : (
-            <div className="lacunas">
+            <ul className="quebra-lista">
               {lacunasAbertas.map(l => {
                 const r = LACUNAS[l.chave];
-                const exemplos = l.ids.slice(0, 2)
-                  .flatMap(id => {
-                    const nome = nomePorId.get(id);
-                    return nome ? [{ id, nome }] : [];
-                  });
                 return (
-                  <div className="lacuna" key={l.chave} data-camada={r.camada}>
-                    <span className="lacuna-camada">{ROTULO_CAMADA[r.camada]}</span>
-                    <span className="lacuna-n tabular">{l.n}</span>
-                    <div className="lacuna-corpo">
-                      <div className="lacuna-titulo">{r.titulo}</div>
-                      {/* A barra é a proporção entre as lacunas abertas, na cor
-                          da camada: o tamanho do buraco à primeira vista. */}
+                  <li key={l.chave}>
+                    <button
+                      type="button" className="quebra-linha" data-camada={r.camada}
+                      title={r.ajuda} onClick={() => irParaLacuna(l.chave)}
+                    >
+                      <span className="quebra-camada">{ROTULO_CAMADA[r.camada]}</span>{' '}
+                      <span className="quebra-titulo">{r.titulo}</span>{' '}
+                      <span className="quebra-n tabular">{l.n}</span>{' '}
+                      {/* A proporção entre os elos, na cor da camada: o tamanho
+                          do buraco à primeira vista. */}
                       <span
-                        className="lacuna-barra"
-                        aria-hidden="true"
+                        className="quebra-barra" aria-hidden="true"
                         style={{ '--p': `${Math.max(2, Math.round((l.n / maiorLacuna) * 100))}%` } as CSSProperties}
                       />
-                      <div className="lacuna-ajuda">{r.ajuda}</div>
-                      {exemplos.length > 0 && (
-                        <div className="lacuna-exemplos">
-                          {/* Os nomes cortam com reticências; o "e mais N" fica
-                              FORA do corte. Junto, ele era a primeira coisa que
-                              a elipse comia — e o número é mais útil que um
-                              terceiro nome pela metade. */}
-                          <span className="lacuna-exemplos-nomes">
-                            {exemplos.map((e, i) => (
-                              <span key={e.id}>
-                                {i > 0 && <span aria-hidden="true"> · </span>}
-                                <button
-                                  className="link-ini"
-                                  onClick={() => abrirItemDaLacuna(l.chave, e.id)}
-                                  title={e.nome}
-                                >
-                                  {e.nome}
-                                </button>
-                              </span>
-                            ))}
-                          </span>
-                          {l.n > exemplos.length && (
-                            <span className="lacuna-exemplos-resto">
-                              e mais {l.n - exemplos.length}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <button className="btn btn-ghost" onClick={() => irParaLacuna(l.chave)}>
-                      {rotuloAbrir(l.chave, l.n)}<span aria-hidden="true"> →</span>
+                      <span className="quebra-abrir">{rotuloAbrir(l.chave, l.n)}<span aria-hidden="true"> →</span></span>
+                      <span className="quebra-seta" aria-hidden="true">›</span>
                     </button>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
-        </div>
+        </section>
 
-        {/* ---- A cadeia: objetivo → iniciativa → risco → trabalho ----
-            Uma coluna por camada, na ordem da jornada. Cada uma responde
-            "quanto existe" e "quanto terminou", que eram quatro perguntas
-            espalhadas por quatro abas — e a de tarefas não existia em lugar
-            nenhum fora do próprio quadro. */}
-
-        <div className="card" data-span="12">
-          <div className="section-header-row">
-            <div>
-              <div className="section-title">A cadeia, de ponta a ponta</div>
-              <div className="bento-sub" style={{ maxWidth: '78ch' }}>
-                O objetivo diz por quê; a iniciativa, o quê; o risco, o que ameaça; a
-                tarefa, quem faz. A faixa é o que está ligado; o toco em coral é o elo
-                partido, e leva a quem resolve.
-              </div>
-            </div>
-          </div>
-
-          <SankeyCadeia fluxo={fluxo} onIrPara={onIrPara} onAbrirLacuna={irParaLacuna} />
-
-          <div className="cadeia">
-            <Elo
-              rotulo="Objetivos"
-              valor={saudeObj.ativos}
-              unidade="ativos"
-              feito={{ n: saudeObj.atingidos, label: 'atingidos' }}
-              destino="objetivos"
-              onIrPara={onIrPara}
-              vazio="Nenhum objetivo cadastrado."
-              fatias={[
-                { chave: 'ativo', serie: 'ativo', label: 'Ativos', valor: saudeObj.ativos },
-                { chave: 'atingido', serie: 'atingido', label: 'Atingidos', valor: saudeObj.atingidos },
-                { chave: 'abandonado', serie: 'abandonado', label: 'Abandonados', valor: saudeObj.abandonados },
-              ]}
-            />
-
-            <span className="cadeia-seta" aria-hidden="true">›</span>
-
-            <Elo
-              rotulo="Iniciativas"
-              valor={saudeIni.total}
-              unidade="no portfólio"
-              feito={{ n: saudeIni.concluidas, label: 'concluídas' }}
-              destino="iniciativas"
-              onIrPara={onIrPara}
-              vazio="Nenhuma iniciativa cadastrada."
-              fatias={fatiasIniciativa}
-            />
-
-            <span className="cadeia-seta" aria-hidden="true">›</span>
-
-            <Elo
-              rotulo="Riscos"
-              valor={saudeRis.total}
-              unidade="mapeados"
-              feito={{ n: saudeRis.mitigadosNoAno, label: `mitigados em ${ano}` }}
-              destino="registro"
-              onIrPara={onIrPara}
-              vazio="Nenhum risco cadastrado."
-              /* A gravidade é a escada de criticidade, com os hex fixados pela
-                 regra de negócio. Ela não passa nos limites de daltonismo por
-                 matiz — por isso o vão de 2px entre segmentos e o número ao
-                 lado de cada rótulo, que é onde a identidade de fato mora. */
-              fatias={saudeRis.porTier.map(t => ({
-                chave: t.tier,
-                serie: t.tier,
-                label: ROTULO_TIER[t.tier],
-                valor: t.n,
-              }))}
-            />
-
-            <span className="cadeia-seta" aria-hidden="true">›</span>
-
-            <Elo
-              rotulo="Tarefas e ações"
-              valor={saudeTra.total}
-              unidade={`${saudeTra.deRisco} de risco · ${saudeTra.livres} livres`}
-              feito={{ n: saudeTra.concluidas, label: 'concluídas' }}
-              destino="tarefas"
-              onIrPara={onIrPara}
-              vazio="Nenhuma tarefa cadastrada."
-              fatias={fatiasTrabalho}
-            />
-          </div>
-        </div>
-
-        {/* ---- Mix e cobertura de objetivo ---- */}
-
-        <div className="card" data-span="6">
-          <div className="section-title">O portfólio cria valor ou só defende?</div>
-          <div className="bento-sub">
-            Vetor das iniciativas ativas, por contagem. Independe da origem: uma iniciativa
-            que nasceu de gap de KPI pode perfeitamente evitar perda.
-          </div>
-          <Composicao
-            vazio="Nenhuma iniciativa ativa para classificar."
-            fatias={mix.fatias.map(f => ({
-              chave: f.vetor,
-              serie: f.vetor || 'null',
-              label: ROTULO_VETOR[f.vetor],
-              valor: f.iniciativas,
-              nota: f.impacto > 0 ? formatarMoeda(f.impacto) : undefined,
-            }))}
-          />
-          {mix.soDefensivo && (
-            <div className="form-aviso">
-              {formatarPct(mix.defensivoPct)} do impacto está em evitar perda, acima do
-              limite de {formatarPct(LIMITE_DEFENSIVO)}. O portfólio está só se defendendo.
-            </div>
-          )}
-        </div>
-
-        <div className="card" data-span="6">
-          <div className="section-title">Prontos para uma decisão sua</div>
-          <div className="bento-sub">
-            O sistema prova a entrega; declarar o resultado é sempre de quem responde
-            por ele. Estas duas filas são o trabalho que já terminou e está esperando.
-          </div>
-          <div className="fato-par" style={{ marginTop: 'var(--sp-4)' }}>
-            <div className="fato">
-              <div className="fato-label">Riscos prontos para fechar</div>
-              <div className="fato-valor">
-                {/* Vem de `saudeRiscos`, não do `prontos` solto: os dois
-                    respondem a mesma pergunta e precisam da mesma régua. */}
-                <span className="bento-valor" style={{ marginTop: 0 }}>
-                  {saudeRis.prontosParaFechar}
-                </span>
-              </div>
-              <div className="bento-sub">Toda mitigação viva concluiu — falta declarar a ameaça derrubada.</div>
-              <div className="actions-row">
-                {/* A Fila é onde se declara o risco mitigado. */}
-                <button className="btn btn-ghost" onClick={() => onIrPara('registro', undefined, 'fila')}>
-                  Abrir a fila
-                </button>
-              </div>
-            </div>
-            <div className="fato">
-              <div className="fato-label">Objetivos prontos para atingir</div>
-              <div className="fato-valor">
-                <span className="bento-valor" style={{ marginTop: 0 }}>
-                  {saudeObj.prontosParaAtingir.length}
-                </span>
-              </div>
-              <div className="bento-sub">A série já cobriu todo o caminho até a meta.</div>
-              <div className="actions-row">
-                <button className="btn btn-ghost" onClick={() => onIrPara('objetivos')}>
-                  Abrir o Plano
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ---- Carga, paradas e exposição ---- */}
-
-        <div className="card" data-span="6">
-          <div className="section-title">Carga por pessoa</div>
-          <div className="bento-sub">
-            Dias-pessoa que caem neste mês, contra o teto declarado de cada um.
-          </div>
-          {carga.length === 0 ? (
-            // Duas causas, duas mensagens: sem teto declarado a régua não existe;
-            // sem esforço e janela nas iniciativas não há o que medir contra ela.
-            pessoas.every(p => p.dias_projeto_mes == null) ? (
-              <div className="bento-sub" style={{ marginTop: 'var(--sp-3)' }}>
-                <strong>Ninguém tem capacidade declarada.</strong> Sem teto não dá para acusar
-                sobrecarga de forma auditável.
-                <div className="actions-row" style={{ marginTop: 'var(--sp-2)' }}>
-                  <button className="btn btn-ghost" onClick={() => onIrPara('pessoas')}>Declarar capacidade</button>
-                </div>
-              </div>
-            ) : (
-              <div className="bento-sub" style={{ marginTop: 'var(--sp-3)' }}>
-                <strong>Nenhuma iniciativa ativa tem esforço e janela.</strong> A carga é o esforço
-                espalhado pela janela — sem os dois, não há conta.
-                <div className="actions-row" style={{ marginTop: 'var(--sp-2)' }}>
-                  <button className="btn btn-ghost" onClick={() => onIrPara('iniciativas')}>Abrir as iniciativas</button>
-                </div>
-              </div>
-            )
-          ) : (
-            <div className="lista-linhas">
-              {carga.slice(0, 6).map(c => {
-                const teto = c.capacidade && c.capacidade > 0 ? c.capacidade : null;
-                const escala = Math.max(c.diasNoPeriodo, teto ?? 0) || 1;
-                return (
-                  <div className="lista-linha" key={c.pessoa.id}>
-                    <span className="lista-texto" style={{ flex: '0 0 34%' }}>{c.pessoa.nome}</span>
-                    <span className="carga-track">
-                      <span
-                        className="carga-fill"
-                        data-acima={c.acimaDaCapacidade}
-                        style={{ width: `${Math.min(100, (c.diasNoPeriodo / escala) * 100)}%` }}
-                      />
-                      {teto != null && (
-                        <span className="carga-limite" style={{ left: `${(teto / escala) * 100}%` }} />
-                      )}
-                    </span>
-                    <span className="lista-nota tabular">
-                      {formatarNumero(c.diasNoPeriodo, 1)}{teto != null ? `/${teto}` : ''} d
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="card" data-span="6">
-          <div className="section-title">Paradas há mais de {DIAS_PARA_ZUMBI} dias</div>
-          <div className="bento-sub">
-            Ninguém cancela uma iniciativa — só para de mexer nela.
-          </div>
-          {parados.length === 0 ? (
-            <div className="bento-sub" style={{ marginTop: 'var(--sp-3)' }}>
-              Nada abandonado em silêncio.
-            </div>
-          ) : (
-            <div className="lista-linhas">
-              {parados.slice(0, 6).map(z => (
-                <div className="lista-linha" key={z.iniciativa.id}>
-                  <button
-                    className="lista-texto link-ini"
-                    style={{ fontSize: 'var(--fs-xs)', fontWeight: 'var(--fw-medium)' }}
-                    onClick={() => onAbrirIniciativa(z.iniciativa.id)}
-                  >
-                    {z.iniciativa.nome || 'Iniciativa sem nome'}
-                  </button>
-                  <span className="lista-nota tabular">
-                    {z.diasParado} d{z.temMarco ? '' : ' · sem marco'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* ---- Origem × vetor: a prova de que são dois eixos ---- */}
-
-        {matriz.length > 0 && (
-          <div className="card" data-span="12">
-            <div className="section-title">Origem × vetor</div>
-            <div className="bento-sub" style={{ maxWidth: '78ch' }}>
-              {eixosIndependentes
-                ? 'De onde a iniciativa veio não determina o que ela faz com o valor. '
-                  + 'Se determinasse, esta matriz teria uma célula por linha — e não tem.'
-                : 'Por enquanto o portfólio ocupa poucas combinações. A matriz fica interessante '
-                  + 'quando origens diferentes aparecem no mesmo vetor, e vice-versa.'}
-            </div>
-
-            <div className="matriz-wrap">
-              <table className="matriz">
-                <thead>
-                  <tr>
-                    <th />
-                    {vetoresUsados.map(v => <th key={v} className="num">{ROTULO_VETOR[v]}</th>)}
-                    <th className="num">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {fontesUsadas.map(f => {
-                    const totalLinha = vetoresUsados.reduce((s, v) => s + celula(f, v), 0);
-                    return (
-                      <tr key={f}>
-                        <th scope="row">
-                          <span className="matriz-rotulo">
-                            <span className="serie-dot" data-serie={f === 'risco' ? 'risco' : 'oportunidade'} aria-hidden="true" />
-                            {ROTULO_FONTE[f]}
-                          </span>
-                        </th>
-                        {vetoresUsados.map(v => {
-                          const n = celula(f, v);
-                          return (
-                            <td key={v} className="num" data-vazio={n === 0 || undefined}>{n}</td>
-                          );
-                        })}
-                        <td className="num total">{totalLinha}</td>
-                      </tr>
-                    );
-                  })}
-                  <tr className="matriz-total">
-                    <th scope="row">Total</th>
-                    {vetoresUsados.map(v => (
-                      <td key={v} className="num">
-                        {fontesUsadas.reduce((s, f) => s + celula(f, v), 0)}
-                      </td>
-                    ))}
-                    <td className="num total">{iniciativas.length}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* ---- Cobertura: as duas metades da história ----
-            As contagens de "mitigados no ano" e "prontos para fechar" saíram
-            daqui: viraram a cadeia e o cartão de decisões, e três cópias do
-            mesmo número na mesma tela é como se perde a confiança nele. O que
-            sobra é o que nenhuma outra leitura dá — o TRATAMENTO que os riscos
-            receberam, e a ORIGEM de cada iniciativa. */}
-
-        <div className="card" data-span="12">
-          <div className="section-header-row">
-            {/* Sem o teto de largura, a explicação empurra os botões para a
-                linha de baixo já em 1600px. */}
-            <div style={{ maxWidth: '68ch' }}>
-              <div className="section-title">Como os riscos foram tratados × por que as iniciativas nasceram</div>
-              <div className="bento-sub">
-                São duas perguntas diferentes, e nenhuma se deriva da outra. À esquerda, o que
-                o registro de risco recebeu de tratamento. À direita, de onde cada iniciativa
-                do portfólio veio.
-              </div>
-            </div>
-            <div className="actions-row">
-              <button className="btn btn-ghost" onClick={() => onIrPara('registro', undefined, 'rastro')}>Abrir o rastro</button>
-              <button className="btn btn-ghost" onClick={() => onIrPara('iniciativas')}>Abrir as iniciativas</button>
-            </div>
-          </div>
-
-          <div className="cobertura">
-            <div>
-              <div className="fato-label">Tratamento dos riscos</div>
-              <div className="bento-sub">
-                Derivado das ações vivas de cada risco — e, quando a ação está dentro de uma
-                iniciativa, do status dela.
-              </div>
-              <Composicao
-                vazio="Nenhum risco cadastrado."
-                fatias={ESTADOS.map(e => ({
-                  chave: e.estado,
-                  serie: SERIE_ESTADO[e.estado],
-                  label: e.label,
-                  valor: porEstado.get(e.estado) ?? 0,
-                }))}
-              />
-            </div>
-
-            <div className="cobertura-divisor" aria-hidden="true" />
-
-            <div>
-              <div className="fato-label">Origem das iniciativas</div>
-              <div className="bento-sub">
-                Origem é histórico e não muda. Quantos riscos uma iniciativa cobre hoje é
-                outro número, que cresce — está no detalhe de cada uma.
-              </div>
-              <Composicao
-                vazio="Nenhuma iniciativa cadastrada."
-                fatias={origem.fatias.map(f => ({
-                  chave: f.fonte,
-                  serie: f.fonte === 'risco' ? 'risco' : 'oportunidade',
-                  label: ROTULO_FONTE[f.fonte],
-                  valor: f.iniciativas,
-                  nota: f.impacto > 0 ? formatarMoeda(f.impacto) : undefined,
-                }))}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* ---- Atividade recente ---- */}
-
-        <div className="card" data-span="12">
-          <div className="section-title">Atividade recente</div>
-          <div className="bento-sub">
-            As últimas mudanças em riscos, objetivos, iniciativas, marcos, ações e pessoas, e as páginas de anotação criadas ou excluídas.
-            O nome é o que cada um digitou no cabeçalho — serve para saber a quem perguntar,
-            não para autorizar ninguém.
-          </div>
-          <Historico
-            limite={20}
-            vazio="Nenhuma alteração registrada ainda. O histórico começa a contar a partir de agora."
-          />
-        </div>
-      </div>
-      </div>
-
-      <div>
         <FaltamDados
+          dobraNoCelular
           itens={faltam.map(f => ({
             rotulo: f.rotulo, feitos: f.feitos, total: f.total,
             onAbrir: () => (f.modo ? onIrPara(f.destino, undefined, f.modo) : onIrPara(f.destino)),
           }))}
         />
       </div>
-      </div>
+
+      <section className="card painel-cadeia" aria-labelledby="cadeia-titulo">
+        <SankeyCadeia fluxo={fluxo} onIrPara={onIrPara} onAbrirLacuna={irParaLacuna} />
+        {/* No lugar do desenho em tela estreita: a mesma cadeia, uma camada por linha. */}
+        <ul className="cadeia-curta">
+          {fluxo.nos.map(({ camada, total }) => {
+            const soltos = lacunasAbertas.reduce((s, l) => s + (LACUNAS[l.chave].camada === camada ? l.n : 0), 0);
+            return (
+              <li key={camada}>
+                <button type="button" className="cadeia-curta-linha" data-camada={camada} onClick={() => onIrPara(COLUNA_CAMADA[camada].destino)}>
+                  <span className="cadeia-curta-nome">{COLUNA_CAMADA[camada].nome}</span>{' '}
+                  <span className="cadeia-curta-n tabular">{total}</span>{' '}
+                  <span className="cadeia-curta-solto">{soltos === 0 ? 'nenhum solto' : plural(soltos, 'solto', 'soltos')}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {matriz.length > 0 && (
+        <Dobra
+          titulo="Origem e vetor das iniciativas"
+          contagem={iniciativas.length}
+          resumo={origem.fatias.filter(f => f.iniciativas > 0).map(f => `${ROTULO_FONTE[f.fonte]} ${f.iniciativas}`).join(' · ')}
+          cor="iniciativa"
+        >
+          {mix.soDefensivo && (
+            <div className="form-aviso">
+              {formatarPct(mix.defensivoPct)} do impacto está em evitar perda, acima do
+              limite de {formatarPct(LIMITE_DEFENSIVO)}. O portfólio está só se defendendo.
+            </div>
+          )}
+          {/* Os dois eixos são independentes: de onde a iniciativa veio não
+              determina o que ela faz com o valor. */}
+          <div className="matriz-wrap">
+            <table className="matriz">
+              <thead>
+                <tr>
+                  <th>Origem</th>
+                  {vetoresUsados.map(v => <th key={v} className="num">{ROTULO_VETOR[v]}</th>)}
+                  <th className="num">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {fontesUsadas.map(f => (
+                  <tr key={f}>
+                    <th scope="row">{ROTULO_FONTE[f]}</th>
+                    {vetoresUsados.map(v => (
+                      <td key={v} className="num" data-vazio={celula(f, v) === 0 || undefined}>{celula(f, v)}</td>
+                    ))}
+                    <td className="num total">{vetoresUsados.reduce((s, v) => s + celula(f, v), 0)}</td>
+                  </tr>
+                ))}
+                <tr className="matriz-total">
+                  <th scope="row">Total</th>
+                  {vetoresUsados.map(v => (
+                    <td key={v} className="num">{fontesUsadas.reduce((s, f) => s + celula(f, v), 0)}</td>
+                  ))}
+                  <td className="num total">{iniciativas.length}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </Dobra>
+      )}
+
+      <Dobra titulo="Atividade recente" resumo="as 20 últimas mudanças e de quem são">
+        <Historico
+          limite={20}
+          vazio="Nenhuma alteração registrada ainda. O histórico começa a contar a partir de agora."
+        />
+      </Dobra>
     </div>
   );
 }

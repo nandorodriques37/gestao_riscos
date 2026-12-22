@@ -1,6 +1,7 @@
 import type { Tab } from '../../types';
 import type { CamadaCadeia, ChaveLacuna, FluxoDaCadeia, PontaSolta } from '../../lib/portfolioMetrics';
 import { onActivateKey } from '../../lib/a11y';
+import { COLUNA_CAMADA } from '../../lib/portfolioUi';
 
 /**
  * A cadeia como fluxo: quatro colunas, faixas proporcionais entre vizinhas e,
@@ -10,7 +11,7 @@ import { onActivateKey } from '../../lib/a11y';
  *
  * SVG inline, sem lib, como os donuts e a matriz. Este componente não calcula
  * nada: recebe `fluxoDaCadeia` pronto e desenha. Os números das pontas soltas
- * são os mesmos da lista de atenção logo abaixo, e clicar numa ponta abre o
+ * são os mesmos da lista de atenção logo acima, e clicar numa ponta abre o
  * mesmo recorte que o botão dela — dois caminhos para o mesmo buraco, com a
  * mesma conta.
  *
@@ -24,14 +25,15 @@ import { onActivateKey } from '../../lib/a11y';
  * Regras do dataviz do projeto: vão de superfície entre preenchimentos
  * vizinhos, legenda sempre presente, identidade nunca por cor sozinha (todo
  * número está escrito), e uma alternativa textual para o leitor de tela.
- * Abaixo de 760px este desenho some e a fileira de elos volta: quatro colunas
- * com rótulo não cabem em 360px.
+ * Abaixo de 760px o desenho some, com a legenda, e a lista curta do Painel
+ * (`.cadeia-curta`) responde no lugar: quatro colunas com rótulo não cabem em
+ * 360px.
  */
 
 const LARG = 1000;
-const ALT = 308;
-const TOPO = 60;
-const ALTURA = 210;
+const ALT = 236;
+const TOPO = 52;
+const ALTURA = 168;
 const LARG_NO = 16;
 const COMP_SOLTO = 44;
 /** O rótulo começa depois da ponta do toco: em cima, metade caía no laranja e metade no branco. */
@@ -43,12 +45,6 @@ const ALTURA_ROTULO = 22;
 const LARGURA_LETRA = 10;
 const X = [40, 340, 640, 1000 - 40 - LARG_NO] as const;
 
-const ROTULO: Record<CamadaCadeia, string> = {
-  objetivo: 'Objetivos', iniciativa: 'Iniciativas', risco: 'Riscos', trabalho: 'Tarefas e ações',
-};
-const DESTINO: Record<CamadaCadeia, Tab> = {
-  objetivo: 'objetivos', iniciativa: 'iniciativas', risco: 'registro', trabalho: 'tarefas',
-};
 const NOME_SOLTO: Record<ChaveLacuna, string> = {
   objetivo_sem_iniciativa: 'sem iniciativa',
   iniciativa_sem_objetivo: 'sem objetivo',
@@ -63,6 +59,8 @@ const NOME_SOLTO: Record<ChaveLacuna, string> = {
 const NOME_LIVRE: Record<CamadaCadeia, string> = {
   objetivo: 'sem iniciativa', iniciativa: 'sem risco coberto', risco: 'sem trabalho', trabalho: 'livres',
 };
+
+const nomeDa = (camada: CamadaCadeia) => COLUNA_CAMADA[camada].nome.toLowerCase();
 
 interface SankeyCadeiaProps {
   fluxo: FluxoDaCadeia;
@@ -136,14 +134,22 @@ export function SankeyCadeia({ fluxo, onIrPara, onAbrirLacuna }: SankeyCadeiaPro
   });
 
   const resumo = fluxo.elos.map(e => {
-    const partes = [`${e.ligados} ${ROTULO[e.para].toLowerCase()} ligadas a ${ROTULO[e.de].toLowerCase()}`];
-    e.soltosDe.filter(s => s.n > 0).forEach(s => partes.push(`${s.n} ${ROTULO[e.de].toLowerCase()} ${s.chave ? NOME_SOLTO[s.chave] : NOME_LIVRE[e.de]}`));
-    e.soltosPara.filter(s => s.n > 0).forEach(s => partes.push(`${s.n} ${ROTULO[e.para].toLowerCase()} ${s.chave ? NOME_SOLTO[s.chave] : NOME_LIVRE[e.para]}`));
+    const partes = [`${e.ligados} ${nomeDa(e.para)} ligadas a ${nomeDa(e.de)}`];
+    e.soltosDe.filter(s => s.n > 0).forEach(s => partes.push(`${s.n} ${nomeDa(e.de)} ${s.chave ? NOME_SOLTO[s.chave] : NOME_LIVRE[e.de]}`));
+    e.soltosPara.filter(s => s.n > 0).forEach(s => partes.push(`${s.n} ${nomeDa(e.para)} ${s.chave ? NOME_SOLTO[s.chave] : NOME_LIVRE[e.para]}`));
     return partes.join(' · ');
   });
 
   return (
-    <div className="cadeia-sankey">
+    <>
+      <div className="cadeia-topo">
+        <h2 className="section-title" id="cadeia-titulo">A cadeia, de ponta a ponta</h2>
+        <ul className="sankey-legenda" aria-hidden="true">
+          <li><span className="sankey-swatch" data-tipo="faixa" /> ligados à camada anterior</li>
+          <li><span className="sankey-swatch" data-tipo="lacuna" /> elo partido — clique abre quem resolve</li>
+          <li><span className="sankey-swatch" data-tipo="livre" /> solto por natureza (tarefa livre, iniciativa de oportunidade)</li>
+        </ul>
+      </div>
       <svg
         className="sankey"
         viewBox={`0 0 ${LARG} ${ALT}`}
@@ -173,7 +179,7 @@ export function SankeyCadeia({ fluxo, onIrPara, onAbrirLacuna }: SankeyCadeiaPro
               {temFaixa && (
                 <>
                   <path className="sankey-faixa" data-camada={e.para} d={faixa(xA, A.y, A.y + bandaA, xB, B.y, B.y + bandaB)}>
-                    <title>{`${e.ligados} ${ROTULO[e.para].toLowerCase()} ligadas a ${ROTULO[e.de].toLowerCase()}`}</title>
+                    <title>{`${e.ligados} ${nomeDa(e.para)} ligadas a ${nomeDa(e.de)}`}</title>
                   </path>
                   <text className="sankey-n" x={numero.x} y={ys[pontas.length] + 4} textAnchor="middle">{e.ligados}</text>
                 </>
@@ -181,7 +187,7 @@ export function SankeyCadeia({ fluxo, onIrPara, onAbrirLacuna }: SankeyCadeiaPro
               {pontas.map((p, i) => {
                 const { chave } = p;
                 const abrir = chave ? () => onAbrirLacuna(chave) : undefined;
-                const frase = `${p.n} ${ROTULO[p.camada].toLowerCase()} ${p.nome}`;
+                const frase = `${p.n} ${nomeDa(p.camada)} ${p.nome}`;
                 return (
                   <g
                     key={`${p.sentido}-${chave ?? 'livre'}`}
@@ -215,24 +221,18 @@ export function SankeyCadeia({ fluxo, onIrPara, onAbrirLacuna }: SankeyCadeiaPro
               data-camada={no.camada}
               role="button"
               tabIndex={0}
-              aria-label={`${ROTULO[no.camada]}: ${no.total}. Abrir a seção.`}
-              onClick={() => onIrPara(DESTINO[no.camada])}
-              onKeyDown={onActivateKey(() => onIrPara(DESTINO[no.camada]))}
+              aria-label={`${COLUNA_CAMADA[no.camada].nome}: ${no.total}. Abrir a seção.`}
+              onClick={() => onIrPara(COLUNA_CAMADA[no.camada].destino)}
+              onKeyDown={onActivateKey(() => onIrPara(COLUNA_CAMADA[no.camada].destino))}
             >
-              <title>{`${ROTULO[no.camada]} · ${no.total}`}</title>
+              <title>{`${COLUNA_CAMADA[no.camada].nome} · ${no.total}`}</title>
               <rect x={no.x} y={no.y} width={LARG_NO} height={Math.max(no.h, 2)} rx={2} />
-              <text className="sankey-rotulo" x={xTexto} y={TOPO - 37} textAnchor={ancora}>{ROTULO[no.camada]}</text>
-              <text className="sankey-total" x={xTexto} y={TOPO - 11} textAnchor={ancora}>{no.total}</text>
+              <text className="sankey-rotulo" x={xTexto} y={TOPO - 37} textAnchor={ancora}>{COLUNA_CAMADA[no.camada].nome}</text>
+              <text className="sankey-total" x={xTexto} y={TOPO - 6} textAnchor={ancora}>{no.total}</text>
             </g>
           );
         })}
       </svg>
-
-      <ul className="sankey-legenda" aria-hidden="true">
-        <li><span className="sankey-swatch" data-tipo="faixa" /> ligados à camada anterior</li>
-        <li><span className="sankey-swatch" data-tipo="lacuna" /> elo partido — clique abre quem resolve</li>
-        <li><span className="sankey-swatch" data-tipo="livre" /> solto por natureza (tarefa livre, iniciativa de oportunidade)</li>
-      </ul>
-    </div>
+    </>
   );
 }

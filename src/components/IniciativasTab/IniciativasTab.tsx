@@ -1,29 +1,29 @@
 import { useSessionState } from '../../hooks/useSessionState';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Iniciativa, Kr, Marco, StoredRiskRecord } from '../../types';
+import type { Iniciativa, Marco, StoredRiskRecord, Tab } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
-import { computePrioriz, round2 } from '../../lib/calculations';
-import { portfolioPorOrigem, iniciativaAtiva, saudeIniciativas, zumbis, hojeISO } from '../../lib/portfolioMetrics';
-import { dataPlanoMarco, formaDoMarco, ROTULO_FORMA_MARCO } from '../../lib/marcos';
+import { iniciativaAtiva, saudeIniciativas, zumbis, hojeISO } from '../../lib/portfolioMetrics';
 import { lerAutor } from '../../lib/autor';
 import { chaveDoNome } from '../../lib/nomes';
+import { ROTULO_STATUS_INICIATIVA, formatarNota, plural } from '../../lib/portfolioLabels';
+import { iniciativasSemKr, ritmosDoPlano } from '../../lib/planoKr';
+import { RECORTE_SEM_KR } from '../../lib/recortes';
 import {
-  ROTULO_FONTE, ROTULO_STATUS_INICIATIVA, BADGE_STATUS_INICIATIVA,
-  formatarMoeda, formatarData, plural,
-} from '../../lib/portfolioLabels';
-import { proximoMarco, comecePorAqui } from './iniciativasUi';
-import { fimDaIniciativa, iniciativaAberta } from '../../lib/planoKr';
+  agruparLinhas, comecePorAqui, linhasDasIniciativas, ordenarLinhas, subtituloDaLista,
+  type AgrupamentoIni, type LinhaIniciativa, type OrdemIni,
+} from './iniciativasUi';
+import { IniciativasLista, type KrDaFaixa } from './IniciativasLista';
+import { MatrizIniciativas } from './MatrizIniciativas';
+import { filaDePrioridade, nomeDoItem, subtituloDaMatriz, tituloDaMatriz } from './matriz';
 import { ReplanejarModal } from './ReplanejarModal';
 import { VinculoKrModal } from '../ObjetivosTab/VinculoKrModal';
 import { MarcoQuadrado } from './MarcoQuadrado';
 import { MarcoModal } from './MarcoModal';
 import './iniciativas.css';
-import { OBJETIVO_BALDE, julgar } from '../../lib/portfolioUi';
-import { CabecalhoAba } from '../common/CabecalhoAba';
+import { OBJETIVO_BALDE } from '../../lib/portfolioUi';
+import { CabecalhoAba, type Vista } from '../common/CabecalhoAba';
 import { EmptyState } from '../common/EmptyState';
-import { Kpi, KpiRow } from '../common/Kpi';
 import { FaltamDados } from '../common/FaltamDados';
-import { FaixaGrupo, type CorFaixa } from '../common/FaixaGrupo';
 import { Insight } from '../common/Insight';
 import { RecorteContext } from '../common/recorte';
 import { faltamDadosDasIniciativas } from '../../lib/faltamDados';
@@ -35,19 +35,37 @@ interface IniciativasTabProps {
   novoObjetivoId?: string | null;
   onNovaIniciativaFechada?: () => void;
   idsDoRecorte?: Set<string> | null;
+  /** A chave do recorte que `idsDoRecorte` resolveu. */
+  recorte?: string | null;
   riscos: StoredRiskRecord[];
   pf: UsePortfolio;
   selecionada: string | null;
   onSelecionar: (id: string | null) => void;
   onAbrirRisco: (id: string) => void;
+  onIrPara: (tab: Tab) => void;
+  /** A vista que o endereço pede: vale na chegada, até a pessoa trocar. */
+  vistaPedida?: string | null;
+  onMudarVista?: (vista: VistaIniciativas) => void;
 }
 
-type Agrupamento = 'objetivo' | 'origem' | 'dono';
+/** O portfólio para trabalhar nele, e a mesma nota no gráfico, para decidir por onde começar. */
+export type VistaIniciativas = 'lista' | 'matriz';
+const VISTAS: readonly Vista<VistaIniciativas>[] = [
+  { id: 'lista', rotulo: 'Lista', ajuda: 'O portfólio: uma linha por iniciativa, com o KR, os marcos e o fim planejado.' },
+  { id: 'matriz', rotulo: 'Matriz', ajuda: 'A prioridade: esforço × impacto e a fila na ordem da nota.' },
+];
 
-const AGRUPAMENTOS: { chave: Agrupamento; label: string }[] = [
-  { chave: 'objetivo', label: 'Por objetivo' },
-  { chave: 'origem', label: 'Por origem' },
-  { chave: 'dono', label: 'Por responsável' },
+const AGRUPAMENTOS: { chave: AgrupamentoIni; label: string }[] = [
+  { chave: 'objetivo', label: 'Objetivo' },
+  { chave: 'dono', label: 'Responsável' },
+  { chave: 'origem', label: 'Origem' },
+  { chave: 'recurso', label: 'Recurso' },
+];
+
+const ORDENS: { chave: OrdemIni; label: string }[] = [
+  { chave: 'prioridade', label: 'Prioridade' },
+  { chave: 'prazo', label: 'Próximo marco' },
+  { chave: 'nome', label: 'Nome' },
 ];
 
 /**
@@ -65,23 +83,6 @@ const VISOES: { chave: Exclude<Visao, ''>; label: string; title: string }[] = [
 ];
 const VISOES_VALIDAS = new Set<string>(VISOES.map(v => v.chave));
 
-/** Abertas que não movem KR do próprio objetivo — a régua do pino "Vínculo fraco". */
-function semKr(i: Iniciativa, krPorId: Map<string, Kr>): boolean {
-  if (!iniciativaAberta(i)) return false;
-  const kr = i.kr_id ? krPorId.get(i.kr_id) : undefined;
-  return !kr || kr.objetivo_id !== i.objetivo_id;
-}
-
-/** Aberta com o fim que vale já no passado. */
-function fimVencido(i: Iniciativa, hoje: string): boolean {
-  const fim = fimDaIniciativa(i);
-  return iniciativaAberta(i) && fim != null && fim < hoje;
-}
-
-function diasDesde(de: string, ate: string): number {
-  return Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
-}
-
 /** Primeiro e último dia do trimestre da data, no formato das datas do app. */
 function trimestreDe(iso: string): { ini: string; fim: string } {
   const ano = iso.slice(0, 4);
@@ -92,25 +93,45 @@ function trimestreDe(iso: string): { ini: string; fim: string } {
   return { ini: `${ano}-${pad(primeiro)}-01`, fim: `${ano}-${pad(primeiro + 2)}-31` };
 }
 
-
 export function IniciativasTab({
-  riscos, pf, selecionada, onSelecionar, onAbrirRisco, novoObjetivoId, onNovaIniciativaFechada, idsDoRecorte,
+  riscos, pf, selecionada, onSelecionar, onAbrirRisco, onIrPara, novoObjetivoId, onNovaIniciativaFechada,
+  idsDoRecorte, recorte, vistaPedida, onMudarVista,
 }: IniciativasTabProps) {
   const { portfolio, loading, error, clearError, createEntidade, patchEntidade, deleteEntidade, replanejar } = pf;
-  const { objetivos, iniciativas, marcos, acoes_risco, pessoas, krs } = portfolio;
+  const { objetivos, iniciativas, marcos, acoes_risco, pessoas, krs, medicoes } = portfolio;
 
-  const [agrupamento, setAgrupamento] = useSessionState<Agrupamento>('iniciativas.grupo', 'objetivo');
+  const [agrupamento, setAgrupamento] = useSessionState<AgrupamentoIni>('iniciativas.grupo', 'objetivo');
   const [busca, setBusca] = useSessionState('iniciativas.busca', '');
   const [situacao, setSituacao] = useSessionState('iniciativas.situacao', 'todas');
   const [objetivoFiltro, setObjetivoFiltro] = useSessionState('iniciativas.objetivo', '');
   const [donoFiltro, setDonoFiltro] = useSessionState('iniciativas.dono', '');
-  const [ordem, setOrdem] = useSessionState('iniciativas.ordem', 'prioridade');
+  const [ordem, setOrdem] = useSessionState<OrdemIni>('iniciativas.ordem', 'prioridade');
   const [recolhidos, setRecolhidos] = useSessionState<string[]>('iniciativas.recolhidos', []);
+  // As encerradas esperam fechadas no fim; quando são tudo o que o filtro
+  // deixou, já vêm abertas. São duas escolhas: fechar numa não fecha na outra.
+  const [encerradasAbertas, setEncerradasAbertas] = useSessionState('iniciativas.encerradas', false);
+  const [soEncerradasFechadas, setSoEncerradasFechadas] = useState(false);
   const [posicao, setPosicao] = useSessionState('iniciativas.posicao', 0);
   const [visaoSalva, setVisao] = useSessionState<Visao>('iniciativas.visao', '');
   // Visão de antes da troca (Em risco, Sem dono) vira Todas, não um filtro invisível.
   const visao: Visao = VISOES_VALIDAS.has(visaoSalva) ? visaoSalva : '';
   const [filtrosAbertos, setFiltrosAbertos] = useSessionState('iniciativas.filtros', false);
+  const [vista, setVista] = useSessionState<VistaIniciativas>('iniciativas.vista', 'lista');
+  // O endereço manda na chegada: o link da antiga Priorização e a paleta pedem a
+  // Matriz; um recorte é lista de trabalho, e sem outro pedido abre a Lista.
+  const pedido: VistaIniciativas | null = vistaPedida === 'matriz' ? 'matriz' : recorte ? 'lista' : null;
+  const [pedidoLido, setPedidoLido] = useState<VistaIniciativas | null>(null);
+  if (pedido !== pedidoLido) {
+    setPedidoLido(pedido);
+    if (pedido) trocarVista(pedido);
+  }
+  /** A posição guardada é a da vista em que se abriu a iniciativa: a outra começa do topo. */
+  function trocarVista(v: VistaIniciativas) {
+    if (v === vista) return;
+    setVista(v);
+    setPosicao(0);
+  }
+  const naMatriz = vista === 'matriz';
   const ultimoAberto = useRef<string | null>(null);
   const tituloRef = useRef<HTMLHeadingElement>(null);
   const buscaRef = useRef<HTMLInputElement>(null);
@@ -136,11 +157,24 @@ export function IniciativasTab({
       tituloRef.current?.focus({ preventScroll: true });
     } else {
       window.scrollTo({ top: posicao });
+      // O foco volta à linha uma vez, na volta: trocar de vista depois não o tira de onde está.
       if (ultimoAberto.current) {
         document.getElementById(`iniciativa-${ultimoAberto.current}`)?.focus({ preventScroll: true });
+        ultimoAberto.current = null;
       }
     }
   }, [selecionada, loading, posicao]);
+  // A barra é fixa e muda de altura (quebra, "Filtros" aberto): o cabeçalho das
+  // colunas para logo abaixo dela, então a altura vai para `--ini-barra-h`.
+  const medirBarra = useCallback((barra: HTMLDivElement | null) => {
+    const pagina = barra?.parentElement;
+    if (!barra || !pagina || typeof ResizeObserver === 'undefined') return;
+    const medir = () => pagina.style.setProperty('--ini-barra-h', `${barra.offsetHeight}px`);
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(barra);
+    return () => observador.disconnect();
+  }, []);
   function abrir(id: string) { setPosicao(window.scrollY); onSelecionar(id); }
   function limparFiltros() { setBusca(''); setSituacao('todas'); setObjetivoFiltro(''); setDonoFiltro(''); setVisao(''); }
   const [criando, setCriando] = useState(false);
@@ -151,42 +185,33 @@ export function IniciativasTab({
   /** Marco que abriu o modal pelo "definir data →" da linha. */
   const [marcoSemData, setMarcoSemData] = useState<Marco | null>(null);
   const [confirmar, dialogoConfirmacao] = useConfirmacao();
-  const recorte = useContext(RecorteContext);
+  const avisoDoRecorte = useContext(RecorteContext);
 
   const objetivoPorId = useMemo(() => new Map(objetivos.map(o => [o.id, o])), [objetivos]);
-  const krPorId = useMemo(() => new Map(krs.map(k => [k.id, k])), [krs]);
-  /** "KR 2": a posição do KR dentro do objetivo, na ordem do servidor. */
-  const numeroDoKr = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const k of krs) m.set(k.id, krs.filter(x => x.objetivo_id === k.objetivo_id).indexOf(k) + 1);
-    return m;
-  }, [krs]);
-  const pessoaPorId = useMemo(() => new Map(pessoas.map(p => [p.id, p.nome])), [pessoas]);
-  const origem = useMemo(() => portfolioPorOrigem(iniciativas), [iniciativas]);
   const saude = useMemo(() => saudeIniciativas(iniciativas, marcos), [iniciativas, marcos]);
-
   const atencao = useMemo(() => new Set([...saude.semMarco, ...saude.atrasadas].map(i => i.id)), [saude]);
   // Parada é a mesma régua do Painel (`zumbis`): o título não pode contar uma
-  // coisa que o KPI de lá chama de outra.
-  const paradas = useMemo(() => zumbis(iniciativas, marcos, new Date()), [iniciativas, marcos]);
-  const idsParadas = useMemo(() => new Set(paradas.map(z => z.iniciativa.id)), [paradas]);
-  const proximos = useMemo(() => new Map(iniciativas.map(i => [i.id, proximoMarco(marcos, i.id)])), [iniciativas, marcos]);
-
-  /** Marcos de cada iniciativa, na ordem do plano — é o que o stepper desenha. */
-  const marcosDe = useMemo(() => {
-    const m = new Map<string, Marco[]>();
-    for (const x of marcos) {
-      if (!x.iniciativa_id) continue;
-      const lista = m.get(x.iniciativa_id) ?? [];
-      lista.push(x);
-      m.set(x.iniciativa_id, lista);
-    }
-    for (const lista of m.values()) {
-      lista.sort((a, b) => (dataPlanoMarco(a) ?? '9999').localeCompare(dataPlanoMarco(b) ?? '9999'));
+  // coisa que o tile de lá chama de outra.
+  const diasParada = useMemo(
+    () => new Map(zumbis(iniciativas, marcos, new Date()).map(z => [z.iniciativa.id, z.diasParado])),
+    [iniciativas, marcos],
+  );
+  const idsSemKr = useMemo(() => new Set(iniciativasSemKr(iniciativas, krs).map(i => i.id)), [iniciativas, krs]);
+  const hojeStr = hojeISO();
+  const linhas = useMemo(
+    () => linhasDasIniciativas({ iniciativas, objetivos, krs, pessoas, marcos, diasParada, hoje: hojeStr }),
+    [iniciativas, objetivos, krs, pessoas, marcos, diasParada, hojeStr],
+  );
+  const krsDe = useMemo(() => {
+    const ritmos = ritmosDoPlano(objetivos, krs, medicoes, hojeStr);
+    const m = new Map<string, KrDaFaixa[]>();
+    for (const kr of krs) {
+      const ritmo = ritmos.get(kr.id);
+      if (kr.objetivo_id && ritmo) m.set(kr.objetivo_id, [...(m.get(kr.objetivo_id) ?? []), { kr, ritmo }]);
     }
     return m;
-  }, [marcos]);
-  const hojeStr = hojeISO();
+  }, [objetivos, krs, medicoes, hojeStr]);
+
   const trimestre = trimestreDe(hojeStr);
   // "Minhas" casa o nome do cabeçalho com uma pessoa pela mesma chave que a
   // mesclagem de fichas usa — sem acento e sem caixa.
@@ -194,106 +219,47 @@ export function IniciativasTab({
   const minhaPessoa = autorChave ? pessoas.find(p => chaveDoNome(p.nome) === autorChave)?.id ?? null : null;
   const ativosAvancados = (objetivoFiltro ? 1 : 0) + (donoFiltro ? 1 : 0) + (situacao !== 'todas' ? 1 : 0);
 
-  const riscosPorIni = useMemo(() => {
-    const m = new Map<string, Set<string>>();
-    for (const a of acoes_risco) {
-      if (a.status === 'cancelada' || !a.iniciativa_id || !a.risco_id) continue;
-      const s = m.get(a.iniciativa_id) ?? new Set<string>();
-      s.add(a.risco_id);
-      m.set(a.iniciativa_id, s);
-    }
-    return m;
-  }, [acoes_risco]);
-
   /** A mesma regra serve ao filtro e à contagem do chip: duas cópias divergiriam. */
-  const naVisao = useCallback((i: Iniciativa, chave: Exclude<Visao, ''>) => {
-    if (chave === 'minhas') return i.dono_id === minhaPessoa;
-    if (chave === 'fim_vencido') return fimVencido(i, hojeStr);
-    if (chave === 'paradas') return idsParadas.has(i.id);
-    if (chave === 'sem_kr') return semKr(i, krPorId);
-    const fim = fimDaIniciativa(i);
-    return !!fim && fim >= trimestre.ini && fim <= trimestre.fim;
-  }, [minhaPessoa, hojeStr, idsParadas, krPorId, trimestre.ini, trimestre.fim]);
+  const naVisao = useCallback((l: LinhaIniciativa, chave: Exclude<Visao, ''>) => {
+    if (chave === 'minhas') return l.iniciativa.dono_id === minhaPessoa;
+    if (chave === 'fim_vencido') return l.atraso > 0;
+    if (chave === 'paradas') return diasParada.has(l.iniciativa.id);
+    if (chave === 'sem_kr') return idsSemKr.has(l.iniciativa.id);
+    return !!l.fim && l.fim >= trimestre.ini && l.fim <= trimestre.fim;
+  }, [minhaPessoa, diasParada, idsSemKr, trimestre.ini, trimestre.fim]);
   const contagemVisoes = useMemo(
-    () => Object.fromEntries(VISOES.map(v => [v.chave, iniciativas.filter(i => naVisao(i, v.chave)).length])) as Record<Exclude<Visao, ''>, number>,
-    [iniciativas, naVisao],
+    () => Object.fromEntries(VISOES.map(v => [v.chave, linhas.filter(l => naVisao(l, v.chave)).length])) as Record<Exclude<Visao, ''>, number>,
+    [linhas, naVisao],
   );
 
   const filtradas = useMemo(() => {
     const q = busca.toLowerCase().trim();
-    return iniciativas.filter(i => {
+    return linhas.filter(l => {
+      const i = l.iniciativa;
       if (idsDoRecorte && !idsDoRecorte.has(i.id)) return false;
-      if (visao && !naVisao(i, visao)) return false;
+      if (visao && !naVisao(l, visao)) return false;
       if (situacao === 'ativas' && !iniciativaAtiva(i)) return false;
       if (situacao === 'atencao' && !atencao.has(i.id)) return false;
       if (situacao !== 'todas' && situacao !== 'ativas' && situacao !== 'atencao' && i.status !== situacao) return false;
       if (objetivoFiltro && i.objetivo_id !== objetivoFiltro) return false;
       if (donoFiltro === 'sem' ? !!i.dono_id : donoFiltro && i.dono_id !== donoFiltro) return false;
-      if (!q) return true;
-      const obj = i.objetivo_id ? objetivoPorId.get(i.objetivo_id)?.descricao ?? '' : '';
-      const dono = i.dono_id ? pessoaPorId.get(i.dono_id) ?? '' : '';
-      return [i.nome, i.descricao, i.recurso, obj, dono].join(' ').toLowerCase().includes(q);
+      return !q || [i.nome, i.descricao, i.recurso, l.objetivo, l.dono].join(' ').toLowerCase().includes(q);
     });
-  }, [iniciativas, idsDoRecorte, busca, situacao, objetivoFiltro, donoFiltro, atencao, objetivoPorId, pessoaPorId, visao, naVisao]);
+  }, [linhas, idsDoRecorte, busca, situacao, objetivoFiltro, donoFiltro, atencao, visao, naVisao]);
 
-  /** Grupos da lista. A ordem interna é sempre a da priorização — o que decide primeiro fica em cima. */
-  const grupos = useMemo(() => {
-    // `chave` viaja junto do grupo porque é ela que identifica: o `titulo` é
-    // rótulo, e rótulo repete. Dois objetivos sem descrição preenchida viram
-    // dois grupos distintos chamados "Sem objetivo", e usar o título como
-    // `key` do React fazia os dois disputarem a mesma identidade — React
-    // avisa, e pode duplicar ou omitir filhos.
-    const acc = new Map<string, { chave: string; titulo: string; nota: string; itens: Iniciativa[] }>();
+  const grupos = useMemo(
+    () => agruparLinhas(filtradas.filter(l => l.aberta), agrupamento, ordem),
+    [filtradas, agrupamento, ordem],
+  );
+  const encerradas = useMemo(() => ordenarLinhas(filtradas.filter(l => !l.aberta), ordem), [filtradas, ordem]);
+  const soEncerradas = grupos.length === 0;
+  // A Matriz responde "por onde começar", então lê só as abertas; quem quer ver
+  // as concluídas nela escolhe pela Situação. O cabeçalho conta o portfólio todo.
+  const filaAberta = useMemo(() => filaDePrioridade(linhas.filter(l => l.aberta)), [linhas]);
+  const linhasDaMatriz = useMemo(() => (situacao === 'todas' ? filtradas.filter(l => l.aberta) : filtradas), [filtradas, situacao]);
+  const filaNaTela = useMemo(() => filaDePrioridade(linhasDaMatriz), [linhasDaMatriz]);
 
-    for (const i of filtradas) {
-      let chave: string;
-      let titulo: string;
-      if (agrupamento === 'objetivo') {
-        chave = i.objetivo_id ?? '';
-        const o = i.objetivo_id ? objetivoPorId.get(i.objetivo_id) : undefined;
-        titulo = !o?.descricao || o.descricao === OBJETIVO_BALDE ? 'Sem objetivo vinculado' : o.descricao;
-      } else if (agrupamento === 'origem') {
-        chave = i.fonte;
-        titulo = ROTULO_FONTE[i.fonte];
-      } else {
-        chave = i.dono_id ?? '';
-        titulo = i.dono_id ? pessoaPorId.get(i.dono_id) ?? 'Dono removido' : 'Sem dono';
-      }
-      const g = acc.get(chave) ?? { chave, titulo, nota: '', itens: [] };
-      g.itens.push(i);
-      acc.set(chave, g);
-    }
-
-    const lista = [...acc.values()];
-    for (const g of lista) {
-      g.itens.sort((a, b) => {
-        if (ordem === 'nome') return a.nome.localeCompare(b.nome, 'pt-BR');
-        if (ordem === 'prazo') {
-          const da = dataPlanoMarco(proximos.get(a.id)) || '9999';
-          const db = dataPlanoMarco(proximos.get(b.id)) || '9999';
-          if (da !== db) return da.localeCompare(db);
-        }
-        const pa = computePrioriz(a);
-        const pb = computePrioriz(b);
-        if (pa == null && pb == null) return a.nome.localeCompare(b.nome, 'pt-BR');
-        if (pa == null) return 1;
-        if (pb == null) return -1;
-        return pb - pa;
-      });
-      const soma = g.itens.reduce((s, i) => s + (i.impacto_rs ?? 0), 0);
-      g.nota = soma > 0 ? formatarMoeda(soma) : `${g.itens.length}`;
-    }
-
-    // Balde da migração por último; no resto, o grupo mais cheio primeiro.
-    return lista.sort((a, b) => {
-      const ba = a.titulo === 'Sem objetivo vinculado' ? 1 : 0;
-      const bb = b.titulo === 'Sem objetivo vinculado' ? 1 : 0;
-      if (ba !== bb) return ba - bb;
-      return b.itens.length - a.itens.length;
-    });
-  }, [filtradas, agrupamento, objetivoPorId, pessoaPorId, ordem, proximos]);
-
-  const vencidas = useMemo(() => iniciativas.filter(i => fimVencido(i, hojeStr)), [iniciativas, hojeStr]);
+  const vencidas = useMemo(() => linhas.filter(l => l.atraso > 0).map(l => l.iniciativa), [linhas]);
   const sugestao = useMemo(
     () => comecePorAqui({ iniciativas, vencidas, marcos, atrasadas: saude.atrasadas, semMarco: saude.semMarco, hoje: hojeStr }),
     [iniciativas, vencidas, marcos, saude, hojeStr],
@@ -304,16 +270,23 @@ export function IniciativasTab({
   // O lote da barra é o que a LISTA mostra e venceu. Sem filtro ele é o mesmo da
   // faixa do topo, e o botão fica só lá: uma ação, um lugar. Com um recorte a
   // faixa cede ao aviso dele, e o botão volta.
-  const doLote = useMemo(() => filtradas.filter(i => fimVencido(i, hojeStr)), [filtradas, hojeStr]);
-  const loteNaFaixa = !recorte && doLote.length === vencidas.length;
+  const doLote = useMemo(() => filtradas.filter(l => l.atraso > 0).map(l => l.iniciativa), [filtradas]);
+  const loteNaFaixa = !avisoDoRecorte && doLote.length === vencidas.length;
 
   function comeceAqui(): ReactNode {
+    if (naMatriz) {
+      const primeira = filaAberta[0];
+      return primeira && (
+        <Insight acao={{ rotulo: 'Abrir iniciativa', onClick: () => abrir(primeira.linha.iniciativa.id) }}>
+          priorize <b>{nomeDoItem(primeira)}</b>: nota <b>{formatarNota(primeira.nota)}</b>, a maior da fila.
+        </Insight>
+      );
+    }
     if (!sugestao) return null;
     const nome = (i: Iniciativa) => <b>{i.nome || 'iniciativa sem nome'}</b>;
     if (sugestao.kind === 'fim_vencido') {
       const lista = sugestao.iniciativas;
-      const fim = fimDaIniciativa(lista[0]);
-      const dias = fim ? diasDesde(fim, hojeStr) : 0;
+      const dias = linhas.find(l => l.iniciativa === lista[0])?.atraso ?? 0;
       return (
         <Insight acao={{ rotulo: lista.length === 1 ? 'Replanejar' : `Replanejar as ${lista.length}`, onClick: () => setReplanejando(lista) }}>
           {lista.length === 1
@@ -349,11 +322,11 @@ export function IniciativasTab({
     );
   }
 
-  // A seleção pertence à URL; voltar para a lista não seleciona outro item.
+  const qtdMarcos = (id: string) => marcos.filter(m => m.iniciativa_id === id).length;
 
   async function excluir(i: Iniciativa) {
     const presas = acoes_risco.filter(a => a.iniciativa_id === i.id).length;
-    const nMarcos = marcosDe.get(i.id)?.length ?? 0;
+    const nMarcos = qtdMarcos(i.id);
     const partes = ['Ela some do portfólio.'];
     partes.push(nMarcos > 0 ? `${plural(nMarcos, 'O marco vai', 'Os ' + nMarcos + ' marcos vão')} junto.` : 'Não tem marco cadastrado.');
     if (presas > 0) partes.push(`${plural(presas, 'A ação de risco vinculada volta', 'As ' + presas + ' ações de risco vinculadas voltam')} a ser mitigação autônoma — o risco continua tratado, mas sem sustentar objetivo.`);
@@ -390,19 +363,20 @@ export function IniciativasTab({
       {!selecionada && (
         <CabecalhoAba
           aba="iniciativas"
-          titulo={iniciativas.length === 0 ? 'Iniciativas' : atencao.size === 0 ? 'Nenhuma iniciativa pede atenção' : (
+          titulo={iniciativas.length === 0 ? 'Iniciativas' : naMatriz ? tituloDaMatriz(filaAberta) : atencao.size === 0 ? 'Nenhuma iniciativa pede atenção' : (
             <>
               <em>{plural(atencao.size, 'iniciativa', 'iniciativas')}</em>
               {' '}{atencao.size === 1 ? 'pede' : 'pedem'} atenção
-              {paradas.length > 0 && `, ${paradas.length} ${paradas.length === 1 ? 'está parada' : 'estão paradas'}`}
+              {diasParada.size > 0 && `, ${diasParada.size} ${diasParada.size === 1 ? 'está parada' : 'estão paradas'}`}
             </>
           )}
-          subtitulo={(
-            <>
-              {origem.deRisco.iniciativas} nasceram de risco · {origem.deOportunidade.iniciativas} de
-              oportunidade · {plural(iniciativas.filter(iniciativaAtiva).length, 'ativa', 'ativas')}
-            </>
-          )}
+          subtitulo={naMatriz && iniciativas.length > 0
+            ? subtituloDaMatriz(filaAberta.length, linhas.filter(l => l.aberta).length)
+            : subtituloDaLista(iniciativas, marcos, hojeStr)}
+          vistas={iniciativas.length > 0 ? {
+            rotulo: 'Vista das iniciativas', valor: vista, opcoes: VISTAS,
+            onMudar: v => { trocarVista(v); onMudarVista?.(v); },
+          } : undefined}
           principal={{
             rotulo: '+ Nova iniciativa',
             onClick: () => setCriando(true),
@@ -412,23 +386,6 @@ export function IniciativasTab({
               : undefined,
           }}
           faixa={comeceAqui()}
-        />
-      )}
-
-      {!selecionada && iniciativas.length > 0 && (
-        <KpiRow colunas={4}>
-          <Kpi label="No portfólio" valor={saude.total} onClick={() => setSituacao('todas')} ativo={situacao === 'todas'} />
-          <Kpi label="Ativas" valor={saude.ativas} sub="Aprovadas, em execução ou pausadas" acento="brand" onClick={() => setSituacao('ativas')} ativo={situacao === 'ativas'} />
-          <Kpi label="Precisam de atenção" valor={atencao.size} sub="Ativas sem marco ou com marco vencido" acento="alto" {...(atencao.size > 0 ? julgar('atencao', 'Atenção') : {})} onClick={() => setSituacao('atencao')} ativo={situacao === 'atencao'} />
-          <Kpi label="Concluídas" valor={saude.concluidas} acento="baixo" {...(saude.concluidas > 0 ? julgar('ok', 'Entregue') : {})} onClick={() => setSituacao('concluida')} ativo={situacao === 'concluida'} />
-        </KpiRow>
-      )}
-
-      {!selecionada && iniciativas.length > 0 && (
-        <FaltamDados
-          itens={faltamDadosDasIniciativas({ iniciativas, marcos }).map(f => ({
-            rotulo: f.rotulo, feitos: f.feitos, total: f.total,
-          }))}
         />
       )}
 
@@ -460,39 +417,58 @@ export function IniciativasTab({
           />
         </div>
       ) : (
-        <section className="ini-portfolio" aria-label="Portfólio de iniciativas">
-          <div className="card ini-toolbar">
-            <div className="ini-visoes" role="group" aria-label="Visões salvas">
-              <button
-                className={`filter-pill${visao === '' ? ' active' : ''}`}
-                aria-pressed={visao === ''}
-                onClick={() => setVisao('')}
-              >
-                Todas<b className="ini-visao-n tabular">{iniciativas.length}</b>
-              </button>
-              {VISOES.map(v => {
-                const semAutor = v.chave === 'minhas' && !minhaPessoa;
-                return (
-                  <button
-                    key={v.chave}
-                    className={`filter-pill${visao === v.chave ? ' active' : ''}`}
-                    aria-pressed={visao === v.chave}
-                    disabled={semAutor}
-                    title={semAutor ? 'Diga quem é você no cabeçalho para ver as suas.' : v.title}
-                    onClick={() => setVisao(visao === v.chave ? '' : v.chave)}
-                  >
-                    {v.label}
-                    {!semAutor && <b className="ini-visao-n tabular">{contagemVisoes[v.chave]}</b>}
-                  </button>
-                );
-              })}
+        <div className="ini-pagina">
+          <div className="card ini-barra" data-filtros={filtrosAbertos || undefined} ref={medirBarra}>
+            <div className="ini-barra-1">
+              <div className="ini-visoes" role="group" aria-label="Visões salvas">
+                <button className={`filter-pill${visao === '' ? ' active' : ''}`} aria-pressed={visao === ''} onClick={() => setVisao('')}>
+                  Todas<b className="ini-visao-n tabular">{iniciativas.length}</b>
+                </button>
+                {VISOES.map(v => {
+                  const semAutor = v.chave === 'minhas' && !minhaPessoa;
+                  return (
+                    <button
+                      key={v.chave}
+                      className={`filter-pill${visao === v.chave ? ' active' : ''}`}
+                      aria-pressed={visao === v.chave}
+                      disabled={semAutor}
+                      title={semAutor ? 'Diga quem é você no cabeçalho para ver as suas.' : v.title}
+                      onClick={() => setVisao(visao === v.chave ? '' : v.chave)}
+                    >
+                      {v.label}
+                      {!semAutor && <b className="ini-visao-n tabular">{contagemVisoes[v.chave]}</b>}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="ini-busca">
+                <input ref={buscaRef} className="search-input" aria-label="Buscar iniciativas" placeholder="Buscar iniciativa  /" value={busca} onChange={e => setBusca(e.target.value)} />
+                <button className="btn btn-ghost" aria-expanded={filtrosAbertos} onClick={() => setFiltrosAbertos(!filtrosAbertos)}>
+                  Filtros{ativosAvancados > 0 ? ` · ${ativosAvancados}` : ''} <span className="seta-menu" aria-hidden="true" />
+                </button>
+                {(ativosAvancados > 0 || busca) && <button className="btn btn-ghost" onClick={limparFiltros}>Limpar</button>}
+              </div>
             </div>
-            <div className="ini-busca-linha">
-              <input ref={buscaRef} className="search-input" aria-label="Buscar iniciativas" placeholder="Buscar por iniciativa, objetivo ou responsável…  ( / )" value={busca} onChange={e => setBusca(e.target.value)} />
-              <button className="btn btn-ghost" aria-expanded={filtrosAbertos} onClick={() => setFiltrosAbertos(!filtrosAbertos)}>
-                Filtros{ativosAvancados > 0 ? ` · ${ativosAvancados}` : ''} <span className="seta-menu" aria-hidden="true" />
-              </button>
-            </div>
+            {!naMatriz && <div className="ini-barra-2">
+              <span className="ini-conta" role="status">
+                {filtradas.length === iniciativas.length ? plural(iniciativas.length, 'iniciativa', 'iniciativas') : `${filtradas.length} de ${iniciativas.length}`}
+              </span>
+              <span className="ini-legenda" aria-hidden="true">
+                <span><MarcoQuadrado forma="entregue" />entregue</span>
+                <span><MarcoQuadrado forma="em_curso" />em curso</span>
+                <span><MarcoQuadrado forma="previsto" />a fazer</span>
+                <span><MarcoQuadrado forma="atrasado" />vencido</span>
+              </span>
+              <span className="ini-controles">
+                <label>Agrupar<select className="select-filter" value={agrupamento} onChange={e => setAgrupamento(e.target.value as AgrupamentoIni)}>{AGRUPAMENTOS.map(a => <option key={a.chave} value={a.chave}>{a.label}</option>)}</select></label>
+                <label>Ordem<select className="select-filter" value={ordem} onChange={e => setOrdem(e.target.value as OrdemIni)}>{ORDENS.map(o => <option key={o.chave} value={o.chave}>{o.label}</option>)}</select></label>
+              </span>
+              {doLote.length > 0 && !loteNaFaixa && (
+                <button className="btn btn-ghost" title="Novo fim e novas datas de marco, com um motivo só." onClick={() => setReplanejando(doLote)}>
+                  Replanejar · {doLote.length}
+                </button>
+              )}
+            </div>}
             {filtrosAbertos && (
               <div className="ini-filters">
                 <label>Objetivo<select className="select-filter" value={objetivoFiltro} onChange={e => setObjetivoFiltro(e.target.value)}><option value="">Todos os objetivos</option>{objetivos.map(o => <option key={o.id} value={o.id}>{o.descricao === OBJETIVO_BALDE ? 'Sem objetivo vinculado' : o.descricao || 'Sem descrição'}</option>)}</select></label>
@@ -500,104 +476,44 @@ export function IniciativasTab({
                 <label>Situação<select className="select-filter" value={situacao} onChange={e => setSituacao(e.target.value)}><option value="todas">Todas as situações</option><option value="ativas">Ativas</option><option value="atencao">Precisam de atenção</option>{Object.entries(ROTULO_STATUS_INICIATIVA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
               </div>
             )}
-            <div className="ini-list-controls">
-              <div className="filter-pills" aria-label="Agrupar iniciativas">{AGRUPAMENTOS.map(a => <button key={a.chave} className={`filter-pill${agrupamento === a.chave ? ' active' : ''}`} aria-pressed={agrupamento === a.chave} onClick={() => setAgrupamento(a.chave)}>{a.label}</button>)}</div>
-              <label className="ini-ordem">Ordenar por<select className="select-filter" value={ordem} onChange={e => setOrdem(e.target.value)}><option value="prioridade">Maior prioridade</option><option value="prazo">Próximo prazo</option><option value="nome">Nome</option></select></label>
-              <span role="status">{filtradas.length} de {iniciativas.length} iniciativas</span>
-              <button className="btn btn-ghost" onClick={limparFiltros}>Limpar filtros</button>
-              {doLote.length > 0 && !loteNaFaixa && (
-                <button
-                  className="btn btn-ghost ini-replanejar"
-                  title="Novo fim e novas datas de marco, com um motivo só."
-                  onClick={() => setReplanejando(doLote)}
-                >
-                  Replanejar em lote · {doLote.length}
-                </button>
-              )}
-            </div>
           </div>
-          {grupos.length === 0 ? <div className="card"><EmptyState message="Nenhuma iniciativa com esses filtros" action={{ label: 'Limpar filtros', onClick: limparFiltros }} /></div> : grupos.map(g => {
-            const chave = `${agrupamento}:${g.chave}`;
-            const fechado = recolhidos.includes(chave);
-            const semObjetivo = agrupamento === 'objetivo' && g.titulo === 'Sem objetivo vinculado';
-            const cor: CorFaixa = semObjetivo ? 'alerta' : agrupamento === 'objetivo' ? 'objetivo' : 'iniciativa';
-            return <section className="card ini-portfolio-group" key={chave}>
-              <FaixaGrupo
-                como="h2"
-                cor={cor}
-                titulo={g.titulo}
-                contagem={plural(g.itens.length, 'iniciativa', 'iniciativas')}
-                direita={<>
-                  {g.nota !== `${g.itens.length}` && <span className="ini-group-nota tabular" title="Soma do impacto em R$ das iniciativas do grupo">{g.nota}</span>}
-                  <button
-                    type="button"
-                    className="ini-group-toggle"
-                    aria-expanded={!fechado}
-                    aria-label={`${fechado ? 'Expandir' : 'Recolher'} ${g.titulo}`}
-                    onClick={() => setRecolhidos(fechado ? recolhidos.filter(k => k !== chave) : [...recolhidos, chave])}
-                  ><span aria-hidden="true">{fechado ? '▸' : '▾'}</span></button>
-                </>}
+
+          {filtradas.length === 0
+            ? <div className="card"><EmptyState message="Nenhuma iniciativa com esses filtros" action={{ label: 'Limpar filtros', onClick: limparFiltros }} /></div>
+            : naMatriz ? (
+              <MatrizIniciativas
+                fila={filaNaTela}
+                semNota={linhasDaMatriz.filter(l => l.aberta && l.nota == null)}
+                onAbrir={abrir}
+                onAvaliar={setEditando}
               />
-              {!fechado && <>
-                <div className="ini-portfolio-columns" aria-hidden="true"><span>Iniciativa / objetivo</span><span>Responsável</span><span>Situação</span><span>Próximo marco</span><span>Prioridade</span><span /></div>
-                {g.itens.map(i => {
-                  const p = computePrioriz(i);
-                  const marco = proximos.get(i.id);
-                  const lista = (marcosDe.get(i.id) ?? []).filter(m => m.status !== 'cancelado');
-                  const entregues = lista.filter(m => m.status === 'entregue').length;
-                  const cobertos = riscosPorIni.get(i.id)?.size ?? 0;
-                  const obj = i.objetivo_id ? objetivoPorId.get(i.objetivo_id)?.descricao : null;
-                  return <div className="ini-portfolio-row" key={i.id}>
-                    <div className="ini-row-title"><button id={`iniciativa-${i.id}`} className="ini-open" onClick={() => abrir(i.id)}>{i.nome || 'Iniciativa sem nome'}</button><span>{obj && obj !== OBJETIVO_BALDE ? obj : 'Sem objetivo vinculado'}</span>{(() => {
-                      if (!iniciativaAberta(i) && !i.kr_id) return null;
-                      const kr = i.kr_id ? krPorId.get(i.kr_id) : undefined;
-                      return kr && kr.objetivo_id === i.objetivo_id
-                        ? <span className="ini-row-kr" title={kr.titulo}>Move KR {numeroDoKr.get(kr.id)} · {kr.titulo || 'sem título'}</span>
-                        : <button type="button" className="link-ini ini-row-kr" data-fraco="" onClick={() => setEscolhendoKr(i)}>Não move KR · escolher →</button>;
-                    })()}<small>{ROTULO_FONTE[i.fonte]} · {plural(cobertos, 'risco vinculado', 'riscos vinculados')}</small>{(!obj || obj === OBJETIVO_BALDE) && <button className="link-ini ini-assign" onClick={() => setEditando(i)}>Vincular objetivo</button>}</div>
-                    <div className="ini-row-cell" data-label="Responsável">{i.dono_id ? pessoaPorId.get(i.dono_id) ?? 'Responsável removido' : 'Sem responsável'}</div>
-                    <div className="ini-row-cell" data-label="Situação"><span className="badge" data-badge={BADGE_STATUS_INICIATIVA[i.status]}>{ROTULO_STATUS_INICIATIVA[i.status]}</span>{(() => {
-                      const fim = fimDaIniciativa(i);
-                      if (!fim) return null;
-                      if (!fimVencido(i, hojeStr)) return <small>fim {formatarData(fim)}</small>;
-                      const dias = diasDesde(fim, hojeStr);
-                      return <small className="ini-fim-vencido"><span aria-hidden="true">▲</span> fim {formatarData(fim)} · {dias === 1 ? 'venceu ontem' : `venceu há ${dias} dias`}</small>;
-                    })()}</div>
-                    <div className="ini-row-cell" data-label="Próximo marco">
-                      {/* O stepper diz quantos marcos já passaram; o nome ao lado diz
-                          qual é o próximo. Cor nunca sozinha: o title carrega a conta. */}
-                      {lista.length > 0 && (
-                        <span className="marco-stepper" role="img" aria-label={`${entregues} de ${lista.length} marcos entregues`} title={lista.map(m => `${m.nome || 'Marco sem nome'}: ${ROTULO_FORMA_MARCO[formaDoMarco(m, hojeStr, marco?.id)]}`).join('\n')}>
-                          {lista.map(m => <MarcoQuadrado key={m.id} forma={formaDoMarco(m, hojeStr, marco?.id)} />)}
-                          <span className="marco-stepper-n tabular">{entregues}/{lista.length}</span>
-                        </span>
-                      )}
-                      <span>{marco?.nome || (lista.length > 0 ? 'Sem marco pendente' : 'Sem marco definido')}</span>
-                      {marco && (dataPlanoMarco(marco)
-                        ? <small>{formatarData(dataPlanoMarco(marco))}</small>
-                        : <button type="button" className="link-ini ini-definir-data" onClick={() => setMarcoSemData(marco)}>definir data →</button>)}
-                      {(() => {
-                        const semData = lista.find(m => m.status === 'previsto' && !dataPlanoMarco(m));
-                        return semData && semData.id !== marco?.id
-                          ? <button type="button" className="link-ini ini-definir-data" onClick={() => setMarcoSemData(semData)}>“{semData.nome || 'Marco'}”: definir data →</button>
-                          : null;
-                      })()}
-                      {atencao.has(i.id) && <span className="badge" data-badge="atencao">{saude.atrasadas.some(a => a.id === i.id) ? 'Marco vencido' : 'Sem marco'}</span>}
-                    </div>
-                    <div className="ini-row-cell" data-label="Prioridade" title="Impacto ÷ esforço + gravidade, de 1,2 a 10. Quanto maior, maior a prioridade.">
-                      {/* Sem pill colorido: prioridade não é severidade, e o número sem
-                          referência de escala ("6,25") não dizia se era muito ou pouco. */}
-                      {p == null
-                        ? <button className="nao-preenchido" onClick={() => setEditando(i)}>Não preenchido</button>
-                        : <span className="prio"><span className="prio-num tabular">{String(round2(p)).replace('.', ',')}</span><span className="prio-escala">/10</span></span>}
-                    </div>
-                    <button className="ini-row-arrow" aria-label={`Abrir ${i.nome || 'iniciativa sem nome'}`} onClick={() => abrir(i.id)}>↗</button>
-                  </div>;
-                })}
-              </>}
-            </section>;
-          })}
-        </section>
+            ) : (
+              <IniciativasLista
+                agrupamento={agrupamento}
+                grupos={grupos}
+                encerradas={encerradas}
+                recolhidos={recolhidos}
+                onAlternar={chave => setRecolhidos(recolhidos.includes(chave) ? recolhidos.filter(k => k !== chave) : [...recolhidos, chave])}
+                encerradasAbertas={soEncerradas ? !soEncerradasFechadas : encerradasAbertas}
+                onAlternarEncerradas={() => (soEncerradas ? setSoEncerradasFechadas(v => !v) : setEncerradasAbertas(v => !v))}
+                krsDe={krsDe}
+                resolverKr={visao === 'sem_kr' || recorte === RECORTE_SEM_KR}
+                hoje={hojeStr}
+                onAbrir={abrir}
+                onEditar={setEditando}
+                onEscolherKr={setEscolhendoKr}
+                onDefinirData={setMarcoSemData}
+                onIrAoPlano={() => onIrPara('objetivos')}
+              />
+            )}
+
+          {!naMatriz && (
+            <FaltamDados
+              linha
+              itens={faltamDadosDasIniciativas({ iniciativas, marcos }).map(f => ({ rotulo: f.rotulo, feitos: f.feitos, total: f.total }))}
+            />
+          )}
+        </div>
       ))}
 
       {dialogoConfirmacao}
@@ -656,7 +572,7 @@ export function IniciativasTab({
           objetivos={objetivos}
           krs={krs}
           pessoas={pessoas}
-          qtdMarcos={marcosDe.get(editando.id)?.length ?? 0}
+          qtdMarcos={qtdMarcos(editando.id)}
           erro={error} onSalvar={dados => patchEntidade('iniciativas', editando.id, dados, editando.version)}
           onExcluir={() => { void excluir(editando); }}
           onClose={() => setEditando(null)}

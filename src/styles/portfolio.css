@@ -6,56 +6,34 @@
    - cor de série vem de data-tier / data-badge, nunca de style inline.
    ========================================================================= */
 
-/* ---------- Bento: tamanho do tile = prioridade do dado ---------- */
+/* ---------- Painel ----------
+   As duas listas de pendência lado a lado: o que está solto e o que falta
+   preencher. Sem nada a preencher, a primeira fica com a largura toda. */
 
-/* Painel: a coluna principal e, à direita, o que falta preencher. Em tela
-   estreita empilha, com "Faltam dados" por último. */
-.painel-grade {
+.painel-topo {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: var(--sp-4) var(--sp-5);
-  align-items: start;
-}
-
-.painel-principal { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
-
-@media (max-width: 1280px) {
-  .painel-grade { grid-template-columns: minmax(0, 1fr); }
-}
-
-.bento {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--sp-4);
 }
 
-.bento > [data-span='3'] { grid-column: span 3; }
-.bento > [data-span='4'] { grid-column: span 4; }
-.bento > [data-span='5'] { grid-column: span 5; }
-.bento > [data-span='6'] { grid-column: span 6; }
-.bento > [data-span='7'] { grid-column: span 7; }
-.bento > [data-span='12'] { grid-column: span 12; }
-
-@media (max-width: 1280px) {
-  .bento > [data-span='3'] { grid-column: span 6; }
-  .bento > [data-span='4'],
-  .bento > [data-span='5'] { grid-column: span 6; }
-  .bento > [data-span='7'] { grid-column: span 12; }
+.painel-topo > .faltam-dados {
+  align-self: stretch;
 }
 
-@media (max-width: 760px) {
-  .bento > * { grid-column: span 12 !important; }
+@media (min-width: 1101px) {
+  .painel-topo:has(> .faltam-dados) {
+    grid-template-columns: minmax(0, 1fr) 272px;
+  }
+
+  /* A mesma altura de passo da lista ao lado. */
+  .painel-topo .faltam-dados-linha {
+    min-height: 48px;
+  }
 }
 
-/* Número grande do Painel: acima do --fs-num da tabela, com tracking fechado
-   proporcional ao corpo. */
-.bento-valor {
-  font-size: var(--fs-num-lg);
-  font-weight: var(--fw-bold);
-  letter-spacing: var(--tracking-tighter);
-  line-height: 1.05;
-  color: var(--ink-1);
-  margin-top: var(--sp-1);
+@media (min-width: 1341px) {
+  .painel-topo:has(> .faltam-dados) {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
 }
 
 .bento-sub {
@@ -101,6 +79,23 @@
 
 .lista-linha + .lista-linha {
   border-top: 1px solid var(--line-hairline);
+}
+
+/* Legenda numa linha (`<Composicao compacta>`): a barra é resumo, não estudo. */
+.lista-linhas[data-compacta] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+}
+
+.lista-linhas[data-compacta] .lista-linha {
+  flex: none;
+  padding: 0;
+  border-top: 0;
+}
+
+.lista-linhas[data-compacta] .lista-texto {
+  font-size: var(--fs-sm);
 }
 
 .lista-texto {
@@ -302,76 +297,184 @@ button.lista-linha:focus-visible {
   background: var(--ink-4);
 }
 
-/* ---------- Cobertura: as duas metades ---------- */
+/* ---------- Plano: a faixa e a lista de objetivos ----------
+   Uma linha por objetivo: o KR 1, onde ele está, a confiança e o que ainda
+   ameaça; o detalhe abre logo abaixo. Impacto e Tendência só ganham coluna
+   quando existe o dado (`data-impacto`, `data-tendencia` na lista).
 
-.cobertura {
+   Cabeçalho, linhas e total dividem UMA grade, e é só ela que muda por
+   largura: as células entram na ordem do DOM e não sabem em que tela estão. */
+
+.plano-resumo {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
-  gap: var(--sp-5);
-  margin-top: var(--sp-4);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: var(--sp-3) var(--sp-5);
+  padding: var(--sp-4) var(--sp-5);
 }
 
-.cobertura-divisor {
-  background: var(--line-hairline);
-}
-
-@media (max-width: 1100px) {
-  .cobertura {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .cobertura-divisor {
-    display: none;
-  }
-}
-
-/* ---------- Objetivos ----------
-   A lista virou gráfico: uma linha por objetivo com as três perguntas da
-   cadeia lado a lado — o número andou (indicador), quanto rendeu (impacto),
-   o que ainda ameaça (riscos) — e o detalhe abrindo logo abaixo.
-
-   Cabeçalho, linhas e total dividem UMA grade, nomeada por
-   `grid-template-areas`, e é só ela que muda por largura: as células não
-   sabem em que tela estão. Era o cartão de três colunas fixas (340px, 260px,
-   resto) que empilhava já em 1280px e fazia cada objetivo ocupar meia tela. */
-
-.objetivos-bloco {
+.plano-confianca {
   display: flex;
   flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.plano-resumo .stack-bar,
+.plano-resumo .lista-linhas {
+  margin-top: 0;
+}
+
+.plano-resumo-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--sp-3);
 }
 
-.objetivos-ferramentas {
+.plano-resumo-topo > h2 {
+  margin: 0;
+  font-size: var(--fs-xs);
+  letter-spacing: var(--tracking-rotulo);
+}
+
+.plano-regra {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+
+.plano-regra:hover {
+  color: var(--brand-text);
+}
+
+.plano-regra-texto {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line-hairline);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+/* O DOM diz rótulo, número e apoio, que é como se lê; a vista põe a cifra em cima. */
+.plano-numeros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.plano-numeros > div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: var(--sp-5);
+  border-left: 1px solid var(--line-hairline);
+}
+
+.plano-numeros dt {
+  order: 2;
+  font-size: var(--fs-md);
+  line-height: 1.3;
+  color: var(--ink-1);
+}
+
+.plano-numeros dd {
+  order: 3;
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+  color: var(--ink-3);
+}
+
+.plano-numeros dd.plano-numero {
+  order: 1;
+  font-family: var(--font-display);
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-bold);
+  line-height: 1.1;
+  color: var(--ink-1);
+}
+
+.plano-numeros .link-ini {
+  font-size: var(--fs-sm);
+  color: var(--brand-text);
+}
+
+/* Link curto dentro de linha ou faixa: no toque, a área cresce sem empurrar o
+   que está em volta. Com mouse `--tap-min` é zero, e a camada some. */
+.plano-regra::after,
+.objetivo-linha .link-ini::after {
+  content: '';
+  position: absolute;
+  inset: calc((100% - var(--tap-min)) / 2) 0;
+}
+
+/* Alto da lista: a legenda dos riscos, o que a ordem está fazendo e as ferramentas. */
+.objetivos-topo {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
 }
 
-.objetivos-ordenar {
+.objetivos-legenda {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--sp-1) var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.objetivos-legenda-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
 }
 
 .objetivos-estado {
-  flex: 1 1 240px;
   min-width: 0;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 
-/* Dica da ordem manual: a frase do arraste vale enquanto a alça existe; no
-   celular (≤760px, onde ela some) vale a do modo Reordenar. */
-.objetivos-dica-toque {
-  display: none;
+/* Vazio, ele continua no DOM para o leitor de tela, mas não abre um vão. */
+.objetivos-estado:empty {
+  position: absolute;
 }
 
-.objetivos-ferramentas-acoes {
+.objetivos-ferramentas {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   margin-left: auto;
 }
 
-.objetivos-ferramentas .btn[aria-pressed='true'] {
+.objetivos-ordem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+
+/* No computador a alça já move. Ligado, o botão fica: girar o tablet no meio
+   do modo não pode esconder a saída. */
+.objetivos-reordenar:not([aria-pressed='true']) {
+  display: none;
+}
+
+.objetivos-reordenar[aria-pressed='true'] {
   background: var(--brand-soft);
   border-color: var(--brand);
   color: var(--brand-text);
@@ -400,34 +503,38 @@ button.lista-linha:focus-visible {
 .objetivos-total {
   display: grid;
   grid-template-columns:
-    max(var(--sp-5), var(--tap-min)) var(--sp-5) max(var(--sp-6), var(--tap-min))
-    minmax(0, 2.4fr) minmax(0, 1.5fr) minmax(0, 1.4fr) minmax(0, 1.1fr) minmax(0, 0.8fr);
-  grid-template-areas: 'alca num chev titulo ind imp risc tend';
+    max(var(--sp-5), var(--tap-min)) var(--sp-4) max(var(--sp-5), var(--tap-min))
+    minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) 100px var(--col-impacto,) 122px var(--col-tendencia,);
   column-gap: var(--sp-3);
-  align-items: start;
-  padding: var(--sp-3) var(--sp-4);
+  align-items: center;
+  padding: var(--sp-2) var(--sp-4);
 }
 
-.objetivos-lista [data-area='num'] { grid-area: num; }
-.objetivos-lista [data-area='titulo'] { grid-area: titulo; }
-.objetivos-lista [data-area='ind'] { grid-area: ind; }
-.objetivos-lista [data-area='imp'] { grid-area: imp; }
-.objetivos-lista [data-area='risc'] { grid-area: risc; }
-.objetivos-lista [data-area='tend'] { grid-area: tend; }
+/* Sem o atributo a variável não existe e a coluna some da grade. */
+.objetivos-lista[data-impacto] {
+  --col-impacto: minmax(0, 0.9fr);
+}
+
+.objetivos-lista[data-tendencia] {
+  --col-tendencia: minmax(0, 0.6fr);
+}
+
+.objetivo-linha {
+  min-height: 68px;
+}
 
 .objetivos-colunas {
-  padding-block: var(--sp-3);
-  color: var(--ink-3);
+  min-height: 40px;
+  padding-block: 0;
+  border-block: 1px solid var(--line-hairline);
+  background: var(--surface-2);
   font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
   letter-spacing: var(--tracking-rotulo);
-  text-transform: uppercase;
-  border-bottom: 1px solid var(--line-border);
-  align-items: end;
+  line-height: 1.25;
 }
 
-.objetivos-colunas [data-area='num'] {
-  text-align: right;
+.objetivos-colunas > [data-area='titulo'] {
+  grid-column: 4;
 }
 
 .objetivos-linhas {
@@ -487,9 +594,8 @@ button.lista-linha:focus-visible {
 
 /* Botão de ícone: o repouso é 24×32, e o piso de toque vale como em todo
    ícone — entre 761 e 1100px, com ponteiro grosso, a alça ainda é o único
-   caminho de arraste. A coluna `alca` das três grades lê o mesmo piso. */
+   caminho de arraste. A primeira coluna da grade lê o mesmo piso. */
 .objetivo-alca {
-  grid-area: alca;
   display: grid;
   place-items: center;
   width: max(var(--sp-5), var(--tap-min));
@@ -519,20 +625,15 @@ button.lista-linha:focus-visible {
 }
 
 .objetivo-num {
-  grid-area: num;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  height: var(--sp-6);
+  text-align: right;
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 
 .objetivo-chevron {
-  grid-area: chev;
   display: grid;
   place-items: center;
-  width: max(var(--sp-6), var(--tap-min));
+  width: max(var(--sp-5), var(--tap-min));
   height: max(var(--sp-6), var(--tap-min));
   padding: 0;
   border: 0;
@@ -564,11 +665,9 @@ button.lista-linha:focus-visible {
 }
 
 .objetivo-cel-titulo {
-  grid-area: titulo;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--sp-1);
   min-width: 0;
 }
 
@@ -577,14 +676,14 @@ button.lista-linha:focus-visible {
    com o foco num controle encoberto. */
 .objetivo-nome {
   scroll-margin-top: calc(var(--header-h) + var(--sp-3));
-  padding: var(--sp-1) 0;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--ink-1);
   font-size: var(--fs-md);
   font-weight: var(--fw-semibold);
   letter-spacing: var(--tracking-tight);
-  line-height: 1.4;
+  line-height: 1.35;
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -593,13 +692,39 @@ button.objetivo-nome:hover {
   color: var(--brand);
 }
 
+/* O "·" mora no recuo do item, e a faixa do recuo é recortada: nenhuma linha
+   quebrada começa nem termina no ponto. */
 .objetivo-meta {
+  --recuo: var(--sp-4);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-1) var(--sp-3);
-  font-size: var(--fs-2xs);
+  margin-left: calc(-1 * var(--recuo));
+  clip-path: inset(0 0 0 var(--recuo));
+  font-size: var(--fs-sm);
   color: var(--ink-3);
+}
+
+.objetivo-meta > * {
+  margin-left: var(--recuo);
+}
+
+.objetivo-meta > span:not(.badge) {
+  position: relative;
+}
+
+.objetivo-meta > span:not(.badge)::before {
+  content: '·';
+  /* Sem texto alternativo: o leitor de tela já separa os itens. */
+  content: '·' / '';
+  position: absolute;
+  left: calc(-0.6 * var(--recuo));
+  color: var(--ink-3);
+}
+
+.objetivo-orfao {
+  font-weight: var(--fw-semibold);
+  color: var(--alerta-texto);
 }
 
 .objetivo-balde-texto {
@@ -609,28 +734,50 @@ button.objetivo-nome:hover {
   color: var(--ink-3);
 }
 
-.objetivo-cel-titulo .bento-lacuna {
-  margin-top: 0;
-}
-
 .objetivos-lista .objetivo-cel {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--sp-1);
   min-width: 0;
-  padding-top: var(--sp-1);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--ink-2);
 }
 
-.objetivo-ind-nome {
+/* Sem KR, "Definir KR →" ocupa o lugar do KR inteiro: nome, régua e confiança. */
+.objetivo-linha .objetivo-cel[data-sem-kr] {
+  grid-column: span 3;
+}
+
+.objetivo-linha .link-ini {
+  position: relative;
+  font-size: var(--fs-sm);
+  color: var(--brand-text);
+}
+
+.objetivo-linha .objetivo-cel[data-sem-kr] .link-ini {
+  font-size: var(--fs-md);
+}
+
+/* Duas linhas no máximo; o nome inteiro fica no `title` e no detalhe. */
+.objetivo-kr-nome {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-2xs);
-  color: var(--ink-3);
+  font-size: var(--fs-md);
+  line-height: 1.35;
+  color: var(--ink-1);
+}
+
+.objetivos-lista .objetivo-cel[data-area='ind'] {
+  gap: 0;
+}
+
+.objetivos-lista .objetivo-cel[data-area='regua'] {
+  gap: var(--sp-2);
 }
 
 .objetivo-valores {
@@ -649,45 +796,43 @@ button.objetivo-nome:hover {
   color: var(--ink-1);
 }
 
-.objetivo-alvo {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--sp-1);
-  white-space: nowrap;
-}
-
-.objetivo-cifra-meta,
-.objetivo-seta-meta {
-  font-size: var(--fs-xs);
-  color: var(--ink-3);
-}
-
 /* Em jogo é promessa: o azul da estrutura, o mesmo do contorno do segmento. */
 .objetivo-emjogo {
-  font-size: var(--fs-2xs);
-  color: var(--brand);
+  color: var(--brand-text);
 }
 
 .objetivo-nota {
-  font-size: var(--fs-2xs);
+  max-width: 100%;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 
-/* Ameaça sem tratamento é o único coral da linha: significa perda. */
-.objetivo-sem-trat {
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  color: var(--coral-texto);
+.objetivo-nota > b {
+  color: var(--ink-1);
 }
 
-/* Travessão: não se aplica. Decorativo — é o degrau que --ink-4 pode ocupar. */
+/* Ameaça sem tratamento significa perda. */
+.objetivo-sem-trat {
+  font-weight: var(--fw-semibold);
+  color: var(--alerta-texto);
+}
+
+/* Travessão: não se aplica. */
 .objetivo-travessao {
   color: var(--ink-3);
 }
 
-.objetivos-lista .meta-track {
-  width: 100%;
-  margin-top: var(--sp-1);
+/* A coluna já se chama "Riscos neutralizados". Sem cabeçalho, no celular, a
+   palavra aparece. */
+@media (min-width: 761px) {
+  .objetivo-risc-rotulo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* Barra de impacto: entregue + em jogo, na régua COMPARTILHADA pelas linhas
@@ -743,9 +888,7 @@ button.objetivo-nome:hover {
 /* Modo Reordenar: só posição, nome e as setas. O resto recolhe — ninguém
    decide ordem olhando barra, e as setas precisam do espaço no celular. */
 .objetivos-lista[data-reordenando] .objetivo-linha {
-  grid-template-columns: max(var(--sp-5), var(--tap-min)) var(--sp-5) minmax(0, 1fr) auto;
-  grid-template-areas: 'alca num titulo setas';
-  align-items: center;
+  grid-template-columns: max(var(--sp-5), var(--tap-min)) var(--sp-4) minmax(0, 1fr) auto;
 }
 
 /* O balde não tem setas e carrega o texto do que pede: centrado, o "—" da
@@ -755,7 +898,6 @@ button.objetivo-nome:hover {
 }
 
 .objetivo-setas {
-  grid-area: setas;
   display: flex;
   gap: var(--sp-1);
 }
@@ -783,48 +925,22 @@ button.objetivo-nome:hover {
   cursor: default;
 }
 
-/* Linha de total: os mesmos números da faixa de KPI, no pé das colunas. */
+/* Linha de total: só com valor declarado, no pé das colunas que ela soma. */
 .objetivos-total {
-  align-items: baseline;
   border-top: 1px solid var(--line-border);
   background: var(--surface-2);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--ink-2);
 }
 
 .objetivos-total > [data-area='titulo'] {
-  grid-column: alca-start / titulo-end;
+  grid-column: 1 / 5;
   font-weight: var(--fw-semibold);
   color: var(--ink-1);
 }
 
-.objetivos-total .objetivo-cel {
-  padding-top: 0;
-}
-
-/* Legenda dos quadradinhos de risco: cada estado com o quadrado, o rótulo e a
-   contagem. Sem ela, em tratamento e aceito só se distinguiam pela cor. */
-.objetivos-legenda {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-1) var(--sp-4);
-  padding: var(--sp-2) var(--sp-4);
-  border-top: 1px solid var(--line-hairline);
-  background: var(--surface-2);
-  font-size: var(--fs-2xs);
-  color: var(--ink-3);
-}
-
-.objetivos-legenda-item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-}
-
-.objetivos-legenda .objetivo-cifra {
-  font-size: var(--fs-2xs);
-  color: var(--ink-2);
+.objetivos-total > [data-area='ind'] {
+  grid-column: span 3;
 }
 
 /* ---------- Objetivo aberto: três perguntas lado a lado ---------- */
@@ -863,13 +979,6 @@ button.objetivo-nome:hover {
 .objetivo-secao-acoes {
   margin-top: auto;
   padding-top: var(--sp-2);
-}
-
-.objetivo-det-indicador {
-  margin: 0;
-  font-size: var(--fs-sm);
-  line-height: 1.45;
-  color: var(--ink-2);
 }
 
 .objetivo-det-numeros {
@@ -1101,70 +1210,6 @@ button.objetivo-nome:hover {
   color: var(--ink-3);
 }
 
-/* Sem série: área tracejada que diz por que está vazia — nunca um gráfico em 0. */
-.serie-vazia {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--sp-1);
-  min-height: 132px;
-  margin-top: var(--sp-2);
-  padding: var(--sp-4);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--r-card);
-  font-size: var(--fs-xs);
-  line-height: 1.45;
-  color: var(--ink-3);
-}
-
-.serie-vazia strong {
-  font-weight: var(--fw-semibold);
-  color: var(--ink-2);
-}
-
-/* Medidor baseline → meta. O traço final é a meta; o preenchimento é o quanto
-   do caminho já foi andado, não o valor absoluto. */
-.meta-track {
-  position: relative;
-  height: 8px;
-  border-radius: var(--r-full);
-  background: var(--surface-2);
-  margin-top: var(--sp-2);
-}
-
-.meta-fill {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  border-radius: var(--r-full);
-  background: var(--brand);
-}
-
-.meta-alvo {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  right: 0;
-  width: 2px;
-  background: var(--ink-3);
-}
-
-/* Sem meta ou sem medição a trilha é TRACEJADA e não tem preenchimento. Uma
-   barra em 0% diz "não andou"; o que aconteceu foi "ninguém mediu" — são
-   fracassos diferentes, e só o primeiro é do objetivo. */
-.meta-track[data-sem-medida] {
-  background: repeating-linear-gradient(
-    90deg,
-    var(--line-border) 0 6px,
-    transparent 6px 12px
-  );
-}
-
-.meta-track[data-sem-medida] .meta-alvo {
-  background: var(--ink-4);
-}
-
 /* Série do indicador em miniatura. `preserveAspectRatio: none` deixa a curva
    ocupar a largura da coluna sem esticar o traço — a espessura vem do
    vector-effect. */
@@ -1219,16 +1264,20 @@ button.objetivo-nome:hover {
 .tendencia[data-t='melhorou'] { color: var(--badge-ok); }
 .tendencia[data-t='piorou'] { color: var(--alerta-texto); }
 
-/* ≤1100px: a tendência é a coluna que sai — o detalhe a mostra em tamanho de
-   leitura — e as três perguntas do detalhe empilham. */
+/* ≤1100px: a faixa empilha, a tendência é a coluna que sai — o detalhe a mostra
+   em tamanho de leitura — e as perguntas do detalhe empilham. */
 @media (max-width: 1100px) {
-  .objetivos-colunas,
-  .objetivo-linha,
-  .objetivos-total {
-    grid-template-columns:
-      max(var(--sp-5), var(--tap-min)) var(--sp-5) max(var(--sp-6), var(--tap-min))
-      minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(0, 1fr);
-    grid-template-areas: 'alca num chev titulo ind imp risc';
+  .plano-resumo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plano-numeros > div:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .objetivos-lista[data-tendencia] {
+    --col-tendencia: initial;
   }
 
   .objetivos-lista [data-area='tend'] {
@@ -1248,35 +1297,203 @@ button.objetivo-nome:hover {
   }
 }
 
-/* ≤760px: a linha vira cartão — título em cima, indicador e impacto lado a
-   lado, riscos embaixo. Sem cabeçalho de colunas, cada célula carrega o
-   próprio rótulo, no mesmo idioma de `.rastro-linha` (`data-rotulo` +
-   `::before`). A alça some: arrastar com o polegar numa lista que rola é
-   briga; o caminho aqui é o modo Reordenar, com as setas no alvo de toque. */
-@media (max-width: 760px) {
-  .objetivos-colunas {
+/* Tablet: KR e régua dividem uma coluna, um sobre o outro. Lado a lado, com a
+   coluna de Impacto, "44 dias em 26/09" quebrava em quatro linhas. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .objetivos-lista:not([data-reordenando]) :is(.objetivos-colunas, .objetivo-linha, .objetivos-total) {
+    grid-template-columns:
+      max(var(--sp-5), var(--tap-min)) var(--sp-4) max(var(--sp-5), var(--tap-min))
+      minmax(0, 1.2fr) minmax(0, 1.3fr) 100px var(--col-impacto,) 122px;
+  }
+
+  .objetivos-colunas > [data-area='regua'] {
     display: none;
   }
 
+  .objetivos-lista:not([data-reordenando]) .objetivo-linha > * {
+    grid-row: 1 / 3;
+  }
+
+  .objetivos-lista:not([data-reordenando]) .objetivo-linha > [data-area='ind']:not([data-sem-kr]) {
+    grid-row: 1;
+    align-self: end;
+  }
+
+  .objetivos-lista:not([data-reordenando]) .objetivo-linha > [data-area='regua'] {
+    grid-area: 2 / 5;
+    align-self: start;
+    margin-top: var(--sp-2);
+  }
+
+  .objetivo-linha .objetivo-cel[data-sem-kr],
+  .objetivos-total > [data-area='ind'] {
+    grid-column: span 2;
+  }
+}
+
+/* ≤760px: a linha vira cartão — objetivo, KR com a confiança ao lado, régua e
+   riscos. Sem cabeçalho de colunas, a célula que precisa carrega o próprio
+   rótulo (`data-rotulo` + `::before`, como em `.rastro-linha`). A alça some:
+   arrastar com o polegar numa lista que rola é briga; o caminho aqui é o modo
+   Reordenar, com as setas no alvo de toque. */
+@media (max-width: 760px) {
+  .plano-numeros {
+    padding-top: var(--sp-3);
+    border-top: 1px solid var(--line-hairline);
+  }
+
+  .plano-numeros > div {
+    justify-content: flex-start;
+    padding-left: var(--sp-3);
+  }
+
+  .plano-numeros dt {
+    font-size: var(--fs-sm);
+  }
+
+  .plano-regra,
+  .plano-numeros .link-ini,
+  .objetivo-linha .link-ini,
+  .objetivos-lista .objetivo-nome {
+    min-height: 0;
+  }
+
+  /* O número inteiro é o alvo do toque. */
+  .plano-numeros .link-ini::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .objetivos-topo {
+    padding: var(--sp-2) var(--sp-3);
+  }
+
+  /* Cada cartão já escreve "1 de 10 riscos neutralizados". */
+  .objetivos-legenda {
+    display: none;
+  }
+
+  .objetivos-ferramentas {
+    width: 100%;
+  }
+
+  .objetivos-ferramentas > .btn {
+    flex: 1;
+    padding-inline: var(--sp-2);
+    white-space: nowrap;
+  }
+
+  .objetivos-reordenar:not([aria-pressed='true']) {
+    display: inline-flex;
+  }
+
+  .objetivos-ordem {
+    flex: 1;
+  }
+
+  .objetivos-ordem > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .objetivos-ordem > .select-filter {
+    width: 100%;
+  }
+
+  .objetivos-linhas {
+    border-top: 1px solid var(--line-hairline);
+  }
+
+  .objetivos-colunas,
   .objetivo-alca {
     display: none;
   }
 
-  .objetivos-dica-alca {
+  .objetivos-lista[data-reordenando] .objetivo-linha {
+    grid-template-columns: var(--sp-4) minmax(0, 1fr) auto;
+    padding-inline: var(--sp-3);
+  }
+
+  .objetivos-lista:not([data-reordenando]) .objetivo-linha {
+    position: relative;
+    grid-template-columns: var(--sp-4) minmax(0, 1fr) auto;
+    gap: var(--sp-2) var(--sp-1);
+    align-items: start;
+    min-height: 0;
+    padding: var(--sp-3);
+  }
+
+  .objetivo-num {
+    text-align: left;
+    line-height: 1.6;
+  }
+
+  .objetivo-chevron {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+
+  .objetivos-lista:not([data-reordenando]) .objetivo-cel-titulo {
+    grid-column: 2 / -1;
+  }
+
+  .objetivos-lista .objetivo-nome {
+    font-size: var(--fs-lg);
+    line-height: 1.3;
+  }
+
+  /* O cartão abre pelo título: o alvo é a faixa inteira, atrás dos links. */
+  button.objetivo-nome {
+    padding-right: var(--sp-6);
+  }
+
+  button.objetivo-nome::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .objetivo-linha .link-ini,
+  .objetivo-linha .nao-preenchido {
+    z-index: 1;
+  }
+
+  .objetivo-linha .nao-preenchido {
+    position: relative;
+  }
+
+  .objetivo-linha .objetivo-cel,
+  .objetivo-linha .objetivo-cel[data-sem-kr] {
+    grid-column: 2 / -1;
+  }
+
+  .objetivo-linha .objetivo-cel[data-area='ind']:not([data-sem-kr]) {
+    grid-area: 2 / 2;
+  }
+
+  .objetivo-linha .objetivo-cel[data-area='conf'] {
+    grid-area: 2 / 3;
+  }
+
+  .objetivo-linha .objetivo-cel[data-area='risc'] {
+    flex-flow: row-reverse wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0 var(--sp-2);
+  }
+
+  .objetivo-risc-rotulo {
+    color: var(--ink-3);
+  }
+
+  /* Sem cabeçalho de coluna, um travessão sozinho não diz do quê. */
+  .objetivo-linha .objetivo-cel:has(> .objetivo-travessao) {
     display: none;
-  }
-
-  .objetivos-dica-toque {
-    display: inline;
-  }
-
-  .objetivo-linha {
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
-    grid-template-areas:
-      'num titulo titulo chev'
-      'ind ind imp imp'
-      'risc risc risc risc';
-    row-gap: var(--sp-3);
   }
 
   .objetivos-lista .objetivo-cel[data-rotulo]::before {
@@ -1288,149 +1505,24 @@ button.objetivo-nome:hover {
     color: var(--ink-3);
   }
 
-  .objetivos-lista[data-reordenando] .objetivo-linha {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: 'num titulo setas';
-  }
-
   .objetivos-total {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      'titulo titulo'
-      'ind imp'
-      'risc risc';
+    align-items: start;
     row-gap: var(--sp-2);
   }
 
-  .objetivos-total > [data-area='titulo'] {
+  .objetivos-total > [data-area='ind'] {
     grid-column: auto;
+  }
+
+  .objetivos-total > [data-area='titulo'],
+  .objetivos-total > [data-area='risc'] {
+    grid-column: 1 / -1;
   }
 
   .objetivo-detalhe {
     padding: var(--sp-3);
   }
-
-  .objetivos-ferramentas-acoes {
-    margin-left: 0;
-  }
-}
-
-/* ---------- Iniciativas: índice × detalhe ----------
-   As duas metades da aba são coisas diferentes e precisavam parecer diferentes:
-   antes eram dois cartões brancos iguais, e empilhado (≤1280px) o detalhe virava
-   só "mais um cartão embaixo da lista". Agora o índice é chão rebaixado com as
-   linhas flutuando por cima, e o detalhe é papel sobre esse chão, amarrado por
-   uma faixa da marca que desce por todos os cartões dele. */
-
-.ini-layout {
-  display: grid;
-  grid-template-columns: 380px minmax(0, 1fr);
-  gap: var(--sp-5);
-  align-items: start;
-}
-
-/* A lista rola por dentro e acompanha a rolagem da página: com 24 iniciativas
-   ela empurrava o detalhe para 2600px de altura, e ver os dois ao mesmo tempo
-   é justamente o ponto deste layout. */
-.ini-lista {
-  position: sticky;
-  top: calc(var(--header-h) + var(--sp-4));
-  max-height: calc(100dvh - var(--header-h) - var(--sp-6));
-  overflow-y: auto;
-  scrollbar-width: thin;
-  gap: var(--sp-3);
-  padding: var(--sp-4);
-  background: var(--bg-sunken);
-  border-color: var(--line-hairline);
-}
-
-.ini-lista .search-input {
-  min-width: 0;
-  max-width: none;
-  width: 100%;
-}
-
-.ini-lista-topo {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sp-2);
-}
-
-.ini-lista-titulo {
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-
-.ini-lista-conta {
-  font-size: var(--fs-2xs);
-  color: var(--ink-3);
-}
-
-.ini-grupo-label {
-  padding: var(--sp-1) var(--sp-3);
-}
-
-.ini-linha {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  width: 100%;
-  padding: var(--sp-3);
-  padding-left: var(--sp-4);
-  border: 1px solid transparent;
-  border-radius: var(--r-card);
-  background: none;
-  text-align: left;
-  transition:
-    background var(--dur-fast) var(--ease),
-    border-color var(--dur-fast) var(--ease),
-    box-shadow var(--dur-fast) var(--ease);
-}
-
-/* Sobre chão rebaixado a linha sobe em vez de escurecer — é o que separa o
-   índice do detalhe sem depender de sombra em cartão parado. */
-.ini-linha:hover {
-  background: var(--bg-surface);
-  border-color: var(--line-hairline);
-}
-
-.ini-linha[data-ativa='true'] {
-  background: var(--brand-soft);
-  border-color: color-mix(in oklab, var(--brand) 30%, transparent);
-  box-shadow: inset 3px 0 0 var(--brand);
-}
-
-.ini-nome {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  color: var(--ink-1);
-  line-height: 1.4;
-}
-
-.ini-linha[data-ativa='true'] .ini-nome {
-  font-weight: var(--fw-semibold);
-}
-
-/* Diz para onde a linha abriu: ao lado no layout largo, abaixo no empilhado. */
-.ini-chevron {
-  flex: none;
-  font-size: var(--fs-md);
-  line-height: 1;
-  color: var(--brand);
-  opacity: 0;
-  transform: translateX(-2px);
-  transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
-}
-
-.ini-linha[data-ativa='true'] .ini-chevron {
-  opacity: 1;
-  transform: none;
 }
 
 .ini-meta {
@@ -1443,74 +1535,6 @@ button.objetivo-nome:hover {
   flex-wrap: wrap;
 }
 
-/* ---------- Iniciativas: coluna do detalhe ---------- */
-
-/* A faixa desce por todos os cartões do detalhe: é ela que responde "isto ainda
-   é a mesma iniciativa" quando a página já rolou dois metros. */
-.ini-detalhe {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  padding-left: var(--sp-4);
-  border-left: 2px solid color-mix(in oklab, var(--brand) 45%, transparent);
-}
-
-/* O cabeçalho diz em palavras o que a faixa diz em cor, e gruda no topo porque
-   o detalhe passa de uma tela de altura — o nome é a única âncora. */
-.ini-detalhe-topo {
-  position: sticky;
-  top: calc(var(--header-h) + var(--sp-4));
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
-  padding: var(--sp-2) 0;
-  background: var(--bg-canvas);
-  border-bottom: 1px solid var(--line-hairline);
-}
-
-.ini-detalhe-marca {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: var(--r-full);
-  background: var(--brand);
-}
-
-.ini-detalhe-kicker {
-  flex: none;
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--brand);
-}
-
-.ini-detalhe-nome {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--fs-2xs);
-  color: var(--ink-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Só existe empilhado: no layout largo a lista está do lado, sempre visível. */
-.ini-voltar,
-.ini-voltar-lista {
-  display: none;
-  height: max(24px, var(--tap-min));
-  padding: 0 var(--sp-2);
-  font-size: var(--fs-2xs);
-}
-
-.ini-detalhe-vazio {
-  min-width: 0;
-}
-
 .ini-hero-titulo {
   font-size: var(--fs-xl);
   font-weight: var(--fw-semibold);
@@ -1518,78 +1542,6 @@ button.objetivo-nome:hover {
   line-height: 1.3;
   color: var(--ink-1);
   margin-top: var(--sp-2);
-}
-
-@media (max-width: 1280px) {
-  .ini-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ini-lista {
-    position: static;
-    max-height: 60vh;
-  }
-
-  .ini-chevron {
-    transform: rotate(90deg) translateX(-2px);
-  }
-
-  .ini-linha[data-ativa='true'] .ini-chevron {
-    transform: rotate(90deg);
-  }
-
-  /* Empilhado a faixa vira topo: o corte entre lista e detalhe passa a ser uma
-     linha da marca atravessando a página, não mais um cartão colado no outro. */
-  .ini-detalhe {
-    padding-left: 0;
-    padding-top: var(--sp-4);
-    border-left: none;
-    border-top: 2px solid color-mix(in oklab, var(--brand) 45%, transparent);
-  }
-
-  .ini-detalhe-topo {
-    top: var(--header-h);
-  }
-
-  .ini-voltar {
-    display: inline-flex;
-    flex: none;
-  }
-}
-
-/* ---------- Iniciativas no celular: lista → detalhe ----------
-   Empilhado a ≤1280px a lista virava uma caixa estática de 60vh com o detalhe
-   embaixo: rolagem dentro de rolagem, e o detalhe começando fora da tela. A
-   375px isso é uma janela de duas linhas e meia.
-
-   Aqui vale o padrão de celular: sem seleção, a lista é a tela inteira e a
-   página rola; com seleção, ela sai e o detalhe assume, com um botão de volta.
-   O estado já existe (`selecionada` mora no `App`) — não há estado novo. */
-@media (max-width: 760px) {
-  .ini-lista {
-    max-height: none;
-    overflow-y: visible;
-  }
-
-  .ini-layout[data-detalhe='true'] .ini-lista {
-    display: none;
-  }
-
-  /* Sem a lista acima dele, o detalhe não é mais a metade de baixo de nada: a
-     faixa da marca no topo perde a função e vira só um traço solto. */
-  .ini-layout[data-detalhe='true'] .ini-detalhe {
-    padding-top: 0;
-    border-top: none;
-  }
-
-  .ini-layout[data-detalhe='true'] .ini-voltar {
-    display: none;
-  }
-
-  .ini-layout[data-detalhe='true'] .ini-voltar-lista {
-    display: inline-flex;
-    flex: none;
-  }
 }
 
 /* ---------- Origem × cobertura: dois fatos distintos ---------- */
@@ -2340,76 +2292,6 @@ button.objetivo-nome:hover {
   border-color: var(--alerta-borda);
 }
 
-/* ---------- Impressão do Painel ----------
-   O que vai para a reunião é a folha, não a tela: navegação, botões e o
-   alternador de tema não são dados. O bento vira duas colunas porque doze não
-   cabem em A4, e cada cartão ganha uma borda sólida — fundo colorido some na
-   impressora de escritório e a hierarquia iria junto. */
-
-@media print {
-  .app-header,
-  .nav-rail,
-  .sem-impressao,
-  .error-banner,
-  .undo-snackbar,
-  /* Botão em papel não faz nada — e "Ver objetivos" ao lado de um número vira
-     ruído numa folha que vai para a reunião. */
-  .btn,
-  .link-ini {
-    display: none !important;
-  }
-
-  .app-shell,
-  .app-conteudo {
-    display: block;
-    background: var(--print-paper);
-  }
-
-  .tab-page-lg,
-  .tab-page {
-    padding: 0;
-    max-width: none;
-  }
-
-  .bento {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .bento > * {
-    grid-column: span 1 !important;
-  }
-
-  .bento > [data-span='12'] {
-    grid-column: span 2 !important;
-  }
-
-  .card {
-    border: 1px solid var(--print-line);
-    padding: 10px 12px;
-    /* Um tile partido no meio de duas páginas não se lê. */
-    break-inside: avoid;
-  }
-
-  .cobertura {
-    grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
-  }
-
-  .page-title {
-    font-size: var(--fs-xl);
-  }
-
-  /* Fundos de série somem em impressão P&B; forçar a cor mantém a legenda
-     ligada à barra que ela explica. */
-  .stack-seg,
-  .serie-dot,
-  .carga-fill,
-  .meta-fill {
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-}
-
 /* ---------- Matriz origem × vetor ----------
    Tabela, não heatmap: são contagens pequenas, e pintar nove células por
    intensidade sugeriria uma escala que os números não têm. O que importa aqui
@@ -2442,19 +2324,10 @@ button.objetivo-nome:hover {
   border-bottom: 1px solid var(--line-border);
 }
 
-/* Sem `display: flex` aqui: num <th> ele tira a célula do algoritmo de tabela
-   e a linha de base deixa de alinhar com as colunas de número. O flex vai no
-   conteúdo. */
 .matriz tbody th {
   font-weight: var(--fw-medium);
   color: var(--ink-1);
   text-align: left;
-}
-
-.matriz-rotulo {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
 }
 
 .matriz .num {
@@ -2617,147 +2490,32 @@ button.objetivo-nome:hover {
 /* ============================================================================
    A cadeia — objetivo → iniciativa → risco → trabalho
 
-   Quatro elos numa linha, na ordem da jornada, ligados por chevrons. Cada um é
-   um botão: leva à seção da própria camada. É a faixa que responde as quatro
-   perguntas que antes estavam espalhadas por quatro abas — e a de tarefas, por
-   nenhuma.
-   ========================================================================= */
-
-.cadeia {
-  display: grid;
-  /* auto nas setas: elas ocupam o que o glifo pede, e os quatro elos dividem o
-     resto por igual. Sem o minmax(0,1fr) o conteúdo mais largo estica a coluna
-     e os elos deixam de ter a mesma largura. */
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: stretch;
-  gap: var(--sp-2);
-  margin-top: var(--sp-4);
-}
-
-.cadeia-elo {
-  --c: var(--camada-objetivo);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--sp-1);
-  min-width: 0;
-  padding: var(--sp-3);
-  border: 1px solid var(--line-hairline);
-  border-top: 4px solid var(--c);
-  border-radius: var(--r-card);
-  background: var(--surface-1);
-  box-shadow: var(--elev-1);
-  text-align: left;
-  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
-}
-
-.cadeia-elo:nth-of-type(2) { --c: var(--camada-iniciativa); }
-.cadeia-elo:nth-of-type(3) { --c: var(--camada-risco); }
-.cadeia-elo:nth-of-type(4) { --c: var(--camada-trabalho); }
-
-.cadeia-elo:hover {
-  background: var(--bg-hover);
-  border-color: var(--line-border);
-}
-
-.cadeia-rotulo {
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  letter-spacing: var(--tracking-rotulo);
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-
-.cadeia-numeros {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-}
-
-/* O maior número do app. Montserrat Variable traz o eixo de PESO; quem fecha o
-   espacejamento é o tracking de display. */
-.cadeia-valor {
-  font-size: var(--fs-display);
-  font-weight: var(--fw-heavy);
-  letter-spacing: var(--tracking-display);
-  line-height: 1;
-  color: var(--ink-1);
-}
-
-.cadeia-unidade {
-  font-size: var(--fs-xs);
-  color: var(--ink-3);
-  min-width: 0;
-}
-
-/* O segundo número: "quantos eu terminei". Fica junto do primeiro de propósito
-   — é a metade da pergunta que nenhuma tela respondia. */
-.cadeia-feito {
-  font-size: var(--fs-xs);
-  color: var(--ink-2);
-}
-
-.cadeia-feito strong {
-  font-weight: var(--fw-semibold);
-  color: var(--ink-1);
-}
-
-/* Dentro do elo a barra é miniatura: o número já está no rótulo ao lado. */
-.cadeia-elo .stack-bar {
-  width: 100%;
-  height: 8px;
-  margin-top: var(--sp-2);
-}
-
-.cadeia-elo .stack-seg-rotulo {
-  display: none;
-}
-
-.cadeia-elo .lista-linhas {
-  width: 100%;
-}
-
-.cadeia-seta {
-  align-self: center;
-  color: var(--ink-4);
-  font-size: var(--fs-xl);
-  line-height: 1;
-  user-select: none;
-}
-
-/* Abaixo de 1280px a linha de quatro não cabe sem espremer o número grande.
-   Vira 2×2, e as setas somem: a ordem da leitura ainda é a da jornada, e uma
-   seta apontando para a direita no fim da primeira linha mentiria. */
-@media (max-width: 1280px) {
-  .cadeia {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .cadeia-seta {
-    display: none;
-  }
-}
-
-@media (max-width: 620px) {
-  .cadeia {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* ============================================================================
-   Sankey da cadeia
-
    Quatro colunas, faixas entre vizinhas e tocos em coral nas pontas soltas.
    Cor por camada, a mesma da lista de lacunas; o número está sempre escrito
-   — a cor nunca identifica sozinha. Abaixo de 760px o desenho some e a
-   fileira de elos acima volta: são quatro colunas rotuladas, e isso não
+   — a cor nunca identifica sozinha. Abaixo de 760px o desenho sai com a
+   legenda e entra a lista curta: são quatro colunas rotuladas, e isso não
    cabe em 360px.
    ========================================================================= */
 
-.cadeia-sankey {
-  margin-top: var(--sp-4);
+.painel-cadeia {
+  padding: var(--sp-4) var(--sp-5);
   container-type: inline-size;
+}
+
+.cadeia-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-5);
+  margin-bottom: var(--sp-3);
+}
+
+.cadeia-curta {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .sankey {
@@ -2890,7 +2648,7 @@ button.objetivo-nome:hover {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-2) var(--sp-4);
-  margin: var(--sp-2) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
   font-size: var(--fs-xs);
@@ -2913,58 +2671,136 @@ button.objetivo-nome:hover {
 .sankey-swatch[data-tipo='lacuna'] { background: color-mix(in oklab, var(--brand-red) 72%, transparent); }
 .sankey-swatch[data-tipo='livre'] { background: color-mix(in oklab, var(--ink-4) 40%, transparent); }
 
-/* Uma forma por largura: o desenho acima de 760px, a fileira de elos abaixo. */
-@media (min-width: 761px) {
-  .cadeia {
+/* Uma forma por largura: o desenho acima de 760px, a lista curta abaixo — a
+   camada, quantos existem e quantos estão soltos, numa linha que leva à aba. */
+@media (max-width: 760px) {
+  .card.painel-cadeia {
+    padding: var(--sp-3) var(--sp-4);
+  }
+
+  .cadeia-topo {
+    margin-bottom: var(--sp-2);
+  }
+
+  .sankey,
+  .sankey-legenda {
     display: none;
+  }
+
+  .cadeia-curta {
+    display: block;
   }
 }
 
-@media (max-width: 760px) {
-  .cadeia-sankey {
-    display: none;
-  }
+.cadeia-curta-linha {
+  --c: var(--tier-null);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 104px;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line-hairline);
+  background: none;
+  color: var(--ink-1);
+  font: inherit;
+  font-size: var(--fs-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cadeia-curta-linha[data-camada='objetivo'] { --c: var(--camada-objetivo); }
+.cadeia-curta-linha[data-camada='iniciativa'] { --c: var(--camada-iniciativa); }
+.cadeia-curta-linha[data-camada='risco'] { --c: var(--camada-risco); }
+.cadeia-curta-linha[data-camada='trabalho'] { --c: var(--camada-trabalho); }
+
+.cadeia-curta-nome {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.cadeia-curta-nome::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--c);
+}
+
+.cadeia-curta-n {
+  font-family: var(--font-display);
+  font-size: var(--fs-card);
+  font-weight: var(--fw-bold);
+}
+
+.cadeia-curta-solto {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  text-align: right;
 }
 
 /* ============================================================================
-   Lacunas — onde a cadeia quebra
+   Onde a cadeia quebra
 
-   Uma linha por elo rompido: quantos, o que é, por que importa, e o botão que
-   leva a quem resolve. A faixa colorida à esquerda diz a CAMADA, e nunca
-   sozinha — o rótulo está sempre escrito ao lado.
+   Uma linha por elo rompido: a camada, o que é, quantos, o tamanho perto dos
+   outros e aonde ir. A linha inteira é o botão — o mesmo idioma de "Faltam
+   dados", ao lado. Por que o elo importa fica na dica: lido uma vez, não
+   precisa ocupar a tela todo dia.
    ========================================================================= */
 
-/* A lista ocupa a largura toda do cartão (margem negativa desfaz o padding) e
-   o corte arredondado fica por conta do próprio contêiner. */
-.lacunas {
-  display: flex;
-  flex-direction: column;
-  margin: var(--sp-4) calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5));
-  border-radius: 0 0 var(--r-card) var(--r-card);
-  overflow: hidden;
+.quebra {
+  padding: var(--sp-3);
 }
 
-.lacuna {
-  --c: var(--tier-null);
-  display: grid;
-  grid-template-columns: 150px 56px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--sp-4);
-  padding: var(--sp-3) var(--sp-5);
+.quebra-vazio {
+  max-width: 78ch;
+  margin: 0;
+  padding: var(--sp-3);
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.quebra-lista {
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quebra-lista li + li {
   border-top: 1px solid var(--line-hairline);
 }
 
-.lacuna:hover {
-  background: var(--bg-hover);
+.quebra-linha {
+  --c: var(--tier-null);
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 32px 84px 100px;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  color: var(--ink-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.lacuna[data-camada='objetivo'] { --c: var(--camada-objetivo); }
-.lacuna[data-camada='iniciativa'] { --c: var(--camada-iniciativa); }
-.lacuna[data-camada='risco'] { --c: var(--camada-risco); }
-.lacuna[data-camada='trabalho'] { --c: var(--camada-trabalho); }
+.quebra-linha:hover { background: var(--bg-hover); }
+.quebra-linha[data-camada='objetivo'] { --c: var(--camada-objetivo); }
+.quebra-linha[data-camada='iniciativa'] { --c: var(--camada-iniciativa); }
+.quebra-linha[data-camada='risco'] { --c: var(--camada-risco); }
+.quebra-linha[data-camada='trabalho'] { --c: var(--camada-trabalho); }
 
 /* A camada ESCRITA, com o quadradinho na cor dela: a cor sozinha não diz. */
-.lacuna-camada {
+.quebra-camada {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
@@ -2975,121 +2811,101 @@ button.objetivo-nome:hover {
   color: var(--ink-2);
 }
 
-.lacuna-camada::before {
+.quebra-camada::before {
   content: '';
+  flex: none;
   width: 10px;
   height: 10px;
-  flex: none;
   border-radius: 3px;
   background: var(--c);
 }
 
-/* O número é o que se lê primeiro: "quantos estão soltos". Coral porque elo
-   partido é exatamente o que o coral significa. */
-.lacuna-n {
+.quebra-titulo {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+/* Coral porque elo partido é exatamente o que o coral significa. */
+.quebra-n {
   font-family: var(--font-display);
-  font-size: var(--fs-num);
+  font-size: var(--fs-xl);
   font-weight: var(--fw-bold);
-  letter-spacing: var(--tracking-tight);
   line-height: 1;
   color: var(--alerta);
   text-align: right;
 }
 
-/* Proporção entre as lacunas, na cor da camada. */
-.lacuna-barra {
-  display: block;
+/* Proporção entre os elos, na cor da camada. */
+.quebra-barra {
   height: 6px;
-  margin: var(--sp-1) 0;
-  max-width: 320px;
   border-radius: var(--r-full);
   background: linear-gradient(var(--c) 0 0) 0 0 / var(--p) 100% no-repeat, var(--trilho);
 }
 
-.lacuna-corpo {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.lacuna-titulo {
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-semibold);
-  color: var(--ink-1);
-}
-
-.lacuna-ajuda {
+.quebra-abrir {
+  justify-self: end;
   font-size: var(--fs-md);
-  color: var(--ink-2);
-  line-height: 1.45;
-}
-
-/* Duas partes com destinos diferentes: os nomes podem cortar, a contagem
-   nunca. Numa linha só, a elipse comia justamente o "e mais 42". */
-.lacuna-exemplos {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sp-2);
-  margin-top: var(--sp-1);
-  font-size: var(--fs-sm);
-  min-width: 0;
-}
-
-.lacuna-exemplos-nomes {
-  display: flex;
-  min-width: 0;
-  color: var(--ink-3);
-}
-
-/* Cada nome corta por conta própria. Com a elipse no conjunto, o botão do
-   primeiro nome era cortado no meio da letra, sem reticências, e o segundo
-   sumia inteiro. */
-.lacuna-exemplos-nomes > span {
-  display: flex;
-  align-items: baseline;
-  min-width: 0;
-  white-space: pre;
-}
-
-.lacuna-exemplos-nomes .link-ini {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.lacuna-exemplos-resto {
-  flex: none;
-  color: var(--ink-3);
+  font-weight: var(--fw-semibold);
+  color: var(--brand-text);
   white-space: nowrap;
 }
 
+.quebra-seta {
+  display: none;
+}
+
+@media (min-width: 1341px) {
+  .quebra-linha {
+    grid-template-columns: 112px minmax(0, 1fr) 36px 150px 108px;
+    gap: var(--sp-4);
+  }
+}
+
+/* No celular o número vem na frente, a camada em cima do título, e a seta diz
+   que a linha leva a algum lugar: a barra e o verbo não cabem. */
 @media (max-width: 760px) {
-  /* "6 tipos · soma 52" repete o subtítulo e a pílula; no celular tomava o
-     lugar do nome da faixa, que quebrava em três linhas. */
-  .painel-principal .faixa-grupo-dir {
+  .card.quebra {
+    padding: var(--sp-2);
+  }
+
+  /* "6 tipos" repete o título da tela e tomava o lugar do nome da faixa. */
+  .quebra .faixa-grupo-dir {
     display: none;
   }
 
-  .lacunas {
-    margin-inline: calc(-1 * var(--sp-4));
+  .quebra-linha {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas: 'n camada seta' 'n titulo seta';
+    gap: 0 var(--sp-3);
+    min-height: 60px;
+    padding: var(--sp-2);
   }
 
-  .lacuna {
-    grid-template-columns: 48px minmax(0, 1fr);
-    padding-inline: var(--sp-4);
-    gap: var(--sp-2) var(--sp-3);
+  .quebra-camada {
+    grid-area: camada;
+    font-size: var(--fs-3xs);
   }
 
-  .lacuna-camada {
-    grid-column: 1 / -1;
+  .quebra-titulo {
+    grid-area: titulo;
+    line-height: 1.25;
   }
 
-  /* O botão desce para a linha de baixo, alinhado ao texto e não ao número. */
-  .lacuna > .btn {
-    grid-column: 2;
-    justify-self: start;
+  .quebra-n {
+    grid-area: n;
+    font-size: var(--fs-2xl);
+  }
+
+  .quebra-seta {
+    grid-area: seta;
+    display: block;
+    font-size: var(--fs-xl);
+    color: var(--ink-3);
+  }
+
+  .quebra-barra,
+  .quebra-abrir {
+    display: none;
   }
 }
 
@@ -3099,18 +2915,6 @@ button.objetivo-nome:hover {
   color: var(--ink-1);
   font-weight: var(--fw-semibold);
   font-size: var(--fs-xs);
-}
-
-/* "+ 1ª leitura": o convite no lugar da medição que falta. Chip tracejado,
-   para não competir com o número que existe. */
-.objetivo-medir {
-  align-self: flex-start;
-  padding: var(--sp-1) var(--sp-3);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--r-full);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  text-decoration: none;
 }
 
 /* ================================================================== */
@@ -3130,12 +2934,6 @@ button.objetivo-nome:hover {
 .serie-dot[data-serie='conf_sem_leitura'] { --c: var(--badge-neutro); }
 .stack-seg[data-serie='conf_vaga'],
 .serie-dot[data-serie='conf_vaga'] { --c: var(--tier-null); --on-c: var(--on-tier-null); }
-
-.plano-confianca {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-}
 
 /* A barra do KR: trilha de 8px, preenchimento até onde o número chegou e o
    traço de onde ele deveria estar hoje. O traço é tinta, não cor de estado:
@@ -3182,19 +2980,6 @@ button.objetivo-nome:hover {
 
 .kr-pilula {
   white-space: nowrap;
-}
-
-/* Linha recolhida do objetivo: KR 1 em cima, barra e estado embaixo. */
-.objetivo-cel[data-area='ind'] .kr-barra {
-  margin-top: var(--sp-1);
-}
-
-.objetivo-kr-estado {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2);
-  margin-top: var(--sp-1);
 }
 
 /* Detalhe: os KRs ocupam a largura toda, acima de impacto e riscos. */

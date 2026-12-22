@@ -14,8 +14,8 @@ import { DESTINOS_BARRA, GRUPOS, ICONES, gruposCom, type Secao } from '../NavRai
  * dentro de um header de 56px que ainda carregava marca, chip de autor, estado
  * de sincronização e botão de tema — a 375px cabiam duas abas, a barra de
  * rolagem é invisível por regra do próprio app, e os grupos Direção/Risco/
- * Execução sumiam. Quem abria no telefone não tinha como saber que existiam
- * Pessoas ou Priorização. A fita não existe mais em faixa nenhuma: entre 761 e
+ * Execução sumiam. Quem abria no telefone não tinha como saber que existia a
+ * aba Pessoas. A fita não existe mais em faixa nenhuma: entre 761 e
  * 1100px quem navega é o rail recolhido, e esta barra vale só até 760px (o
  * corte mora no fim de `styles/rail.css`).
  *
