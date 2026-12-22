@@ -146,6 +146,51 @@ describe('gravações completas em transação', () => {
   });
 });
 
+describe('linha de risco que ninguém preencheu', () => {
+  const apagarSeVazia = async (id: string) => (await request<{ apagada: boolean }>('DELETE', '/api/records/' + id + '?se_vazia=1'));
+  const existe = async (id: string) => (await listRecords(sql)).some(r => r.id === id);
+  const nova = async (dados: Record<string, unknown> = {}) => (await request<{ id: string; version: number }>('POST', '/api/records', dados)).data;
+
+  it('some quando continua em branco, e a trilha guarda a exclusão', async () => {
+    const { id } = await nova();
+    expect(await apagarSeVazia(id)).toMatchObject({ status: 200, data: { apagada: true } });
+    expect(await existe(id)).toBe(false);
+    const trilha = await sql('select acao from auditoria where registro_id = $1 order by em', [id]);
+    expect(trilha.map(t => t.acao)).toEqual(['criou', 'excluiu']);
+    // Repetir (o clique que chegou duas vezes) não é erro: já não há o que apagar.
+    expect(await apagarSeVazia(id)).toMatchObject({ status: 200, data: { apagada: false } });
+  });
+
+  it('fica com qualquer campo preenchido, inclusive zero', async () => {
+    for (const dados of [{ risco: 'Falha' }, { area: 'S&OP' }, { probab: 0 }, { exposicao_rs: 0 }, { obs: ' ' }, { situacao: 'aberto' }]) {
+      const { id } = await nova(dados);
+      expect(await apagarSeVazia(id), JSON.stringify(dados)).toMatchObject({ status: 200, data: { apagada: false } });
+      expect(await existe(id)).toBe(true);
+    }
+  });
+
+  it('fica se já foi salva uma vez, ainda que em branco, ou se há mitigação ligada a ela', async () => {
+    const salva = await nova();
+    await request('PATCH', '/api/records/' + salva.id, { risco: 'Rascunho' });
+    await request('PATCH', '/api/records/' + salva.id, { risco: '' });
+    expect((await apagarSeVazia(salva.id)).data.apagada).toBe(false);
+    expect(await existe(salva.id)).toBe(true);
+
+    const comPlano = await nova();
+    await acoesRisco.create(sql, { risco_id: comPlano.id, descricao: '', status: 'aberta', triagem: 'acao' });
+    expect((await apagarSeVazia(comPlano.id)).data.apagada).toBe(false);
+    expect(await existe(comPlano.id)).toBe(true);
+  });
+
+  it('pela URL reescrita da produção vale a mesma regra', async () => {
+    const vazia = await nova();
+    const cheia = await nova({ risco: 'Falha' });
+    expect((await request<{ apagada: boolean }>('DELETE', '/api?__route=records/' + vazia.id + '&se_vazia=1')).data.apagada).toBe(true);
+    expect((await request<{ apagada: boolean }>('DELETE', '/api?__route=records/' + cheia.id + '&se_vazia=1')).data.apagada).toBe(false);
+    expect(await existe(cheia.id)).toBe(true);
+  });
+});
+
 describe('criação de tarefa pela rota', () => {
   it('exige título, dono e prazo (422 com o código de cada um), e cria com os três', async () => {
     const dono = await donoDeTeste();

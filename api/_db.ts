@@ -285,6 +285,30 @@ export async function deleteRecordById(sql: Sql, id: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** Todo campo ainda no valor com que a linha nasce: nada foi preenchido. */
+const EM_BRANCO = RECORD_FIELDS.map(f => (
+  NUMERIC_FIELDS.has(f) || DATE_FIELDS.has(f) ? `${f} is null`
+    : JSON_FIELDS.has(f) ? `${f} = '[]'::jsonb`
+      : `${f} = ''`
+)).join(' and ');
+
+/**
+ * Apaga a linha só se ninguém a preencheu nem salvou desde que nasceu, e se
+ * nenhuma mitigação aponta para ela. A condição vai no próprio DELETE: conferir
+ * antes e apagar depois deixaria uma janela para levar o que outra pessoa
+ * acabou de escrever. Devolve a linha apagada, ou null se ela ficou.
+ */
+export async function deleteRecordIfBlank(sql: Sql, id: string): Promise<StoredRiskRecord | null> {
+  const rows = await sql(
+    `delete from risk_records
+     where id = $1 and version = 1 and ${EM_BRANCO}
+       and not exists (select 1 from tasks where risco_id = $1)
+     returning *`,
+    [id],
+  );
+  return rows[0] ? rowToRecord(rows[0]) : null;
+}
+
 /** Restaura os dados originais: limpa a tabela e reinsere os registros iniciais. */
 export async function restoreRecords(sql: Sql): Promise<StoredRiskRecord[]> {
   await sql('delete from risk_records');

@@ -1,6 +1,8 @@
 import type { Sql } from './_db.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { neonSql, ensureSchema, listRecords, updateRecordById, deleteRecordById } from './_db.js';
+import {
+  neonSql, ensureSchema, listRecords, updateRecordById, deleteRecordById, deleteRecordIfBlank,
+} from './_db.js';
 import {
   ensureAuditoriaSchema, autorDaRequisicao, registrarAlteracao, registrarExclusao,
 } from './_auditoria.js';
@@ -38,6 +40,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse, d
     }
 
     if (req.method === 'DELETE') {
+      // Fechar "+ Novo risco" sem preencher nada. Basta o parâmetro existir para
+      // valer a condição: um valor inesperado nunca vira exclusão sem conferir.
+      if ('se_vazia' in req.query) {
+        const apagada = await deleteRecordIfBlank(sql, id);
+        if (apagada) await registrarExclusao(sql, 'risk_records', apagada, autor);
+        res.status(200).json({ apagada: apagada !== null });
+        return;
+      }
       const antes = (await listRecords(sql)).find(r => r.id === id) ?? null;
       const ok = await deleteRecordById(sql, id);
       if (!ok) {

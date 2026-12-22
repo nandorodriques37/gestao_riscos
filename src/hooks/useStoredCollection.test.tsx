@@ -157,3 +157,16 @@ it('hasPendingWrite olha só o registro pedido', async () => {
   expect(result.current.hasPendingWrite('a')).toBe(true);
   expect(result.current.hasPendingWrite('b')).toBe(false);
 });
+it('registro que já saiu do servidor sai da tela e do cache, e uma leitura antiga não o traz de volta', async () => {
+  const api = adapter(), antiga = deferred<Item[]>();
+  api.fetch.mockResolvedValueOnce([initial]).mockReturnValueOnce(antiga.promise);
+  const { result } = renderHook(() => useStoredCollection(api)); await act(async () => {});
+  let leitura!: Promise<void>;
+  act(() => { leitura = result.current.refresh(); });
+  act(() => result.current.drop('a'));
+  expect(result.current.items).toEqual([]);
+  expect(localStorage.getItem('test.records')).toBe('[]');
+  await act(async () => { antiga.resolve([initial]); await leitura; });
+  expect(result.current.items).toEqual([]);
+  expect(api.remove).not.toHaveBeenCalled();
+});
