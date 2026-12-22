@@ -218,7 +218,7 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   Balde da migração sempre por último e fora da ordem. Abertos e critério
   moram em `useSessionState`.
 - **Pessoas:** tem tela própria (`PessoasTab`), com capacidade (`dias_projeto_mes`, a régua da carga, que só mora ali), ativo/inativo e mesclagem de fichas duplicadas. **Dono é `dono_id` em toda linha** — objetivo, iniciativa e tarefa (livre ou mitigação). `tasks.responsavel` está **congelado** com o texto de antes da conversão; quem lê prefere a pessoa. A mesclagem vive no servidor (`POST /api/portfolio/mesclar-pessoas`, `api/_donos.ts`), porque quem sabe quais tabelas apontam para `pessoas` é o esquema: a versão anterior morava no componente, repontava três listas do pacote e não enxergava as tarefas livres. FK esquecida não falha — é `set null`, e o dono some calado. Repor as FKs vem **antes** de excluir a ficha, nunca depois. A duplicata nascia da semeadura comparando grafia crua (`DERYLSON` e `Derylson` passavam juntas na mesma rodada); agora tudo casa por `chaveDoNome` (`src/lib/nomes.ts`, sem acento e sem caixa), inclusive o campo de responsável do quadro.
-- **Plano de ação:** uma linha por mitigação, editável pelo `AcoesEditor` dentro do `EditModal`. `risk_records.acoes` continua sendo gravado, mas como **resumo derivado** (é o que tabela, busca, Gráficos, CSV e KPI de completude leem). Quem regrava é o SERVIDOR, em `sincronizarResumoDoPlano` (`api/_trabalhoDb.ts`), chamado de dentro de toda escrita de mitigação — pelo plano de ação e pelo quadro, que editam a mesma linha. A regra de montar o texto é única (`src/lib/resumoAcoes.ts`) e roda sempre sobre o que persistiu, nunca sobre o que a tela pretendia salvar. Derivar só na tela funcionou enquanto havia uma tela: quando o quadro passou a renomear e excluir mitigação, o registro do risco começou a anunciar ação que não existia mais. `acoes_itens` está **congelado**: ninguém escreve mais nele, e `src/lib/acoes.ts` só o lê para converter o legado. Não apagar a coluna.
+- **Plano de ação:** uma linha por mitigação, editável pelo `AcoesEditor` dentro do `EditModal`. `risk_records.acoes` continua sendo gravado, mas como **resumo derivado**: quem o lê é o CSV e, só enquanto a migração não rodou, o aviso "extraia os planos" da Fila. As telas leem as ações. Quem regrava é o SERVIDOR, em `sincronizarResumoDoPlano` (`api/_trabalhoDb.ts`), chamado de dentro de toda escrita de mitigação — pelo plano de ação e pelo quadro, que editam a mesma linha. A regra de montar o texto é única (`src/lib/resumoAcoes.ts`) e roda sempre sobre o que persistiu, nunca sobre o que a tela pretendia salvar. Derivar só na tela funcionou enquanto havia uma tela: quando o quadro passou a renomear e excluir mitigação, o registro do risco começou a anunciar ação que não existia mais. `acoes_itens` está **congelado**: ninguém escreve mais nele, e `src/lib/acoes.ts` só o lê para converter o legado. Não apagar a coluna.
 - **Tarefa e mitigação são a mesma tabela:** `tasks`, distinguidas por `risco_id` — preenchido = mitigação de risco, nulo = tarefa livre. Eram duas tabelas e a mesma entrega era cadastrada nas duas. `tasks` é a sobrevivente porque os anexos referenciam `tasks(id)`; `acoes_risco` está **congelada** como `acoes_itens`, e a cópia (`unificarTrabalho`, marcada em `migracoes`) preservou o `id` de cada linha — é o que mantém a trilha de auditoria válida. Quem serve a entidade é `acoesRiscoSobreTasks` (`api/_trabalhoDb.ts`), que implementa a **mesma** interface `Tabela<AcaoRisco>`: a rota, a auditoria, o backup e as telas que leem ação não sabem da mudança. A coluna `status` guarda o vocabulário do quadro ('A fazer'…) e a projeção traduz para o da ação ('aberta'…) nos dois sentidos — as 68 tarefas existentes não foram reescritas. `tasks.risco_id` é `set null`, não `cascade`: apagar um risco desvincula a mitigação em vez de apagá-la (com anexos junto). A aba Tarefas mostra as duas coisas numa lista só, com recorte por origem (Todas / De risco / Livres) e o chip do risco em cada linha vinculada. Vínculo é **só leitura** no quadro (fica fora de `TASK_FIELDS`) — quem cria e desfaz é o plano de ação dentro do risco. Mitigação sem nota GUT **herda a faixa da criticidade do risco**, senão as 50 caem em "Sem nota" e o Kanban por prioridade fica inútil para metade das linhas; a faixa herdada é marcada com `*`. Rotina não tem prazo e nunca atrasa. "Risco excluído" só aparece quando a lista de riscos já carregou — sem essa distinção toda linha vinculada mente durante o carregamento.
 - **Risco ↔ objetivo é DERIVADO, nunca declarado:** o caminho é
   `objetivo ← iniciativa ← ação ← risco`, e é o que `riscosPorObjetivo` percorre.
@@ -238,13 +238,13 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   virava dois elos no total do Painel (64 onde havia 52). Régua de status e de
   faixa vem de `normTaskStatus`/`scoreTier` — nunca reimplementada.
 - **Uma régua por pergunta:** "quantos riscos eu mapeei" conta linhas COM
-  descrição, no Painel, no Registro, na Análise, no Rastro e nas lacunas de risco
-  de `cadeiaQuebrada` (o Rastro listava as 62 linhas e dizia "38 sem tratamento"
+  descrição, no Painel, nos três modos de Riscos e nas lacunas de risco de
+  `cadeiaQuebrada` (uma tela listava as 62 linhas e dizia "38 sem tratamento"
   onde as outras diziam 20). "Criticidade crítica" é o score (P × I) acima de 14,
-  na tabela e na Análise — a priorização é outra pergunta. Linha em branco é como se adiciona uma, não é risco — e
-  a lista de atenção não cobra tratamento dela. Exposição (`exposicaoResidual`),
-  prontos para fechar (`prontosParaFechar`) e completude do cadastro seguem a mesma
-  base, filtrada dentro da função. O nome das faixas sai de `ROTULO_TIER`
+  na Tabela e na Análise — a priorização é outra pergunta. Linha em branco é como se adiciona uma, não é risco — e
+  a lista de atenção não cobra tratamento dela. Exposição (`exposicaoResidual`) e
+  prontos para fechar (`prontosParaFechar`) seguem a mesma base, filtrada dentro
+  da função. O nome das faixas sai de `ROTULO_TIER`
   (`calculations.ts`) — havia quatro cópias de "Crítico/Alto/Médio/Baixo".
 - **`useTasks` mora no `App`**, como `usePortfolio`: o Painel precisa contar
   tarefa e a aba Tarefas não está montada quando ele está. O quadro recebe o
@@ -562,10 +562,9 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
   escuro, crítico claro): é de propósito, não falta de cor.
 
 ### Lote 1 da revisão de design (12/2026): número, destino e acabamento
-- **A Análise lê o plano de ação**, nunca `risk_records.status` (legado, vazio em
-  quase todo risco): o grupo de cada um é `grupoDaFila`, o mesmo da Fila de
-  decisão (`null` = encerrado), com nome em `ROTULO_GRUPO` e cor em `--fila-*`
-  por `data-grupo`. "Ações concluídas" é `andamentoDoTratamento`: ação dentro de
+- **Riscos lê o plano de ação**, nunca `risk_records.status` (legado, vazio em
+  quase todo risco): o grupo de cada um é `grupoDaFila` (`null` = encerrado), com
+  nome em `ROTULO_GRUPO`, nos três modos. "Ações concluídas" é `andamentoDoTratamento`: ação dentro de
   iniciativa só conta quando a iniciativa conclui. No heatmap, empate de
   concentração fica com a célula de maior P × I.
 - **Destino certo:** `irPara(destino, recorte?, modo?)`. Recorte de risco só
@@ -585,7 +584,7 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
   no JSX sai com ponto.
 - **Um primitivo por papel, também na Fila:** `Criticidade` e `EstadoTarefa`
   (`formaDoTratamento`), sem cópia local. A escala roxa só veste criticidade e
-  priorização: limite de WIP é `.acima-do-limite`; na trilha, só o marco ADIADO é
+  priorização: limite passado é laranja (`data-alerta`); na trilha, só o marco ADIADO é
   alerta (`data-atrasou`), o antecipado leva o mesmo traço, quieto.
 - **Cabeçalho diz a gravação em todas as abas** (`estadoDaSincronizacao`), Tarefas
   inclusive; recusa já dispensada não é falha.
@@ -605,7 +604,7 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
   (`common/CabecalhoAba.tsx`): kicker (`kickerDe`), título, e, na linha do
   subtítulo, troca de vista → ação ocasional → botão principal, nesta ordem. Cada
   peça fica na mesma altura em toda aba e toda vista; antes a troca de vista
-  aparecia em sete alturas. Riscos tem um cabeçalho só para os quatro modos,
+  aparecia em sete alturas. Riscos tem um cabeçalho só para os três modos,
   montado no `App` (`cabecalhoRisco`): cada modo manda título e subtítulo.
 - **Título** afirma o achado, e só o trecho em alarme vai em `<em>`. **Subtítulo**
   é UMA linha a 1280px, com um fato que o título ainda não disse; some no
@@ -618,8 +617,8 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
   (`RecorteContext`, que o `App` alimenta) ou a faixa "Comece por aqui".
 - **Faixa "Comece por aqui"** (`<Insight acao>`): uma por aba e só na vista que
   a abre — Painel, Árvore, Iniciativas (Lista e Matriz), Fila, Semana e Pessoas;
-  Tabela, Rastro, Análise, Revisão, Lista de Tarefas, Quadro, Planilha, Anotações
-  e Triagem não têm. Começa com verbo, leva em `<b>` o número que a sustenta e termina no
+  Tabela, Análise, Revisão, Lista de Tarefas, Quadro, Planilha, Anotações e
+  Triagem não têm. Começa com verbo, leva em `<b>` o número que a sustenta e termina no
   botão que resolve; **sem nada a recomendar, não há faixa** (nunca um elogio).
   A ação dela sai do resto da tela. No celular a faixa inteira é o alvo do toque,
   então a frase não leva outro link. O assunto sai de `LACUNAS[].comece`
@@ -661,10 +660,8 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
   Painel.
 - **Iniciativas · Lista** (`IniciativasLista`): uma linha por iniciativa, pronta em
   `linhasDasIniciativas` (`iniciativasUi.ts`); o que a faixa do grupo já diz não se
-  repete na linha, e as encerradas esperam recolhidas no fim. As formas seguem a
-  largura da PÁGINA (container `iniciativas`), não a da janela: o menu aberto tira
-  160px. A barra acompanha a rolagem e mede a própria altura (`--ini-barra-h`),
-  porque o cabeçalho das colunas para sob ela.
+  repete na linha, e as encerradas esperam recolhidas no fim. A barra, o cabeçalho
+  das colunas e a linha são os do rol (Lote 4, abaixo).
 - **Iniciativas · Matriz é a antiga aba Priorização:** esforço × impacto e, ao
   lado, a fila na ordem da nota (regras puras em `matriz.ts`). Lê só as abertas com
   nota; a concluída entra pela Situação, com a palavra, e a cancelada nunca. **Uma
@@ -676,6 +673,46 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
 - **`iniciativas.css` fica carregado depois da primeira visita:** classe genérica
   ali vaza para as outras abas. A vista é `.matriz-vista` porque `.matriz` é a
   tabela "Origem e vetor" do Painel.
+
+### Lote 4 da revisão de design (12/2026): Riscos em três modos e Pessoas pela carga
+- **O rol é uma peça só** (`rol.css`, `common/BarraDeLista`, `common/GrupoRecolhivel`):
+  Iniciativas, Riscos e Pessoas têm o mesmo cartão, cabeçalho de colunas e linha; as
+  duas primeiras, também a barra (pílulas com contagem, busca com `/`, "Filtros"). A
+  folha da aba declara `--rol-cols` e o que vai dentro das células, mais nada. As
+  formas seguem a largura da PÁGINA (container `rol`), não a da janela: o menu aberto
+  tira 160px. A barra conta a própria altura (`--barra-h`), porque o cabeçalho das
+  colunas para sob ela; abaixo de 940px ela deixa de acompanhar a rolagem.
+- **Riscos tem três modos: Fila, Tabela e Análise.** O Rastro saiu: o que foi feito e
+  que objetivo isso protege é a linha aberta da Fila (`CaminhoDoRisco`: ação →
+  iniciativa → objetivo, ou o elo que falta com "Vincular"), e a situação se declara
+  ali. Quem não sustenta objetivo é o recorte do Painel, na Tabela.
+- **Uma linha, três leituras** (`lib/linhasDeRisco.ts`): `linhasDeRisco` prepara cada
+  risco uma vez e os três modos leem o mesmo objeto; `noFiltro` é o único filtro. Ele
+  mora no `App` (`riscos.filtro`, na sessão), então trocar de modo muda a leitura,
+  nunca o recorte. A pílula conta com os outros filtros aplicados, nunca com ela
+  mesma. "Faltam dados" (`FALTAS`, `semCampo`) abre a Tabela só com quem falta.
+- **Tabela:** seis colunas, sem rolagem lateral nem interna; o resto do cadastro fica
+  no formulário e no CSV, sem seletor de colunas (decisão de 12/2026). Vazio vai para
+  o fim nas duas direções e o encerrado depois de todos (`ordenarRiscos`). A linha sem
+  descrição não é risco, mas pode ter ação: fica à parte, recolhida, com "Descrever a
+  ameaça". Excluir é só no formulário, como em Tarefas. No celular é a MESMA tabela
+  rearrumada pelo CSS, sem segunda lista de cartões.
+- **Análise conta RISCOS** por faixa (`analise.ts`), nunca soma nota: somar escondia
+  quem está sem nota, que agora é uma faixa ("Sem nota", `ROTULO_TIER.null`). Todo
+  gráfico é botão: recorta os outros e lista os nomes. Campo em branco é lacuna, vai
+  por último, e nunca é "quem concentra".
+- **Pessoas** (`lib/pessoasCarga.ts`): quem carrega mais vem primeiro, com todas as
+  barras na MESMA escala e o teto como traço. Sem carga medida, a linha diz por quê
+  (falta esforço, venceu, nada este mês). Quem não tem trabalho nenhum fica numa linha
+  só, a um clique. Conta as tarefas do `App`, não uma leitura própria.
+- **Número clicável abre exatamente o que contou:** `recorteDaPessoa` põe
+  `iniciativas_de:<id>` ou `tarefas_de:<id>` na URL e `itensDoRecorte` refaz a mesma
+  conta. O filtro deixado na aba não tira linha do recorte: em Iniciativas ele sai na
+  chegada, em Tarefas e na Tabela o recorte vale sozinho. O link `objetivo=<id>` abre
+  a linha do objetivo no Plano, uma vez por chegada.
+- **Toque:** o link curto cresce por `::after` até `--tap-min` (`.links-curtos`), e o de
+  baixo não pode cobrir o de cima. Botão fora da vista sai também do teclado
+  (`visibility: hidden`), senão o foco some nele.
 
 ### Identidade Pague Menos (redesign de 10/2026 — superada pelo Atlas onde divergir)
 A tese: o app é um **registro de governança** — guarda decisões, cobra donos e
@@ -705,7 +742,7 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
 - **Cor é semáforo, nunca decoração.** Azul é estrutura: navegação, link,
   foco, estado ativo, rail, cabeçalho de tabela. **Coral (`--brand-red`) só onde
   significa ameaça, atraso, perda ou elo partido** — o nó de risco do glifo,
-  `.rastro-risco`, a série "evitar perda", o toco no Sankey. Nunca como
+  a série "evitar perda", o toco no Sankey. Nunca como
   destaque; se nada está em alerta, a tela não tem coral. A **camada de risco da
   cadeia é roxa** (`--camada-risco`), justamente para o toco coral do Sankey não
   se confundir com ela. Texto de ameaça usa `--coral-texto` (`#C80027`, ≥5:1);
@@ -774,21 +811,20 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   Texto fixo nunca. O quadrante de alto impacto e baixo esforço continua se
   chamando **Ganho rápido** (não "Fazer agora") e é o único tingido na Matriz.
 - **Juízo do KPI é um só:** `julgar(kind, rotulo)` (`lib/portfolioUi.ts`) devolve
-  acento + etiqueta escrita e vale para Rastro, Pessoas e Triagem. O tile que
+  acento + etiqueta escrita (hoje, só a Triagem tem tile com juízo). O tile que
   carrega `status` não deita no celular (a pílula cortava).
 - **Cabeçalho de tabela é claro** (`--ink-3` sobre a superfície) em toda tabela:
   a base de `<table>` mora em `table.css` (vale para a tabela sem classe própria)
-  e as tabelas com classe (`.risk-table`, `.desc-table`, `.tabela-simples`,
-  `.marcos-tabela`) só ajustam o que lhes é próprio. Na tabela de riscos a coluna
-  "Riscos" leva o acento da camada (`--camada-risco`). Lista em grid de `div`
-  (Plano, Iniciativas, Rastro) tem UM cabeçalho de colunas: repetido a cada
+  e as tabelas com classe (`.risk-table`, a das tarefas; `.tabela-riscos`;
+  `.marcos-tabela`) só ajustam o que lhes é próprio. Lista em grid de `div`
+  (Plano, Iniciativas, Fila, Pessoas) tem UM cabeçalho de colunas: repetido a cada
   grupo, pesava mais que informava.
-- **Título das seis telas do Lote D** (Riscos ×3, Tarefas, Pessoas, Triagem)
-  afirma o achado: "20 riscos sem tratamento, 8 deles críticos", "4 tarefas
-  atrasadas, 55 sem dono", "Paulo Mendes está 75% acima da capacidade", "5 itens
-  do plano antigo esperam destino". Cada um sai de uma regra que já existe
-  (`riscosSemTratamento`, `saudeTrabalho`, `cargaPorPessoa`, a fila da Triagem) —
-  o título e o KPI nunca contam a mesma coisa por duas contas.
+- **Título de Riscos, Tarefas, Pessoas e Triagem** afirma o achado: "20 dos 46
+  riscos ainda estão sem nota", "4 tarefas atrasadas, 55 sem dono", "Paulo Mendes é
+  dono de 12 das 20 iniciativas ativas", "5 itens do plano antigo esperam destino".
+  Cada um sai de uma regra que já existe (`linhasDeRisco`, `saudeTrabalho`,
+  `concentracaoDeIniciativas`, a fila da Triagem) — o título e a lista nunca contam a
+  mesma coisa por duas contas.
 - **Triagem usa `<CabecalhoAba>` e `<KpiRow>`** como as outras abas; os KPIs continuam
   clicando para filtrar (`.kpi-strip button.kpi-card`, em `triagem.css`).
 - **Visões salvas de Iniciativas** mostram a contagem (`Fim vencido 19`); filtro e
@@ -797,7 +833,7 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   no `App`, indexa os destinos de `NavRail/secoes.tsx`, os registros das
   camadas e as páginas de Anotações (tipo "Página", para a nota "Triagem" não
   se confundir com a aba), e **não abre enquanto há outro `[role="dialog"]`** —
-  o foco preso do modal brigaria com ela. `/` foca a busca da aba Iniciativas.
+  o foco preso do modal brigaria com ela. `/` foca a busca de Iniciativas e de Riscos.
 - **Modal é diálogo centralizado, não gaveta.** `modal.css` é a única dona:
   `.modal-card` 640px (`data-largo` 960px, `.modal-card--editor` 1040px para risco
   e tarefa, `data-compact` 440px na confirmação), `--r-float`, `--elev-3`, scrim de
@@ -829,7 +865,7 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   nunca um `height: 32px` novo.
 - **Cor semântica viaja por atributo, não por `style={{}}`**: `data-tier`
   (criticidade/priorização/GUT), `data-badge` (resposta/status), `data-accent`
-  (KPI). As funções `scoreTier`/`priorizTier`/`gutTier`/`barTier` devolvem a
+  (KPI). As funções `scoreTier`/`priorizTier` devolvem a
   faixa; o CSS resolve a cor. É o que permite o tema escuro sem tocar em
   componente.
 - **Tema**: cada token declara claro e escuro numa linha via `light-dark()`. O
@@ -843,8 +879,6 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   (1600px). O glifo da marca é a rede de decisão própria do produto, com o nó
   de risco em coral — não o logo da Pague Menos, e o wordmark nunca é recriado
   em fonte.
-- Coluna "Riscos": acento no rótulo do header e faixa vertical de 2px — não mais
-  fundo rosa em toda célula.
 - Tipografia: **Montserrat Variable** (eixo de peso, `@fontsource-variable/montserrat/wght.css`)
   para interface, prosa e cifra, auto-hospedada. Sem serif e sem eixo óptico.
   A família fica no `<html>`, não só no `<body>`: sem isso o elemento-raiz caía
@@ -945,24 +979,18 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   ícone declara `max(<repouso>, var(--tap-min))`, e no desktop o piso é zero.
 - **16px em campo não é gosto:** abaixo disso o Safari do iOS amplia a viewport
   ao focar e não volta. É o que `--fs-field` resolve.
-- **Tabela de riscos: o nome vem primeiro e é a coluna congelada**, em até duas
-  linhas (`.risco-nome`), com a taxonomia (área, rotina, categoria) em largura
-  mínima e ajustável. A completude é uma régua sob o título (`.qualidade-bar`)
-  com os campos mais vazios e o botão que recorta a lista só ao que falta
-  preencher — não um quinto KPI. Em Iniciativas `/` foca a busca, os selects
-  dobram atrás de "Filtros" e a prioridade sai sem pílula: não é severidade.
-  Tarefas tem quatro KPIs. Em Pessoas a linha inteira abre a ficha.
-- **Tabela vira cartão a ≤760px, nas duas abas** (`RiskCardList`,
-  `TarefaCardList`, ambas em `.risk-card`). Os dois ficam no DOM e o `@media`
-  decide — montar por largura em JS quebraria o modo salvo. O `EmptyState` fica
-  FORA do envelope da tabela, senão some junto com ela.
-- **Tabela leve (`.tabela-simples`, `.marcos-tabela`) empilha** com
-  `data-rotulo` + `::before`, o mesmo idioma de `.rastro-linha`. Não inventar um
-  segundo padrão de tabela empilhada.
+- **O nome vem primeiro em toda lista**, com a taxonomia embaixo dele, e prioridade
+  sai sem pílula: não é severidade. Na Tabela de riscos, em Iniciativas e em Pessoas a
+  linha inteira abre o item; na Fila ela abre o caminho, e o nome abre o risco. No
+  celular o botão da Fila vai para dentro da linha aberta, depois da evidência.
+- **A tabela de tarefas vira cartão a ≤760px** (`TarefaCardList`, em `.risk-card`). As
+  duas formas ficam no DOM e o `@media` decide — montar por largura em JS quebraria o
+  modo salvo. O `EmptyState` fica FORA do envelope da tabela, senão some junto com ela.
+- **A tabela dos marcos (`.marcos-tabela`) empilha** com `data-rotulo` + `::before`.
 - **Chrome acima do conteúdo é o inimigo:** faixa de KPI deita (rótulo e número
   na mesma linha, via `:has()` — só o tile sem barra/subtítulo), filtros
-  secundários se dobram atrás de "Filtros" (`common/FiltrosDobraveis`, com selo
-  de quantos recortes estão ativos), o subtítulo da página sai e o botão principal
+  secundários se dobram atrás de "Filtros" (com selo de quantos recortes estão
+  ativos; `common/BarraDeLista` ou, em Tarefas, `common/FiltrosDobraveis`), o subtítulo da página sai e o botão principal
   divide a primeira linha com o kicker (`responsive.css`). Sem isso o primeiro
   cartão da aba Tarefas nascia a 850px.
 - **Lista → detalhe:** Iniciativas em toda largura ("← Voltar ao portfólio"
