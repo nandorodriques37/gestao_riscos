@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoredRiskRecord } from './types';
 import App from './App';
 
@@ -26,14 +26,9 @@ let apagada: boolean;
 let semRede: boolean;
 let pedidos: string[];
 
-// As leituras carregam sob demanda. Sem isto, o tempo de carregar o módulo corre
-// dentro da espera de 1 s do `findBy`, e a suíte falha com a máquina ocupada.
-beforeAll(async () => {
-  await Promise.all([
-    import('./components/RegistroTab/FilaRiscos'), import('./components/RegistroTab/RegistroTab'),
-    import('./components/RastroTab/RastroTab'), import('./components/GraficosTab/GraficosTab'),
-  ]);
-}, 30_000);
+// Cada teste monta o app inteiro. Com a máquina ocupada, só a primeira busca por
+// papel já passa de 1 s, que é o limite padrão da espera.
+configure({ asyncUtilTimeout: 10_000 });
 
 beforeEach(() => {
   localStorage.clear();

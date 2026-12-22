@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, configure, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import App from './App';
 
@@ -11,6 +11,10 @@ const acao = (triagem: string) => ({
   id: `a-${Math.random()}`, version: 1, created_at: '', updated_at: '', position: 0, risco_id: null, iniciativa_id: null,
   descricao: 'x', dono_id: null, prazo: null, indicador_sucesso: '', status: 'aberta', triagem,
 });
+
+// Cada teste monta o app inteiro. Com a máquina ocupada, só a primeira busca por
+// papel já passa de 1 s, que é o limite padrão da espera.
+configure({ asyncUtilTimeout: 10_000 });
 
 function servir(acoes: unknown[]) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
