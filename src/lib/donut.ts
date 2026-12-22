@@ -1,5 +1,5 @@
 export interface DonutSegment {
-  /** Token de cor do arco, sem o `var()`: `--tier-critico`, `--fila-mitigado`. */
+  /** Token de cor do arco, sem o `var()`: `--tier-critico`. */
   cor: string;
   count: number;
 }
@@ -16,8 +16,8 @@ const GAP_DEG = 1.6;
  *
  * O donut de status arredondava cada fatia para porcentagem inteira antes de
  * montar o gradiente, então a soma podia fechar em 99% ou 101% e deixar uma
- * fresta (ou comer o início do primeiro arco). Aqui os dois donuts usam a
- * fração exata, e a única folga é o vão deliberado entre arcos.
+ * fresta (ou comer o início do primeiro arco). Aqui a fração é exata, e a
+ * única folga é o vão deliberado entre arcos.
  *
  * As cores saem de variáveis CSS, então o tema escuro troca a paleta sem que
  * este código saiba que existe tema.

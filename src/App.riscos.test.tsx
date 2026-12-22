@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoredRiskRecord } from './types';
 import App from './App';
 
-// Os quatro modos de Riscos dividem um cabeçalho só, e "+ Novo risco" fechado
+// Os três modos de Riscos dividem o cabeçalho e o filtro, e "+ Novo risco" fechado
 // sem preencher nada não deixa linha em branco no registro.
 
 const NOVO = '55555555-5555-4555-8555-555555555555';
@@ -21,6 +21,7 @@ const json = (corpo: unknown) => new Response(JSON.stringify(corpo), { status: 2
 
 /** O registro como o servidor o tem; cada teste monta o seu. */
 let linhas: StoredRiskRecord[];
+let portfolio: Record<string, unknown[]>;
 /** O que o servidor responde a "apague se ainda estiver em branco". */
 let apagada: boolean;
 let semRede: boolean;
@@ -35,15 +36,15 @@ beforeEach(() => {
   sessionStorage.clear();
   window.history.replaceState(null, '', '/#tab=registro');
   linhas = [risco({ id: ANTIGO, risco: 'Falha no processo' })];
+  portfolio = { pessoas: [], objetivos: [], krs: [], medicoes: [], iniciativas: [], marcos: [], acoes_risco: [] };
   apagada = true;
   semRede = false;
   pedidos = [];
+  vi.stubGlobal('scrollTo', vi.fn());
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const metodo = init?.method ?? 'GET';
     if (metodo !== 'GET') pedidos.push(`${metodo} ${url}`);
-    if (url === '/api/portfolio') {
-      return json({ pessoas: [], objetivos: [], krs: [], medicoes: [], iniciativas: [], marcos: [], acoes_risco: [] });
-    }
+    if (url === '/api/portfolio') return json(portfolio);
     if (url === '/api/records' && metodo === 'POST') { const r = risco({ id: NOVO }); linhas = [...linhas, r]; return json(r); }
     if (url === '/api/records') return json(linhas);
     if (url === `/api/records/${NOVO}?se_vazia=1` && metodo === 'DELETE') {
@@ -75,13 +76,15 @@ async function abrirNovo() {
 }
 const fechar = (dialogo: HTMLElement) => act(async () => { fireEvent.click(within(dialogo).getByRole('button', { name: 'Fechar' })); });
 
-it('os quatro modos têm o mesmo cabeçalho: modos, CSV e "+ Novo risco"', async () => {
+/** O grupo das linhas em branco, na Tabela; `null` quando não há nenhuma. */
+const brancas = () => screen.queryByRole('group', { name: 'Linhas sem descrição' })?.textContent ?? null;
+
+it('os três modos têm o mesmo cabeçalho: modos, CSV e "+ Novo risco"', async () => {
   render(<App />);
   await screen.findByRole('group', { name: 'Modo de leitura dos riscos' });
   for (const [nome, titulo] of [
     [/^Fila$/, 'Nenhum risco esperando fechamento'],
-    [/^Tabela$/, '1 risco sem tratamento'],
-    [/^Rastro/, '0 riscos têm tratamento'],
+    [/^Tabela$/, 'O único risco mapeado ainda está sem nota'],
     [/^Análise$/, 'Nenhum risco crítico'],
   ] as const) {
     fireEvent.click(modo(nome));
@@ -93,6 +96,66 @@ it('os quatro modos têm o mesmo cabeçalho: modos, CSV e "+ Novo risco"', async
     expect(within(cabecalho).getByRole('button', { name: '↓ CSV' })).toBeTruthy();
     expect(within(cabecalho).getByRole('button', { name: '+ Novo risco' })).toBeTruthy();
   }
+  expect(within(screen.getByRole('group', { name: 'Modo de leitura dos riscos' })).getAllByRole('button')).toHaveLength(3);
+});
+
+it('quem tinha o Rastro como última leitura cai na Fila, que faz o que ele fazia', async () => {
+  localStorage.setItem('riskMatrix.modoRisco.v1', JSON.stringify('rastro'));
+  render(<App />);
+  await screen.findByRole('group', { name: 'Modo de leitura dos riscos' });
+  expect(modo(/^Fila$/).getAttribute('aria-pressed')).toBe('true');
+});
+
+describe('o filtro é da aba, não do modo', () => {
+  const busca = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Buscar riscos' });
+
+  it('trocar de modo muda a leitura e mantém o recorte', async () => {
+    render(<App />);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Buscar riscos' }), { target: { value: 'processo' } });
+    for (const nome of [/^Tabela$/, /^Análise$/, /^Fila$/]) {
+      fireEvent.click(modo(nome));
+      await waitFor(() => expect(modo(nome).getAttribute('aria-pressed')).toBe('true'));
+      expect(busca().value, String(nome)).toBe('processo');
+    }
+  });
+
+  it('"Faltam dados" abre a Tabela só com quem falta, sem a busca nem o recorte que havia', async () => {
+    linhas = [risco({ id: ANTIGO, risco: 'Falha no processo', responsavel: 'Ana' }), risco({ id: 'r2', risco: 'Sem dono nenhum' })];
+    render(<App />);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Buscar riscos' }), { target: { value: 'processo' } });
+    const faltaDono = async () => {
+      const quadro = await screen.findByRole('complementary', { name: 'Faltam dados' });
+      await act(async () => { fireEvent.click(within(quadro).getByRole('button', { name: /^Dono/ })); });
+    };
+    const naTabela = () => [...document.querySelectorAll('.tabela-riscos tbody tr .rol-abrir')].map(b => b.textContent);
+    await faltaDono();
+    await waitFor(() => expect(naTabela()).toEqual(['Sem dono nenhum']));
+    expect(busca().value).toBe('');
+    // O quadro fica no pé da lista: sem subir, a lista nova abriria pelo fim.
+    expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 0 });
+    // Vindo de um elo do Painel, o recorte sai: a lista pedida agora é outra.
+    await act(async () => { window.location.hash = '#tab=registro&recorte=risco_sem_tratamento'; });
+    await waitFor(() => expect(naTabela()).toHaveLength(2));
+    await faltaDono();
+    await waitFor(() => expect(naTabela()).toEqual(['Sem dono nenhum']));
+    expect(window.location.hash).toBe('#tab=registro');
+  });
+});
+
+it('do risco ao objetivo que ele protege: o link abre AQUELE objetivo no Plano', async () => {
+  const objetivo = (id: string, descricao: string) => ({ id, descricao, status: 'ativo', version: 1, position: 0, indicador: '', unidade: '', baseline: null, meta: null, prazo: null, dono_id: null });
+  portfolio = {
+    ...portfolio,
+    objetivos: [objetivo('o1', 'Margem'), objetivo('o2', 'Disponibilidade')],
+    iniciativas: [{ id: 'i1', nome: 'Rever parâmetros', status: 'em_execucao', objetivo_id: 'o2', version: 1 }],
+    acoes_risco: [{ id: 'a1', risco_id: ANTIGO, iniciativa_id: 'i1', descricao: 'x', status: 'aberta', triagem: 'acao', version: 1 }],
+  };
+  render(<App />);
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Buscar riscos' }), { target: { value: 'processo' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'O que foi feito: Falha no processo' }));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Disponibilidade' })); });
+  expect(await screen.findByRole('button', { name: 'Detalhe de Disponibilidade', expanded: true })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Detalhe de Margem', expanded: false })).toBeTruthy();
 });
 
 describe('"+ Novo risco" fechado sem preencher nada', () => {
@@ -101,11 +164,12 @@ describe('"+ Novo risco" fechado sem preencher nada', () => {
     expect(exclusoes()).toEqual([]);
     await fechar(dialogo);
     await waitFor(() => expect(exclusoes()).toEqual([`DELETE /api/records/${NOVO}?se_vazia=1`]));
-    // Sem aviso de "registro excluído": não há o que desfazer.
+    // Sem aviso de "risco excluído": não há o que desfazer.
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
     // E ela sai da tela na hora, sem esperar a próxima leitura.
     fireEvent.click(modo(/^Tabela$/));
-    await waitFor(() => expect(document.querySelectorAll('.risk-table tbody tr')).toHaveLength(1));
+    expect(await screen.findByRole('button', { name: 'Falha no processo' })).toBeTruthy();
+    await waitFor(() => expect(brancas()).toBeNull());
   });
 
   it('sair pelo Voltar do navegador vale como fechar', async () => {
@@ -137,7 +201,7 @@ describe('"+ Novo risco" fechado sem preencher nada', () => {
     await fechar(dialogo);
     await waitFor(() => expect(exclusoes()).toHaveLength(1));
     fireEvent.click(modo(/^Tabela$/));
-    await waitFor(() => expect(document.querySelectorAll('.risk-table tbody tr')).toHaveLength(2));
+    await waitFor(() => expect(brancas()).toContain('1 linha'));
   });
 
   it('sem rede a linha fica, em branco, e ninguém é incomodado com erro', async () => {
@@ -146,7 +210,7 @@ describe('"+ Novo risco" fechado sem preencher nada', () => {
     await fechar(dialogo);
     await waitFor(() => expect(exclusoes()).toHaveLength(1));
     fireEvent.click(modo(/^Tabela$/));
-    await waitFor(() => expect(document.querySelectorAll('.risk-table tbody tr')).toHaveLength(2));
+    await waitFor(() => expect(brancas()).toContain('1 linha'));
     expect(document.querySelector('.error-banner')).toBeNull();
   });
 
@@ -164,7 +228,7 @@ describe('"+ Novo risco" fechado sem preencher nada', () => {
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Excluir risco' }));
     const confirmacao = await screen.findByRole('dialog', { name: /^Excluir o risco/ });
     await act(async () => { fireEvent.click(within(confirmacao).getByRole('button', { name: 'Excluir risco' })); });
-    expect(await screen.findByRole('button', { name: 'Desfazer' })).toBeTruthy();
+    expect((await screen.findByRole('button', { name: 'Desfazer' })).parentElement!.textContent).toContain('Risco excluído.');
     expect(exclusoes()).toEqual([`DELETE /api/records/${NOVO}`]);
   });
 
@@ -172,8 +236,7 @@ describe('"+ Novo risco" fechado sem preencher nada', () => {
     linhas = [risco({ id: ANTIGO, risco: '' })];
     localStorage.setItem('riskMatrix.modoRisco.v1', JSON.stringify('tabela'));
     render(<App />);
-    await waitFor(() => expect(document.querySelectorAll('.risk-table tbody tr')).toHaveLength(1));
-    fireEvent.click(document.querySelector('.risk-table tbody tr')!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Descrever a ameaça' }));
     await fechar(await screen.findByRole('dialog', { name: 'Editar risco' }));
     await act(async () => { await new Promise(r => setTimeout(r, 0)); });
     expect(exclusoes()).toEqual([]);

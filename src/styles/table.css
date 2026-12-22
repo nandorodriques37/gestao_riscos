@@ -1,5 +1,5 @@
 /* ============================================================================
-   Tabela — base de toda <table> e a tabela de Registro e Tarefas.
+   Tabela — base de toda <table> e a tabela de Tarefas.
 
    Atlas: a estrutura fica quieta. Cabeçalho é rótulo em caixa alta (12px/700,
    --ink-3) sobre o próprio cartão, com um filete embaixo — não há faixa
@@ -39,7 +39,6 @@ tbody tr:last-child td {
   border-bottom: 0;
 }
 
-.table-wrap,
 .tarefas-table-wrap {
   position: relative;
   background: var(--bg-surface);
@@ -70,28 +69,6 @@ tbody tr:last-child td {
   z-index: 4;
 }
 
-/* Faixa de grupo: o fundo secundário (chip), para separar o grupo do título da
-   coluna sem uma segunda cor. */
-.risk-table .group-row th {
-  height: 26px;
-  font-size: var(--fs-3xs);
-  font-weight: var(--fw-bold);
-  color: var(--ink-3);
-  background: var(--bg-sunken);
-  box-shadow: inset 1px 0 0 var(--line-hairline);
-}
-
-.risk-table .group-row th:empty {
-  box-shadow: none;
-}
-
-/* Só a linha que vem logo depois da faixa de grupo desce 26px. A tabela de
-   Tarefas não tem faixa de grupo — sem esta condição o cabeçalho dela ficaria
-   pinado 26px abaixo do topo, deixando as linhas aparecerem por cima. */
-.risk-table .group-row + tr th {
-  top: 26px;
-}
-
 .risk-table thead th.sortable {
   cursor: pointer;
   transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
@@ -102,61 +79,10 @@ tbody tr:last-child td {
   background: var(--bg-hover);
 }
 
-/* A coluna "Riscos" é marcada por acento no rótulo e por uma faixa vertical
-   fina, na cor da camada de risco (roxo) — não é alarme, é a coluna do
-   domínio. */
-.risk-table thead th.th-red {
-  color: var(--camada-risco);
-}
-
-.risk-table thead th.th-red::before {
-  background: var(--camada-risco);
-}
-
-.risk-table thead th.th-red::before,
-.risk-table td.risco-cell::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: color-mix(in oklab, var(--risco-accent) 55%, transparent);
-}
-
-/* A célula do nome é a coluna congelada, e o `position: sticky` dela (vindo de
-   `.sticky-col-left`) já cria o bloco de contenção da faixa — declarar
-   `relative` aqui derrubaria o sticky. Duas linhas, não uma: o nome do risco é
-   texto livre longo e era a coluna mais truncada da tabela, enquanto área e
-   categoria levavam largura fixa. */
-.risk-table td.risco-cell {
-  color: var(--ink-1);
-  font-weight: var(--fw-medium);
-  padding-left: var(--sp-4);
-  padding-block: var(--sp-1);
-  white-space: normal;
-  line-height: 1.35;
-}
-
-.risco-nome {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-
-.density-compact .risco-nome {
-  -webkit-line-clamp: 1;
-}
-
 /* Resposta em texto simples: só a exceção vira etiqueta (ver Resposta.tsx). */
 .resposta-texto {
   font-size: var(--fs-xs);
   color: var(--ink-3);
-}
-
-.risk-table thead th.th-red {
-  padding-left: var(--sp-4);
 }
 
 /* Alça de redimensionamento — 8px de alvo, traço de 1px. */
@@ -214,71 +140,6 @@ tbody tr:last-child td {
 
 .density-compact .risk-table thead th {
   height: 30px;
-}
-
-.risk-table td.center {
-  text-align: center;
-}
-
-/* Colunas numéricas alinham à direita e usam figuras tabulares — é o que faz
-   uma coluna de números parecer uma coluna de números. */
-.risk-table td.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---------- Colunas fixas ---------- */
-
-.sticky-col-left,
-.sticky-col-right {
-  position: sticky;
-  z-index: 2;
-}
-
-/* O fundo precisa ser opaco e vencer `.risk-table tbody td`, senão o conteúdo
-   das colunas roláveis passa por baixo durante o scroll horizontal. */
-.risk-table .sticky-col-left {
-  left: 0;
-  background: var(--bg-surface);
-}
-
-.risk-table .sticky-col-right {
-  right: 0;
-  background: var(--bg-surface);
-}
-
-.risk-table tbody tr:hover .sticky-col-left,
-.risk-table tbody tr:hover .sticky-col-right {
-  background: var(--bg-hover);
-}
-
-.risk-table thead th.sticky-col-left,
-.risk-table thead th.sticky-col-right {
-  z-index: 5;
-  background: var(--bg-surface);
-}
-
-/* Sombra direcional só quando há conteúdo escondido atrás da coluna fixa. */
-.is-scrolled-x .sticky-col-left::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: -12px;
-  width: 12px;
-  pointer-events: none;
-  background: linear-gradient(90deg, color-mix(in oklab, var(--ink-1) 10%, transparent), transparent);
-}
-
-.is-scrolled-x .sticky-col-right::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -12px;
-  width: 12px;
-  pointer-events: none;
-  background: linear-gradient(270deg, color-mix(in oklab, var(--ink-1) 10%, transparent), transparent);
 }
 
 .delete-btn {
@@ -345,10 +206,8 @@ tbody tr:last-child td {
 }
 
 /* ---------- Cartões (telas estreitas) ----------
-   Um vocabulário só, servindo as duas abas: `.risk-card` é o cartão, e as duas
-   listas (riscos e tarefas) só diferem no que colocam dentro dele. */
+   `.risk-card` é a casca do cartão; a lista de Tarefas põe o conteúdo. */
 
-.risk-card-list,
 .tarefa-card-list {
   display: none;
   flex-direction: column;
@@ -370,43 +229,6 @@ tbody tr:last-child td {
 .risk-card:hover {
   background: var(--bg-hover);
   border-color: var(--line-strong);
-}
-
-.risk-card-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--sp-2);
-}
-
-.risk-card-combo {
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-
-.risk-card-risco {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  color: var(--ink-1);
-  line-height: 1.4;
-}
-
-.risk-card-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-1);
-}
-
-.risk-card-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-  font-size: var(--fs-xs);
-  color: var(--ink-3);
 }
 
 /* Cartão de tarefa: mesma casca, mais o acento à esquerda quando mitiga risco
@@ -453,10 +275,6 @@ tbody tr:last-child td {
 .tarefa-card-list .risk-card[data-tier='null'] { --c: var(--tier-null); }
 
 /* Concluída: o mesmo risco no título que o card do quadro já usa. */
-.risk-card-risco[data-concluida] {
-  color: var(--ink-3);
-  text-decoration: line-through;
-}
 
 /* Cartão de tarefa (≈100px): o glifo de estado numa coluna, e ao lado o
    título em até duas linhas, a meta numa linha (fila, prazo, sinais, dono) e o
@@ -566,85 +384,8 @@ tbody tr:last-child td {
 
 /* ---------- Tabela de descrição (aba Gráficos) ---------- */
 
-.desc-table-wrap {
-  border: 1px solid var(--line-border);
-  border-radius: var(--r-card);
-  box-shadow: var(--elev-1);
-  overflow: auto;
-  max-height: 380px;
-}
-
-.desc-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
-}
-
-.desc-table th {
-  z-index: 2;
-  height: var(--control-h);
-  padding: 0 var(--sp-3);
-  white-space: nowrap;
-}
-
-.desc-table th.col-risco { width: 56%; }
-.desc-table th.col-score { width: 84px; }
-.desc-table th.col-status { width: 136px; }
-
-.desc-table td {
-  padding: var(--sp-2) var(--sp-3);
-  border-bottom: 1px solid var(--line-hairline);
-  vertical-align: top;
-  line-height: 1.4;
-}
-
-.desc-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
 /* Celular: as quatro colunas não cabem e o Tratamento ficava escondido à
    direita. O risco ocupa a linha de cima; área, score e tratamento, a de baixo. */
-@media (max-width: 760px) {
-  .desc-table,
-  .desc-table tbody {
-    display: block;
-  }
-
-  .desc-table thead {
-    display: none;
-  }
-
-  .desc-table tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: var(--sp-1) var(--sp-3);
-    padding: var(--sp-3);
-    border-bottom: 1px solid var(--line-hairline);
-  }
-
-  .desc-table tbody tr:last-child {
-    border-bottom: 0;
-  }
-
-  .desc-table td {
-    padding: 0;
-    border: 0;
-  }
-
-  .desc-table td:first-child {
-    grid-column: 1 / -1;
-    color: var(--ink-1);
-  }
-
-  .desc-table td[data-rotulo]::before {
-    content: attr(data-rotulo) ' ';
-    font-size: var(--fs-xs);
-    color: var(--ink-3);
-  }
-}
 
 /* ---------- Tarefas ---------- */
 

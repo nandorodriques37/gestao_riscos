@@ -47,6 +47,21 @@ it('Cancelar sem alteração fecha direto, sem diálogo', async () => {
   expect(p.onClose).toHaveBeenCalledOnce();
   expect(screen.queryByRole('button', { name: 'Continuar editando' })).toBeNull();
 });
+it('plano antigo diz o que salvar faz com ele, sem citar uma tela que não existe mais', () => {
+  const aviso = () => screen.getByText(/Este plano ainda está só dentro do registro/).textContent;
+  const item = (id: string) => ({ id, descricao: `Ação ${id}`, responsavel: '', prazo: '', status: 'A fazer' as const });
+  const { unmount } = render(<EditModal {...props()} record={{ ...record, acoes: 'Conferir estoque' }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Tratamento' }));
+  expect(aviso()).toBe(
+    'Este plano ainda está só dentro do registro. Salvar grava esta ação; até lá, o risco aparece como sem tratamento.',
+  );
+  unmount();
+  render(<EditModal {...props()} record={{ ...record, acoes_itens: [item('a'), item('b')] }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Tratamento' }));
+  expect(aviso()).toBe(
+    'Este plano ainda está só dentro do registro. Salvar grava estas 2 ações uma a uma; até lá, o risco aparece como sem tratamento.',
+  );
+});
 it('vincula iniciativa existente junto com a nova ação e bloqueia duplo salvamento', async () => {
   const p = props(); let finish!: (value: RiscoSalvo | null) => void;
   p.onCommit.mockReturnValue(new Promise(resolve => { finish = resolve; }));

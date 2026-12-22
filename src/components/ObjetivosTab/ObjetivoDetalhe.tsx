@@ -278,7 +278,7 @@ function SecaoRiscos({
                 <span
                   className="tier-chip"
                   data-tier={scoreTier(a.score)}
-                  title={a.score == null ? 'Sem score: falta probabilidade ou impacto' : undefined}
+                  title={a.score == null ? 'Sem nota: falta probabilidade ou impacto' : undefined}
                 >
                   <span className="tier-dot" aria-hidden="true" />
                   {a.score == null ? '—' : String(a.score).replace('.', ',')}

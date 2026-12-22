@@ -27,26 +27,8 @@
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .grid-2,
   .grid-heat {
     grid-template-columns: 1fr;
-  }
-
-  /* Colunas de prioridade baixa saem primeiro — a tabela continua rolando na
-     horizontal, mas com menos distância a percorrer. */
-  .risk-table [data-priority='low'] {
-    display: none;
-  }
-
-  /* A faixa de grupo usa colSpan fixo; com colunas ocultas ela passaria a
-     abranger mais células do que existem e desalinharia o cabeçalho. Some
-     junto, e a linha de títulos assume o topo. */
-  .risk-table .group-row {
-    display: none;
-  }
-
-  .risk-table thead tr:not(.group-row) th {
-    top: 0;
   }
 
   .modal-grid-4 {
@@ -322,16 +304,12 @@
     flex: none;
   }
 
-  /* Tabela dá lugar aos cartões — nas DUAS abas. A de Tarefas ficou de fora
-     por anos porque a regra citava só `.table-wrap`, que é o envelope do
-     Registro; a de Tarefas é `.tarefas-table-wrap` e continuava rolando 15
-     colunas de lado no celular. As duas formas nunca aparecem juntas. */
-  .table-wrap,
+  /* A tabela de Tarefas dá lugar aos cartões; as duas formas nunca aparecem
+     juntas. */
   .tarefas-table-wrap {
     display: none;
   }
 
-  .risk-card-list,
   .tarefa-card-list {
     display: flex;
   }
@@ -455,10 +433,6 @@
   .modal-grid-4 {
     grid-template-columns: repeat(2, 1fr);
   }
-
-  .legend-status-row {
-    gap: var(--sp-4);
-  }
 }
 
 @media (max-width: 560px) {
@@ -546,8 +520,8 @@
      ligada à barra que ela explica. */
   .stack-seg,
   .serie-dot,
-  .carga-fill,
-  .quebra-barra {
+  .quebra-barra,
+  .pessoa-barra {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }

@@ -44,7 +44,7 @@ it('sem página na URL, nota é null; destino desconhecido cai no Painel', () =>
 
 it('a aba Riscos abre na leitura que o botão pediu', () => {
   expect(modoAoAbrirRiscos(null, 'fila')).toBe('fila');
-  expect(modoAoAbrirRiscos(undefined, 'rastro')).toBe('rastro');
+  expect(modoAoAbrirRiscos(undefined, 'analise')).toBe('analise');
 });
 it('recorte só existe na Tabela, e por isso manda nela', () => {
   expect(modoAoAbrirRiscos('risco_sem_tratamento')).toBe('tabela');

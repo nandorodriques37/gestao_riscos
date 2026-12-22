@@ -51,7 +51,7 @@ export function MatrizIniciativas({ fila, semNota, onAbrir, onAvaliar }: MatrizI
   const alternar = (chave: string) => setFoco(atual => (atual === chave ? null : chave));
 
   return (
-    <div className="matriz-vista">
+    <div className="matriz-vista links-curtos">
       <section className="card matriz-grafico" aria-labelledby={`${base}-g`}>
         <div className="matriz-topo">
           <h2 className="section-title" id={`${base}-g`}>

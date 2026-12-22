@@ -2,15 +2,15 @@
 // "Comece por aqui". Funções puras sobre o que `filaDeDecisao` já calculou —
 // nenhuma refaz régua, só dá nome.
 import { computeScore, scoreTier } from './calculations';
-import { nomeRisco, plural } from './portfolioLabels';
+import { nomeRisco } from './portfolioLabels';
 import {
-  andamentoDoTratamento, grupoDaFila, GRUPOS_FILA,
+  andamentoDoTratamento, grupoDaFila,
   type EstadoTratamento, type FilaDeRiscos, type GrupoFila, type RiscoComTratamento,
 } from './portfolioMetrics';
 import type { EstadoDaTarefa } from '../components/common/EstadoTarefa';
 import type { Iniciativa } from '../types';
 
-/** O nome de cada grupo, o mesmo na Fila e na Análise. */
+/** O nome de cada grupo, o mesmo nos três modos de Riscos. */
 export const ROTULO_GRUPO: Record<GrupoFila, string> = {
   pronto_fechar: 'Pronto para fechar',
   sem_tratamento: 'Sem tratamento',
@@ -18,28 +18,6 @@ export const ROTULO_GRUPO: Record<GrupoFila, string> = {
   mitigado: 'Mitigado',
   aceito: 'Aceito',
 };
-
-/** Como o grupo se afirma numa frase: [um risco, vários]. */
-const FRASE_GRUPO: Record<GrupoFila, readonly [string, string]> = {
-  pronto_fechar: ['está pronto para fechar', 'estão prontos para fechar'],
-  sem_tratamento: ['está sem tratamento', 'estão sem tratamento'],
-  em_tratamento: ['está em tratamento', 'estão em tratamento'],
-  mitigado: ['foi mitigado', 'foram mitigados'],
-  aceito: ['foi aceito', 'foram aceitos'],
-};
-
-/**
- * O achado da Análise: o maior grupo, com a base ("23 de 46 riscos estão
- * prontos para fechar"). Empate fica com o que vem antes na fila, que é o que
- * pede decisão primeiro.
- */
-export function achadoDoTratamento(contagem: Record<GrupoFila, number>): string {
-  const total = GRUPOS_FILA.reduce((soma, g) => soma + contagem[g], 0);
-  if (total === 0) return 'Ainda não há risco para acompanhar o tratamento';
-  const maior = GRUPOS_FILA.reduce((a, b) => (contagem[b] > contagem[a] ? b : a));
-  const n = contagem[maior];
-  return `${n} de ${plural(total, 'risco', 'riscos')} ${FRASE_GRUPO[maior][n === 1 ? 0 : 1]}`;
-}
 
 /** O estado do tratamento escrito: "ação concluída", "nenhuma ação", "1 de 3 ações". */
 export function textoTratamento(t: RiscoComTratamento, iniciativas: Iniciativa[]): string {

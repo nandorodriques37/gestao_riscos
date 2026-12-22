@@ -1,0 +1,96 @@
+/* Pessoas: quem é dono das iniciativas e quanto cada um carrega. O cartão, as
+   colunas e a linha são do rol (`rol.css`); aqui ficam a barra de concentração,
+   as colunas da lista e a carga. Cor, raio e letra vêm dos tokens. */
+
+/* Ficha repetida é pendência de cadastro, como o "Faltam dados". */
+.pessoas-duplicadas { border-color: var(--faltam-borda); }
+.pessoas-nota { margin: 0; max-width: 80ch; }
+
+/* ---------- Quem é dono das iniciativas ativas ---------- */
+.concentracao { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border: 1px solid var(--line-hairline); border-radius: var(--r-card); background: var(--bg-surface); }
+.concentracao-titulo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--sp-4); margin: 0; font-family: var(--font-display); font-size: var(--fs-card); font-weight: var(--fw-bold); color: var(--ink-1); }
+.concentracao-sub { font-family: var(--font-sans); font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--ink-3); }
+.concentracao-barra { display: flex; gap: var(--viz-gap); }
+/* Uma cor só: cheia em quem tem mais, tingida nos outros. Quem separa é o vão. */
+.concentracao-fatia, .concentracao-legenda li { --c: color-mix(in oklab, var(--camada-iniciativa) 26%, var(--bg-surface)); }
+.concentracao-fatia[data-posicao='0'], .concentracao-legenda li[data-posicao='0'] { --c: var(--camada-iniciativa); }
+/* Número e nome numa linha que quebra: o nome que não cabe inteiro desce para a
+   linha de baixo, que a altura esconde. */
+.concentracao-fatia { display: flex; flex-flow: row-reverse wrap; flex-basis: 0; align-content: flex-start; justify-content: flex-end; gap: 0 var(--sp-1); min-width: var(--sp-2); height: 32px; padding: 0 var(--sp-3); overflow: hidden; border-radius: var(--r-xs); background: var(--c); color: var(--ink-1); font-size: var(--fs-sm); font-weight: var(--fw-semibold); line-height: 32px; white-space: nowrap; }
+.concentracao-fatia[data-posicao='0'] { color: var(--ink-on-solid); }
+.concentracao-nome::after { content: ' ·'; }
+/* Sem dono é lacuna, não pessoa: contorno tracejado em vez de preenchimento. */
+.concentracao-fatia[data-sem-dono] { border: 1px dashed var(--ink-3); background: transparent; color: var(--ink-2); line-height: 30px; }
+.concentracao-pe { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-2) var(--sp-4); }
+.concentracao-nota { margin: 0; color: var(--ink-2); font-size: var(--fs-md); }
+.concentracao-legenda { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: 0; padding: 0; list-style: none; color: var(--ink-1); font-size: var(--fs-sm); }
+.concentracao-legenda li { display: inline-flex; align-items: center; gap: var(--sp-2); }
+/* A fatia larga já leva o nome dentro. */
+.concentracao-legenda li:not([data-miuda]) { display: none; }
+.concentracao-chave { width: var(--sp-3); height: var(--sp-3); border-radius: var(--r-xs); background: var(--c); }
+.concentracao-legenda li[data-sem-dono] .concentracao-chave { border: 1px dashed var(--ink-3); background: transparent; }
+.concentracao-n { color: var(--ink-3); }
+
+/* ---------- A lista, de quem carrega mais para quem carrega menos ---------- */
+.pessoas-rol { --rol-cols: minmax(0, 1fr) 156px 132px 116px minmax(300px, 1.7fr); }
+.pessoas-rol.card { padding-bottom: var(--sp-2); }
+.pessoas-conta { font-weight: var(--fw-regular); }
+.pessoas-rol .rol-linha { min-height: 58px; }
+/* Inativo continua legível, só recua: ainda é o dono histórico de coisas. */
+.pessoas-rol .rol-linha[data-inativo] { opacity: 0.7; }
+.pessoa-numero { position: relative; padding: 0; border: 0; background: transparent; color: var(--ink-1); font: inherit; font-size: var(--fs-md); font-weight: var(--fw-bold); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
+.pessoa-numero:hover { color: var(--brand-text); text-decoration-color: currentColor; }
+.pessoa-numero::after { content: ''; position: absolute; inset: calc((100% - var(--tap-min)) / 2) min(0px, calc((100% - var(--tap-min)) / 2)); }
+.pessoa-zero { color: var(--ink-3); font-size: var(--fs-md); }
+.pessoa-unidade { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Todas as barras na mesma escala, com o traço do teto de quem declarou. */
+.pessoa-carga { display: grid; grid-template-columns: minmax(80px, 1fr) auto 88px; align-items: center; column-gap: var(--sp-3); font-size: var(--fs-md); }
+.pessoa-carga > :only-child { grid-column: 1 / -1; justify-self: start; }
+.pessoa-trilha { position: relative; height: 10px; border-radius: var(--r-xs); background: var(--surface-2); }
+.pessoa-barra { display: block; min-width: 2px; height: 100%; border-radius: 0 var(--r-xs) var(--r-xs) 0; background: var(--camada-iniciativa); }
+.pessoa-barra[data-acima] { background: var(--alerta); }
+/* O fio da cor do cartão solta o traço da barra que passa por baixo. */
+.pessoa-teto { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink-1); box-shadow: 0 0 0 1px var(--bg-surface); }
+.pessoa-dias { min-width: 56px; text-align: right; color: var(--ink-3); white-space: nowrap; }
+.pessoa-dias b { color: var(--ink-1); }
+.pessoa-dias[data-acima] b { color: var(--alerta-texto); }
+.pessoas-time { color: var(--ink-2); }
+.pessoas-time b { color: var(--ink-1); }
+.pessoas-time b[data-alerta] { color: var(--alerta-texto); }
+
+/* ---------- Vagas do Agora ---------- */
+.vagas-agora { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.vagas-agora-quadros { display: inline-flex; gap: var(--sp-1); }
+.vagas-agora-quadros i { width: var(--sp-3); height: var(--sp-3); border-radius: var(--r-xs); border: 1px dashed var(--ink-3); }
+.vagas-agora-quadros i[data-ocupada='true'] { background: var(--brand); border: 1px solid var(--brand); }
+.vagas-agora-texto { color: var(--ink-3); font-size: var(--fs-sm); }
+.vagas-agora[data-cheio] .vagas-agora-texto { color: var(--ink-1); font-weight: var(--fw-bold); }
+.vagas-agora[data-excedido] .vagas-agora-texto { color: var(--alerta-texto); }
+
+/* ---------- As outras larguras ---------- */
+@container rol (max-width: 999px) {
+  .pessoas-rol { --rol-cols: minmax(150px, 1fr) 150px 122px 96px minmax(240px, 1.35fr); }
+  .pessoa-carga { column-gap: var(--sp-2); }
+}
+/* Cartão: o nome, os números com a palavra ao lado e a carga embaixo. */
+@container rol (max-width: 699px) {
+  .concentracao-legenda li:not([data-posicao='0']) { display: inline-flex; }
+  .pessoas-rol.card { padding: 0 var(--sp-3) var(--sp-2); }
+  .pessoas-rol .rol-colunas { display: none; }
+  .pessoas-rol .rol-linha { grid-template: 'nome nome nome' 'ini tar agora' 'limite limite limite' 'carga carga carga' / auto auto minmax(0, 1fr); align-items: baseline; gap: var(--sp-1) var(--sp-3); min-height: 0; padding: var(--sp-3) var(--sp-1); }
+  .pessoas-rol .rol-mais { padding-inline: var(--sp-1); }
+  .pessoa-nome { grid-area: nome; }
+  .pessoa-iniciativas { display: contents; }
+  .pessoa-iniciativas > :first-child { grid-area: ini; }
+  .pessoa-iniciativas small { grid-area: limite; }
+  /* Dentro do limite não é notícia. */
+  .pessoa-iniciativas small:not([data-alerta]), .pessoa-carga:has(> .pessoa-zero) { display: none; }
+  .pessoa-tarefas { grid-area: tar; }
+  .pessoa-agora { grid-area: agora; justify-self: end; }
+  .pessoa-carga { grid-area: carga; grid-template-columns: minmax(0, 1fr) auto auto; }
+  /* A área de toque do link cresce só para baixo: em cima estão os números. */
+  .pessoa-carga > .nao-preenchido:only-child::after { top: 0; }
+  .pessoa-numero, .pessoa-zero { font-size: var(--fs-sm); font-weight: var(--fw-regular); }
+  .pessoa-unidade { position: static; width: auto; height: auto; clip-path: none; }
+}

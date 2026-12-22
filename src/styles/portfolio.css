@@ -1,5 +1,5 @@
 /* ============================================================================
-   Portfólio — Painel, Objetivos, Iniciativas e o Rastro de mitigação.
+   Portfólio — Painel, Plano, a iniciativa aberta e os formulários.
 
    Duas regras governam este arquivo:
    - a escada de --surface-* faz a hierarquia; sombra só onde algo flutua;
@@ -175,7 +175,7 @@
    composição da iniciativa agrupa "em execução" e "pausada" em "Ativas" em vez
    de empilhá-las lado a lado.
 
-   O TRATAMENTO do risco lê `--fila-*`, a cor do estado na Fila e na Análise:
+   O TRATAMENTO do risco lê `--fila-*`, a cor do estado na Fila e no Plano:
    verde fechou, roxo em curso, laranja sem ninguém. Série com fundo claro
    declara também a tinta do número, em `--on-c`. */
 .stack-seg[data-serie='evitar_perda'],
@@ -267,34 +267,6 @@ button.lista-linha:hover .lista-texto {
 
 button.lista-linha:focus-visible {
   outline-offset: 0;
-}
-
-/* Barra simples de carga, com o traço da capacidade. */
-.carga-track {
-  position: relative;
-  flex: 1;
-  height: 8px;
-  border-radius: var(--r-full);
-  background: var(--surface-2);
-}
-
-.carga-fill {
-  display: block;
-  height: 100%;
-  border-radius: var(--r-full);
-  background: var(--tier-null);
-}
-
-.carga-fill[data-acima='true'] {
-  background: var(--alerta);
-}
-
-.carga-limite {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 2px;
-  background: var(--ink-4);
 }
 
 /* ---------- Plano: a faixa e a lista de objetivos ----------
@@ -1333,7 +1305,7 @@ button.objetivo-nome:hover {
 
 /* ≤760px: a linha vira cartão — objetivo, KR com a confiança ao lado, régua e
    riscos. Sem cabeçalho de colunas, a célula que precisa carrega o próprio
-   rótulo (`data-rotulo` + `::before`, como em `.rastro-linha`). A alça some:
+   rótulo (`data-rotulo` + `::before`, como em `.marcos-tabela`). A alça some:
    arrastar com o polegar numa lista que rola é briga; o caminho aqui é o modo
    Reordenar, com as setas no alvo de toque. */
 @media (max-width: 760px) {
@@ -1782,37 +1754,14 @@ button.objetivo-nome:hover {
   color: var(--ink-3);
 }
 
-/* Tabela leve — a de marcos e a de pessoas. Não é a tabela de dados do
-   Registro, que tem coluna redimensionável, ordenação e cabeçalho sticky. */
-.marcos-tabela,
-.tabela-simples {
+/* Tabela leve: os marcos da iniciativa e as leituras do KR. */
+.marcos-tabela {
   width: 100%;
   border-collapse: collapse;
   margin-top: var(--sp-3);
 }
 
-/* Envelope próprio para a tabela rolar sozinha: sem ele, a página inteira anda
-   de lado em telas estreitas. */
-.tabela-simples-wrap {
-  overflow-x: auto;
-  background: var(--surface-1);
-  border: 1px solid var(--line-border);
-  border-radius: var(--r-card);
-  box-shadow: var(--elev-1);
-}
-
-.tabela-simples {
-  min-width: 760px;
-}
-
-/* A tabela dentro do envelope começa na borda dele: o respiro de cima é da
-   tabela solta (marcos), não da que leva cabeçalho azul de ponta a ponta. */
-.tabela-simples-wrap .tabela-simples {
-  margin-top: 0;
-}
-
 /* Cabeçalho é rótulo em caixa alta sobre o cartão, com filete embaixo. */
-.tabela-simples th,
 .marcos-tabela th {
   font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
@@ -1826,8 +1775,7 @@ button.objetivo-nome:hover {
   white-space: nowrap;
 }
 
-.marcos-tabela td,
-.tabela-simples td {
+.marcos-tabela td {
   font-size: var(--fs-xs);
   color: var(--ink-2);
   padding: var(--sp-2) var(--sp-3);
@@ -1835,59 +1783,13 @@ button.objetivo-nome:hover {
   vertical-align: top;
 }
 
-.marcos-tabela .num,
-.tabela-simples .num {
+.marcos-tabela .num {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.tabela-simples th.num,
-.tabela-simples td.num {
-  text-align: right;
-}
-
-.tabela-simples tbody tr:last-child td {
-  border-bottom: none;
-}
-
 .marcos-tabela th:first-child { border-top-left-radius: var(--r-control); }
 .marcos-tabela th:last-child { border-top-right-radius: var(--r-control); }
-
-.tabela-simples .col-acao {
-  width: 72px;
-}
-
-/* Ficha repetida é pendência de cadastro, como o "Faltam dados". */
-.pessoas-duplicadas {
-  border-color: var(--faltam-borda);
-}
-
-/* Mais iniciativas em execução que o limite por pessoa. */
-.acima-do-limite {
-  font-weight: var(--fw-bold);
-  color: var(--alerta-texto);
-}
-
-.pessoas-nota {
-  max-width: 80ch;
-}
-
-/* Inativo continua legível, só recua: ele ainda é o dono histórico de coisas. */
-.tabela-simples tr[data-inativo] {
-  opacity: 0.6;
-}
-
-.pessoa-nome {
-  color: var(--ink-1);
-  font-weight: var(--fw-medium);
-}
-
-.carga-linha {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 160px;
-}
 
 .data-riscada {
   color: var(--ink-3);
@@ -1895,33 +1797,19 @@ button.objetivo-nome:hover {
 }
 
 /* ---------- Tabela leve no celular ----------
-   `min-width: 760px` num envelope que rola só adia o problema: a 375px a
-   pessoa arrasta a tabela de lado e o cabeçalho — que é quem diz o que cada
-   número significa — sai de cena junto.
-
-   Empilha, e cada célula passa a carregar o próprio rótulo. É o MESMO idioma
-   que `.rastro-linha` já usa quando o grid dela colapsa (`data-rotulo` +
-   `::before` com `attr()`), e não um segundo padrão de tabela empilhada. A
-   primeira célula não recebe rótulo: ela é o nome da linha, e "Pessoa: Ana"
-   seria ruído. */
+   Empilha, e cada célula passa a carregar o próprio rótulo (`data-rotulo` +
+   `::before` com `attr()`): rolar de lado tiraria de cena o cabeçalho, que é
+   quem diz o que cada número significa. A primeira célula não recebe rótulo:
+   ela é o nome da linha. */
 @media (max-width: 760px) {
-  .tabela-simples-wrap {
-    padding: var(--sp-2) var(--sp-3) var(--sp-3);
-    box-shadow: none;
-  }
-
-  .tabela-simples,
   .marcos-tabela {
-    min-width: 0;
     display: block;
   }
 
-  .tabela-simples thead,
   .marcos-tabela thead {
     display: none;
   }
 
-  .tabela-simples tbody,
   .marcos-tabela tbody {
     display: flex;
     flex-direction: column;
@@ -1929,8 +1817,7 @@ button.objetivo-nome:hover {
   }
 
   /* Cada linha vira um bloco com contorno próprio — sem ele, empilhadas, não
-     se sabe onde uma pessoa termina e a outra começa. */
-  .tabela-simples tr,
+     se sabe onde uma linha termina e a outra começa. */
   .marcos-tabela tr {
     display: flex;
     flex-direction: column;
@@ -1942,7 +1829,6 @@ button.objetivo-nome:hover {
   }
 
   /* Célula rotulada é uma linha "rótulo → valor". */
-  .tabela-simples td[data-rotulo],
   .marcos-tabela td[data-rotulo] {
     display: flex;
     align-items: baseline;
@@ -1955,7 +1841,6 @@ button.objetivo-nome:hover {
      nota embaixo) ou a última (os botões). As duas empilham o próprio conteúdo
      — em `flex`, o nome e a nota dele saíam lado a lado, como se a nota fosse
      um segundo campo. */
-  .tabela-simples td:not([data-rotulo]),
   .marcos-tabela td:not([data-rotulo]) {
     display: block;
     padding: 0;
@@ -1963,12 +1848,10 @@ button.objetivo-nome:hover {
   }
 
   /* Numérica alinhada à direita não faz sentido fora de uma coluna. */
-  .tabela-simples td.num,
   .marcos-tabela td.num {
     text-align: left;
   }
 
-  .tabela-simples td[data-rotulo]::before,
   .marcos-tabela td[data-rotulo]::before {
     content: attr(data-rotulo);
     flex: none;
@@ -1982,17 +1865,10 @@ button.objetivo-nome:hover {
 
   /* Célula sem rótulo que não seja a primeira é a dos botões: ganha um filete
      e a linha inteira, para o "Editar" não ficar colado no último número. */
-  .tabela-simples td:last-child:not([data-rotulo]):not(:first-child),
   .marcos-tabela td:last-child:not([data-rotulo]):not(:first-child) {
     margin-top: var(--sp-1);
     padding-top: var(--sp-2);
     border-top: 1px solid var(--line-hairline);
-  }
-
-  /* A barra de carga precisa da largura da linha, não de 160px de mínimo. */
-  .carga-linha {
-    flex: 1;
-    min-width: 0;
   }
 }
 
@@ -2041,165 +1917,11 @@ button.objetivo-nome:hover {
   text-decoration: underline;
 }
 
-/* ---------- Rastro de mitigação ---------- */
-
-.rastro-balde {
-  border-color: color-mix(in oklab, var(--brand) 34%, transparent);
-  background: color-mix(in oklab, var(--brand) 4%, var(--surface-1));
-}
-
-/* A lista é um cartão sem respiro lateral: o cabeçalho azul vai de borda a
-   borda, como na lista de Objetivos, e as linhas trazem o próprio padding. */
-.rastro-lista {
-  padding: 0;
-  overflow: hidden;
-}
-
-.rastro-grid {
+.mitigacoes-grade {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: var(--sp-3);
   margin-top: var(--sp-3);
-}
-
-.rastro-item {
-  background: var(--surface-1);
-  border: 1px solid var(--line-border);
-  border-radius: var(--r-card);
-  padding: var(--sp-3);
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-
-/* Os botões descem para a base: com títulos de alturas diferentes, "Confirmar
-   mitigado" aparecia em três alturas na mesma linha de cartões. */
-.rastro-item .actions-row {
-  margin-top: auto;
-  padding-top: var(--sp-1);
-}
-
-/* Colunas elásticas, não fixas: com larguras em px a linha empilhava já em
-   1100px e cada risco virava um bloco de meia tela. */
-.rastro-linha {
-  display: grid;
-  grid-template-columns: minmax(200px, 1.5fr) 76px minmax(200px, 2fr) 148px 150px;
-  gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-5);
-  border-bottom: 1px solid var(--line-hairline);
-  align-items: start;
-}
-
-.rastro-linha .select-filter {
-  width: 100%;
-}
-
-@media (max-width: 900px) {
-  .rastro-linha {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-2);
-  }
-
-  /* Empilhado, o cabeçalho de colunas some — então cada bloco carrega o
-     próprio rótulo, senão um select solto não diz o que está sendo escolhido. */
-  .rastro-linha > [data-rotulo]:not(:first-child)::before {
-    content: attr(data-rotulo);
-    display: block;
-    margin-bottom: var(--sp-1);
-    font-size: var(--fs-2xs);
-    font-weight: var(--fw-medium);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--ink-3);
-  }
-}
-
-/* Cabeçalho do rastro: some junto com as colunas quando o grid colapsa —
-   rótulo de coluna sem coluna é ruído. */
-.rastro-cabecalho {
-  align-items: center;
-  padding-block: var(--sp-3);
-  border-bottom: 1px solid var(--line-border);
-  color: var(--ink-3);
-  font-weight: var(--fw-bold);
-  letter-spacing: var(--tracking-rotulo);
-  text-transform: uppercase;
-}
-
-.rastro-cabecalho .fato-label {
-  color: inherit;
-}
-
-@media (max-width: 900px) {
-  .rastro-cabecalho {
-    display: none;
-  }
-}
-
-.rastro-risco {
-  position: relative;
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding-left: var(--sp-3);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-  color: var(--ink-1);
-  line-height: 1.4;
-}
-
-.rastro-risco::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 2px;
-  bottom: 2px;
-  width: 2px;
-  border-radius: 2px;
-  background: color-mix(in oklab, var(--risco-accent) 55%, transparent);
-}
-
-.rastro-acao {
-  position: relative;
-  padding: var(--sp-1) 0 var(--sp-1) var(--sp-3);
-}
-
-.rastro-acao[data-em-iniciativa='true']::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: var(--sp-1);
-  bottom: var(--sp-1);
-  width: 2px;
-  border-radius: 2px;
-  background: var(--brand);
-}
-
-.rastro-acao-texto {
-  font-size: var(--fs-xs);
-  color: var(--ink-1);
-  line-height: 1.4;
-}
-
-.rastro-espera {
-  margin-top: var(--sp-1);
-}
-
-/* Elo partido: tracejado coral, o mesmo desenho do toco no Sankey do Painel.
-   O texto escrito diz o que falta; a borda só marca onde. */
-.rastro-quebra {
-  margin-top: var(--sp-1);
-  padding: var(--sp-1) var(--sp-2);
-  border: 1.5px dashed var(--brand-red);
-  border-radius: var(--r-control);
-  color: var(--coral-texto);
-  font-weight: var(--fw-bold);
-}
-
-.rastro-acao + .rastro-acao {
-  margin-top: var(--sp-2);
-  border-top: 1px solid var(--line-hairline);
-  padding-top: var(--sp-2);
 }
 
 /* ---------- Formulários do portfólio ---------- */
@@ -2262,16 +1984,6 @@ button.objetivo-nome:hover {
   font-size: var(--fs-xs);
   color: var(--ink-3);
   white-space: nowrap;
-}
-
-/* Linha que abre a ficha: o "Editar" ao fim da linha continua, mas a linha
-   inteira já leva lá. */
-.tabela-simples tbody tr[role='button'] {
-  cursor: pointer;
-}
-
-.tabela-simples tbody tr[role='button']:hover td {
-  background: var(--bg-hover);
 }
 
 /* Âmbar quando explica o que falta preencher; laranja quando algo falhou

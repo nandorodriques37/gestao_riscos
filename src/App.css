@@ -11,8 +11,10 @@
 @import './styles/charts.css';
 @import './styles/modal.css';
 @import './styles/portfolio.css';
+@import './styles/rol.css';
 @import './styles/triagem.css';
-@import './styles/fila-risco.css';
+@import './styles/riscos.css';
+@import './styles/pessoas.css';
 @import './styles/responsive.css';
 @import './styles/fluidez.css';
 @import './styles/fila.css';

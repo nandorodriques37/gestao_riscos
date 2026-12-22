@@ -1,5 +1,5 @@
 // Rótulos e formatadores do portfólio. Um lugar só: os mesmos enums aparecem
-// no Painel, na lista, no detalhe e no Rastro, e três traduções divergentes do
+// no Painel, na lista, no detalhe e no formulário, e três traduções divergentes do
 // mesmo `em_execucao` seriam três bugs de leitura.
 import type {
   BadgeKind,
@@ -127,20 +127,6 @@ export const BADGE_STATUS_ACAO: Record<StatusAcaoRisco, BadgeKind> = {
   em_andamento: 'atencao',
   concluida: 'ok',
   cancelada: 'neutro',
-};
-
-/**
- * Situação do risco. Hipótese e validado são degraus de maturidade do
- * cadastro, não estados de alarme — descrevem o que se sabe, não o que ameaça.
- * Só "mitigado" informa desfecho.
- */
-export const BADGE_SITUACAO: Record<SituacaoRisco, BadgeKind> = {
-  '': 'neutro',
-  hipotese: 'neutro',
-  validado: 'neutro',
-  mitigado: 'ok',
-  obsoleto: 'neutro',
-  descartado: 'neutro',
 };
 
 /* ------------------------------------------------------------------ */

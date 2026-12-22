@@ -2,13 +2,13 @@
 //
 // O editor continua existindo — o que acabou foi a cópia. Antes o mesmo plano
 // vivia em `risk_records.acoes_itens` (array JSON, editável) e em `acoes_risco`
-// (linhas próprias, lidas pelo Rastro e pelas métricas). Duas verdades sobre a
+// (linhas próprias, lidas pelas listas e pelas métricas). Duas verdades sobre a
 // mesma coisa, e nenhuma garantia de que concordassem.
 //
 // Agora o editor lê e escreve `acoes_risco`. `acoes` continua sendo mantido,
-// mas como RESUMO derivado — é o que a coluna da tabela, a busca, o Gráficos, o
-// CSV e o KPI de completude consomem. `acoes_itens` para de ser escrito e fica
-// como histórico; nada é apagado.
+// mas como RESUMO derivado: é o que o CSV exporta, e é por ele que a Fila de
+// decisão reconhece um plano antigo, que ainda não virou linhas. `acoes_itens`
+// para de ser escrito e fica como histórico; nada é apagado.
 import type { AcaoRisco, Pessoa, RiskRecord, StatusAcaoRisco } from '../types.js';
 import { parseAcoes } from './acoes.js';
 
@@ -125,7 +125,7 @@ function campos(l: LinhaPlano, donoId: string | null): Record<string, unknown> {
  * O que mudou entre o que estava gravado e o que está na tela.
  *
  * Linha nova sem descrição é descartada em silêncio: é a linha em branco que
- * alguém adicionou e não preencheu, e criá-la só sujaria o rastro.
+ * alguém adicionou e não preencheu, e criá-la só sujaria a trilha.
  */
 export function diffPlano(base: LinhaPlano[], atual: LinhaPlano[]): DiffPlano {
   const porId = new Map(base.map(l => [l.id, l]));

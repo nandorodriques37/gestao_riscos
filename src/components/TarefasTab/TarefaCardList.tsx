@@ -26,15 +26,8 @@ interface TarefaCardListProps {
 }
 
 /**
- * Alternativa à tabela de 15 colunas para telas estreitas — o mesmo papel que
- * `RegistroTab/RiskCardList` cumpre para os riscos, e por isso no mesmo
- * vocabulário (`.risk-card`).
- *
- * A aba Registro ganhou cartões há tempos; a de Tarefas não, e a diferença
- * passou despercebida porque a regra em `styles/responsive.css` esconde
- * `.table-wrap` — que é a tabela do Registro. A de Tarefas é `.tarefas-table-wrap`
- * e continuava lá: no celular, a principal superfície de execução do app era
- * uma planilha de ~1480px rolando de lado.
+ * A Lista de Tarefas em telas estreitas: a tabela não cabe, e rolar de lado
+ * esconde o prazo e o dono.
  *
  * Visibilidade controlada por @media em `styles/responsive.css` — a tabela e os
  * cartões nunca aparecem juntos, e o modo salvo (lista ⇄ quadro) continua

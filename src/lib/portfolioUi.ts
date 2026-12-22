@@ -3,9 +3,9 @@
 // domínio, e não deve conhecer nome de balde de migração nem cor de badge.
 import type { BadgeKind, TierKind } from './calculations';
 import type { CamadaCadeia, ChaveLacuna, EstadoAmeaca, EstadoTratamento } from './portfolioMetrics';
-import type { Tab } from '../types';
+import type { Pessoa, Tab } from '../types';
 import { plural } from './portfolioLabels';
-import { RECORTE_SEM_KR } from './recortes';
+import { RECORTE_SEM_KR, pessoaDoRecorte } from './recortes';
 
 /**
  * Nome do objetivo temporário criado pela migração para acolher as iniciativas
@@ -213,7 +213,7 @@ const NOME_ENTIDADE: Record<RotuloLacuna['entidade'], { artigo: 'o' | 'a'; um: s
  * UMA família de verbo — "Abrir …" navega e aplica o recorte. "Declarar …" é
  * para quando o sistema já provou o fato e falta a pessoa assumi-lo, e lacuna
  * é justamente o que ninguém provou. O rótulo leva a contagem, e não o nome de
- * uma tela: "Abrir o rastro" abria a Tabela, porque é nela que o recorte existe.
+ * uma tela: quem escolhe a tela é o recorte.
  */
 export function rotuloAbrir(chave: ChaveLacuna, n: number): string {
   const { artigo, um } = NOME_ENTIDADE[LACUNAS[chave].entidade];
@@ -221,7 +221,12 @@ export function rotuloAbrir(chave: ChaveLacuna, n: number): string {
 }
 
 /** O que a faixa do recorte escreve: o nome do elo e quantos itens ele traz. */
-export function rotuloDoRecorte(recorte: string, n: number): string {
+export function rotuloDoRecorte(recorte: string, n: number, pessoas: readonly Pessoa[] = []): string {
+  const pessoa = pessoaDoRecorte(recorte);
+  if (pessoa) {
+    const nome = pessoas.find(p => p.id === pessoa.id)?.nome ?? 'quem não tem mais ficha';
+    return `${pessoa.aba === 'iniciativas' ? 'Iniciativas ativas' : 'Tarefas abertas'} de ${nome}: ${n}`;
+  }
   const lacuna = LACUNAS[recorte as ChaveLacuna] as RotuloLacuna | undefined;
   const nome = recorte === RECORTE_SEM_KR ? 'Iniciativa aberta que não move KR' : lacuna?.titulo;
   return `${nome ?? 'Itens que precisam de atenção'}: ${n}`;

@@ -43,6 +43,8 @@ const riscos = [
 
 interface Opcoes {
   idsDoRecorte?: Set<string>;
+  objetivoPedido?: string;
+  objetivos?: Objetivo[];
   iniciativas?: Iniciativa[];
   krs?: Kr[];
   medicoes?: Medicao[];
@@ -54,7 +56,7 @@ function montar(opcoes: Opcoes = {}) {
   const onIrPara = vi.fn();
   const pf = {
     portfolio: {
-      objetivos, iniciativas: opcoes.iniciativas ?? iniciativas, acoes_risco: acoes,
+      objetivos: opcoes.objetivos ?? objetivos, iniciativas: opcoes.iniciativas ?? iniciativas, acoes_risco: acoes,
       krs: opcoes.krs ?? [], medicoes: opcoes.medicoes ?? [], marcos: [],
       pessoas: [{ id: 'p', nome: 'Ana' }],
     },
@@ -64,7 +66,7 @@ function montar(opcoes: Opcoes = {}) {
   } as unknown as UsePortfolio;
   const tela = (ids?: Set<string>) => (
     <ObjetivosTab
-      riscos={riscos} pf={pf} idsDoRecorte={ids}
+      riscos={riscos} pf={pf} idsDoRecorte={ids} objetivoPedido={opcoes.objetivoPedido}
       onIrPara={onIrPara} onAbrirIniciativa={vi.fn()} onAbrirRisco={vi.fn()} onCriarIniciativa={vi.fn()}
     />
   );
@@ -89,6 +91,9 @@ const alca = (nome: string) => screen.getByRole('button', { name: `Reordenar ${n
 const ordenarPor = (criterio: string) => fireEvent.change(screen.getByRole('combobox', { name: 'Ordem' }), { target: { value: criterio } });
 /** A linha de um objetivo, pelo nome. */
 const linha = (nome: string) => screen.getByRole('button', { name: `Detalhe de ${nome}` }).closest('li') as HTMLElement;
+/** Os objetivos abertos, na ordem da tela. */
+const abertos = () => screen.queryAllByRole('button', { name: /^Detalhe de /, expanded: true })
+  .map(b => (b.getAttribute('aria-label') ?? '').replace('Detalhe de ', ''));
 const celula = (nome: string, area: string) => linha(nome).querySelector<HTMLElement>(`[data-area="${area}"]`);
 
 it('abre recolhido e o chevron expande o detalhe', () => {
@@ -265,6 +270,27 @@ it('foco levado para fora da lista não é puxado de volta para a alça', async 
   await terminar(0, true);
 
   expect(document.activeElement).toBe(fora);
+});
+
+it('link para um objetivo: abre o dele na Árvore e, se fechado depois, ele não reabre sozinho', () => {
+  sessionStorage.setItem('riskMatrix.session.plano.vista', JSON.stringify('revisao'));
+  const { trocarRecorte } = montar({ objetivoPedido: 'b' });
+  expect(abertos()).toEqual(['Margem']);
+  fireEvent.click(screen.getByRole('button', { name: 'Detalhe de Margem' }));
+  // A leitura de 15 em 15 s monta a tela de novo com o mesmo endereço.
+  trocarRecorte();
+  expect(abertos()).toEqual([]);
+});
+
+it('link para um objetivo abandonado: ele aparece, em vez de a lista abrir sem ele', () => {
+  montar({ objetivoPedido: 'x' });
+  expect(abertos()).toEqual(['Antigo']);
+});
+
+it('link para um objetivo que não existe mais: o Plano abre como sempre', () => {
+  montar({ objetivoPedido: 'apagado' });
+  expect(ordemNaTela()).toHaveLength(4);
+  expect(abertos()).toEqual([]);
 });
 
 it('recorte que encolhe não reabre o objetivo que a pessoa fechou', () => {

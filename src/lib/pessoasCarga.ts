@@ -1,44 +1,76 @@
-// Leituras da aba Pessoas que cruzam pessoa com tarefa: quantas tarefas abertas,
-// quantas vagas do Agora e quem não carrega nada. Funções puras — a régua de
-// "aberta" e de vaga é a da fila (`filaTarefas.ts`), nunca reescrita aqui.
-import type { Fila } from './filaTarefas';
-import { LIMITE_AGORA, contagemNoAgora, estaAberta } from './filaTarefas';
-import type { Pessoa, StoredTask } from '../types';
+// Uma linha por pessoa: o que ela carrega, contado pelas mesmas réguas do resto
+// do app (`portfolioMetrics`, `filaTarefas`), nunca reescritas aqui.
+import type { Iniciativa, Objetivo, Pessoa, StoredTask } from '../types';
+import { contagemNoAgora, estaAberta } from './filaTarefas';
+import { fimDaIniciativa } from './planoKr';
+import { plural } from './portfolioLabels';
+import { cargaPorPessoa, iniciativaAtiva, periodoDe, wipPorDono } from './portfolioMetrics';
 
-type TarefaDaPessoa = Pick<StoredTask, 'status' | 'dono_id' | 'prazo' | 'triagem' | 'risco_id'> & { fila?: Fila | null };
-
-export interface TrabalhoDaPessoa {
-  abertas: number;
-  /** Tarefas abertas no Agora (0 a 3). */
-  agora: number;
-  /** Vagas do Agora que sobram. */
-  vagas: number;
-  /** O Agora está no limite. */
-  cheio: boolean;
-}
-
-/** O trabalho aberto de UMA pessoa. Tarefa sem `dono_id` não é de ninguém — a mesma régua de `saudeTrabalho`. */
-export function trabalhoDaPessoa(tarefas: readonly TarefaDaPessoa[], pessoaId: string): TrabalhoDaPessoa {
-  const abertas = tarefas.filter(t => t.dono_id === pessoaId && estaAberta(t)).length;
-  const agora = contagemNoAgora(tarefas, pessoaId);
-  return { abertas, agora, vagas: Math.max(0, LIMITE_AGORA - agora), cheio: agora >= LIMITE_AGORA };
-}
-
-/** O que a pessoa carrega, para decidir se cabe na linha recolhida. */
-export interface CargaDaLinha {
+export interface LinhaPessoa {
   pessoa: Pessoa;
-  iniciativasAtivas: number;
+  /** Iniciativas ativas, a régua da carga. */
+  iniciativas: number;
+  emExecucao: number;
+  /** Mais em execução ao mesmo tempo do que `LIMITE_WIP`. */
+  acimaDoLimite: boolean;
   objetivos: number;
-  tarefasAbertas: number;
+  /** Tarefas abertas e, delas, as que estão no Agora. */
+  tarefas: number;
+  agora: number;
+  /** Dias de projeto no mês; `null` = não há como medir. */
+  dias: number | null;
+  /** Capacidade declarada, em dias de projeto por mês. */
+  teto: number | null;
+  acimaDoTeto: boolean;
+  /** Tem iniciativa ativa e nenhuma carga no mês: por quê. */
+  semCarga: string | null;
+}
+
+/** Cada causa pede uma coisa diferente: preencher, replanejar ou nada. */
+function motivoSemCarga(ativas: readonly Iniciativa[], hoje: string): string {
+  const incompletas = ativas.filter(i => i.esforco_dias == null || !i.inicio || !fimDaIniciativa(i)).length;
+  if (incompletas > 0) {
+    return `falta esforço ou data ${ativas.length === 1 ? 'na iniciativa' : `em ${plural(incompletas, 'iniciativa', 'iniciativas')}`}`;
+  }
+  const vencidas = ativas.filter(i => fimDaIniciativa(i)! < hoje).length;
+  return vencidas > 0
+    ? `${plural(vencidas, 'iniciativa vencida', 'iniciativas vencidas')}, fora da conta`
+    : 'nada previsto para este mês';
+}
+
+/** Quem carrega mais vem primeiro: dias do mês, depois iniciativas, tarefas abertas e nome. */
+export function linhasDePessoas({ pessoas, objetivos, iniciativas, tarefas, hoje }: {
+  pessoas: Pessoa[]; objetivos: Objetivo[]; iniciativas: Iniciativa[]; tarefas: StoredTask[]; hoje: string;
+}): LinhaPessoa[] {
+  const carga = new Map(cargaPorPessoa(iniciativas, pessoas, periodoDe(hoje)).map(c => [c.pessoa.id, c]));
+  const execucao = new Map(wipPorDono(iniciativas, pessoas).map(w => [w.pessoa?.id, w]));
+  return pessoas.map(pessoa => {
+    const ativas = iniciativas.filter(i => i.dono_id === pessoa.id && iniciativaAtiva(i));
+    const c = carga.get(pessoa.id);
+    const w = execucao.get(pessoa.id);
+    return {
+      pessoa,
+      iniciativas: ativas.length,
+      emExecucao: w?.wip ?? 0,
+      acimaDoLimite: w?.acimaDoLimite ?? false,
+      objetivos: objetivos.filter(o => o.dono_id === pessoa.id).length,
+      tarefas: tarefas.filter(t => t.dono_id === pessoa.id && estaAberta(t)).length,
+      agora: contagemNoAgora(tarefas, pessoa.id),
+      dias: c?.diasNoPeriodo ?? null,
+      teto: pessoa.dias_projeto_mes,
+      acimaDoTeto: c?.acimaDaCapacidade ?? false,
+      semCarga: c || ativas.length === 0 ? null : motivoSemCarga(ativas, hoje),
+    };
+  }).sort((a, b) => (
+    (b.dias ?? -1) - (a.dias ?? -1) || b.iniciativas - a.iniciativas || b.tarefas - a.tarefas
+    || a.pessoa.nome.localeCompare(b.pessoa.nome, 'pt-BR')
+  ));
 }
 
 /**
- * Quem não tem iniciativa ativa, objetivo nem tarefa aberta. Vai para a linha
- * "N pessoas sem iniciativa nem tarefa aberta" — não some: continua um clique
- * adiante, e a ficha segue acessível pela paleta e pela mesclagem.
+ * Quem não tem iniciativa ativa, objetivo nem tarefa aberta. Não some: fica na
+ * linha "N pessoas sem iniciativa nem tarefa aberta", a um clique.
  */
-export function pessoasSemTrabalho(linhas: readonly CargaDaLinha[]): Pessoa[] {
-  return linhas
-    .filter(l => l.iniciativasAtivas === 0 && l.objetivos === 0 && l.tarefasAbertas === 0)
-    .map(l => l.pessoa);
+export function pessoasSemTrabalho(linhas: readonly LinhaPessoa[]): LinhaPessoa[] {
+  return linhas.filter(l => l.iniciativas === 0 && l.objetivos === 0 && l.tarefas === 0);
 }

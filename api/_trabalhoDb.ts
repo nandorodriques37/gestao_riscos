@@ -204,12 +204,11 @@ export async function unificarTrabalho(sql: Sql): Promise<ResultadoUnificacao> {
  * Regrava o resumo textual do plano do risco a partir das mitigações que
  * REALMENTE estão no banco.
  *
- * `risk_records.acoes` é campo derivado, e é o que a tabela do Registro, a
- * busca, os Gráficos, o CSV e o KPI de completude leem. Enquanto só o modal do
- * risco editava mitigação, derivar lá bastava. Desde que o quadro passou a
- * renomear e excluir a mesma linha, passaram a existir duas telas escrevendo e
- * uma só regravando o resumo — e renomear pelo quadro deixava o registro do
- * risco anunciando uma ação que já não existe, calado.
+ * `risk_records.acoes` é campo derivado, e é o que o CSV de riscos exporta.
+ * Enquanto só o modal do risco editava mitigação, derivar lá bastava. Desde que
+ * o quadro passou a renomear e excluir a mesma linha, passaram a existir duas
+ * telas escrevendo e uma só regravando o resumo — e renomear pelo quadro deixava
+ * o registro do risco anunciando uma ação que já não existe, calado.
  *
  * Por isso mora aqui, na camada de dados, junto de quem escreve: rota nova,
  * tela nova ou script novo passam por este ponto sem precisar lembrar.
@@ -287,8 +286,8 @@ function paraAcao(row: Record<string, unknown>): AcaoRisco {
 
 /**
  * `Tabela<AcaoRisco>` servida por `tasks`. Só enxerga linha vinculada a risco —
- * tarefa livre não é mitigação e não pode aparecer no plano de ação, no Rastro
- * nem na fila da Triagem.
+ * tarefa livre não é mitigação e não pode aparecer no plano de ação, nas listas
+ * de Riscos nem na fila da Triagem.
  */
 export const acoesRiscoSobreTasks: Tabela<AcaoRisco> = {
   nome: ROTULO_AUDITORIA,

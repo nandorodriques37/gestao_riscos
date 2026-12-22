@@ -7,7 +7,7 @@ import {
   plural,
 } from './portfolioLabels';
 
-export const ROTULO_CAMPO: Record<string, string> = {
+const ROTULO_CAMPO: Record<string, string> = {
   situacao: 'situação',
   data_situacao: 'data da situação',
   resposta: 'resposta',

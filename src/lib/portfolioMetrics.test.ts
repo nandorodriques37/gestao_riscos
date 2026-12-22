@@ -11,7 +11,7 @@ import {
   riscosPorObjetivo, riscosSemObjetivo, cadeiaQuebrada, fluxoDaCadeia, semDonoEmRiscoCritico,
   impactoDoObjetivo, ameacasDoObjetivo, ameacasSomadas, riscosMapeados, estadoDaAmeaca,
   LIMITE_WIP, DIAS_PARA_ZUMBI,
-  concentracaoDeIniciativas, filaDeDecisao, grupoDaFila, andamentoDoTratamento, donoDoRisco, faltamDadosDosRiscos, riscosSemTratamento,
+  concentracaoDeIniciativas, filaDeDecisao, grupoDaFila, andamentoDoTratamento, donoDoRisco, riscosSemTratamento,
   type EstadoTratamento, type TrabalhoParaSaude,
 } from './portfolioMetrics';
 
@@ -1511,7 +1511,7 @@ describe('andamentoDoTratamento', () => {
   });
 });
 
-describe('donoDoRisco e faltamDadosDosRiscos', () => {
+describe('donoDoRisco', () => {
   const nomes = new Map([['p1', 'Ana']]);
 
   it('prefere o dono da ação viva ao responsável do cadastro', () => {
@@ -1519,14 +1519,6 @@ describe('donoDoRisco e faltamDadosDosRiscos', () => {
     expect(donoDoRisco(r, [acao({ risco_id: r.id, dono_id: 'p1' })], nomes)).toBe('Ana');
     expect(donoDoRisco(r, [acao({ risco_id: r.id, dono_id: 'p1', status: 'cancelada' })], nomes)).toBe('Beto');
     expect(donoDoRisco(risco({ responsavel: ' ' }), [], nomes)).toBeNull();
-  });
-
-  it('conta o que falta só entre os mapeados', () => {
-    const completo = risco({ probab: 3, impact: 3, resposta: 'Mitigar', responsavel: 'Beto', exposicao_rs: 100 });
-    const vazio = risco({ resposta: '' });
-    const emBranco = risco({ risco: '' });
-    const f = faltamDadosDosRiscos([completo, vazio, emBranco], [], nomes);
-    expect(f).toEqual({ total: 2, semNota: 1, semResposta: 1, semDono: 1, semExposicao: 1 });
   });
 });
 

@@ -73,10 +73,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse, d
     const partes = segmentosDaUrl(req.url);
     const method = (req.method || 'GET').toUpperCase();
 
-      // Sequência completa (inclusive a cópia única das mitigações para `tasks`).
+    // Sequência completa (inclusive a cópia única das mitigações para `tasks`).
     // Roda no caminho de leitura porque a projeção que serve `acoes-risco` lê
-    // de lá — sem a cópia, a fila da Triagem e o Rastro apareceriam vazios em
-    // vez de errados.
+    // de lá — sem a cópia, a fila da Triagem e o tratamento dos riscos
+    // apareceriam vazios em vez de errados.
     await ensureTudo(sql);
     if (partes.length === 1 && ['salvar-risco', 'criar-iniciativa'].includes(partes[0])) {
       if (method !== 'POST') { res.setHeader('Allow', 'POST'); res.status(405).json({ error: 'Método não permitido' }); return; }

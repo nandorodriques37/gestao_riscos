@@ -636,7 +636,7 @@ export function estadoTratamento(
 }
 
 /** Agrupa as ações por risco uma vez só, para não varrer a lista por risco. */
-export function acoesPorRisco(acoes: AcaoRisco[]): Map<string, AcaoRisco[]> {
+function acoesPorRisco(acoes: AcaoRisco[]): Map<string, AcaoRisco[]> {
   const mapa = new Map<string, AcaoRisco[]>();
   for (const a of acoes) {
     if (!a.risco_id) continue;
@@ -795,31 +795,6 @@ export function donoDoRisco(
   }
   const texto = (risco.responsavel ?? '').trim();
   return texto || null;
-}
-
-export interface FaltamDadosRiscos {
-  /** Base da conta: riscos mapeados. */
-  total: number;
-  semNota: number;
-  semResposta: number;
-  semDono: number;
-  semExposicao: number;
-}
-
-/** O que falta preencher nos riscos mapeados — contagens sobre a mesma base do título. */
-export function faltamDadosDosRiscos(
-  riscos: RiscoComId[], acoes: AcaoRisco[], nomePorId: ReadonlyMap<string, string>,
-): FaltamDadosRiscos {
-  const mapeados = riscosMapeados(riscos);
-  const porRisco = acoesPorRisco(acoes);
-  let semNota = 0, semResposta = 0, semDono = 0, semExposicao = 0;
-  for (const r of mapeados) {
-    if (scoreDoRegistro(r) == null) semNota++;
-    if (!(r.resposta ?? '').trim()) semResposta++;
-    if (!donoDoRisco(r, porRisco.get(r.id) ?? [], nomePorId)) semDono++;
-    if (r.exposicao_rs == null) semExposicao++;
-  }
-  return { total: mapeados.length, semNota, semResposta, semDono, semExposicao };
 }
 
 /**

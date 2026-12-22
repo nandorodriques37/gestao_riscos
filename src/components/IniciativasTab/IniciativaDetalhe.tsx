@@ -360,7 +360,7 @@ export function IniciativaDetalhe({
             Cada uma sai de um registro de risco. Enquanto esta iniciativa não concluir, o
             risco de origem continua contando como em tratamento — mesmo que a ação esteja marcada.
           </div>
-          <div className="rastro-grid">
+          <div className="mitigacoes-grade">
             {minhasAcoes.map(a => {
               const risco = a.risco_id ? riscos.find(r => r.id === a.risco_id) : undefined;
               return (

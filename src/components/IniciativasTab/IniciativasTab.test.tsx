@@ -240,9 +240,28 @@ describe('a lista', () => {
     return { onSelecionar, onIrPara };
   }
   const grupo = (name: string) => screen.getByRole('group', { name });
-  const nomesEm = (el: HTMLElement) => [...el.querySelectorAll('.ini-open')].map(b => b.textContent);
+  const nomesEm = (el: HTMLElement) => [...el.querySelectorAll('.rol-abrir')].map(b => b.textContent);
   const linhaDe = (nome: string) => screen.getByRole('button', { name: nome }).closest<HTMLElement>('.ini-linha')!;
   const agrupar = (valor: string) => fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar' }), { target: { value: valor } });
+
+  it('o recorte chega inteiro: o filtro deixado antes sai, e o de agora vale', () => {
+    const deAntes = () => {
+      sessionStorage.setItem('riskMatrix.session.iniciativas.busca', '"ferramental"');
+      sessionStorage.setItem('riskMatrix.session.iniciativas.dono', '"p"');
+      sessionStorage.setItem('riskMatrix.session.iniciativas.visao', '"sem_kr"');
+    };
+    const naTela = () => nomesEm(screen.getByRole('region', { name: 'Portfólio de iniciativas' }));
+    deAntes();
+    montar();
+    expect(naTela()).toEqual(['Do ferramental']);
+    cleanup();
+
+    deAntes();
+    montar({}, { recorte: 'iniciativas_de:p', idsDoRecorte: new Set(['x', 'y']) });
+    expect(naTela().sort()).toEqual(['Com KR', 'Sem KR nenhum']);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar iniciativas' }), { target: { value: 'nenhum' } });
+    expect(naTela()).toEqual(['Sem KR nenhum']);
+  });
 
   it('o subtítulo diz o que anda, o que devia ter começado e quanto já se entregou', () => {
     montar();
@@ -258,7 +277,7 @@ describe('a lista', () => {
     expect(linhaDe('Já entregue').textContent).toContain('Ferramental');
     expect(linhaDe('Do ferramental').textContent).not.toContain('Ferramental');
     // É o último grupo da lista.
-    expect(screen.getAllByRole('group').filter(g => g.classList.contains('ini-grupo')).at(-1)).toBe(grupo('Encerradas'));
+    expect(screen.getAllByRole('group').filter(g => g.classList.contains('rol-grupo')).at(-1)).toBe(grupo('Encerradas'));
   });
 
   it('quando só há encerradas na tela, elas já vêm abertas', () => {
@@ -315,7 +334,7 @@ describe('a lista', () => {
   });
 
   it('"escolher" o KR aparece onde há o que escolher; para resolver a lacuna, em todas', () => {
-    const escolher = () => screen.queryAllByRole('button', { name: /Não move KR/ }).map(b => b.closest('.ini-linha')!.querySelector('.ini-open')!.textContent);
+    const escolher = () => screen.queryAllByRole('button', { name: /Não move KR/ }).map(b => b.closest('.ini-linha')!.querySelector('.rol-abrir')!.textContent);
     montar();
     expect(escolher()).toEqual(['Sem KR nenhum']);
     fireEvent.click(within(screen.getByRole('group', { name: 'Visões salvas' })).getByRole('button', { name: /Sem KR/ }));

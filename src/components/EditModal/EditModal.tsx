@@ -386,9 +386,9 @@ export function EditModal({
 
             {legado && linhas.length > 0 && (
               <div className="form-aviso modal-bloco-topo">
-                Este plano ainda está só dentro do registro. Salvar traz estas {linhas.length}{' '}
-                {linhas.length === 1 ? 'ação' : 'ações'} para o rastro — até lá, o risco aparece
-                como sem tratamento.
+                Este plano ainda está só dentro do registro. Salvar grava{' '}
+                {linhas.length === 1 ? 'esta ação' : `estas ${linhas.length} ações uma a uma`}; até lá,
+                o risco aparece como sem tratamento.
               </div>
             )}
 

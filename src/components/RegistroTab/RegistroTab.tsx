@@ -1,290 +1,239 @@
+import { useMemo, type ReactNode } from 'react';
+import type { AcaoRisco, Density, Iniciativa, Objetivo, Pessoa, StoredRiskRecord } from '../../types';
 import { useSessionState } from '../../hooks/useSessionState';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { AcaoRisco, Density, Iniciativa, RegistroStatus, RiskRecord, SortDir, SortKey, StoredRiskRecord } from '../../types';
-import { REGISTRO_STATUSES } from '../../types';
-import { buildRows, type EnrichedRow } from '../../lib/rows';
-import { computeCompletude, computeScore, scoreTier, COMPLETUDE_FIELDS } from '../../lib/calculations';
-import { riscosMapeados, riscosSemTratamento } from '../../lib/portfolioMetrics';
-import { plural } from '../../lib/portfolioLabels';
-import { julgar } from '../../lib/portfolioUi';
-import { readColWidths, readDensity, readStatusFilter, writeDensity, writePref } from '../../lib/uiPrefs';
-import { Kpi, KpiRow } from '../common/Kpi';
-import { FilterBar } from './FilterBar';
-import { RiskTable } from './RiskTable';
-
-const COL_WIDTHS_KEY = 'riskMatrix.colWidths.v1';
-const DENSITY_KEY = 'riskMatrix.density.v1';
-const STATUS_FILTER_KEY = 'riskMatrix.statusFilter.v1';
-const COL_WIDTHS_SAVE_DELAY = 300;
-
-/** Nome de cada campo da completude, como a barra de qualidade o cita. */
-const ROTULO_CAMPO: Record<string, string> = {
-  risco: 'descrição', probab: 'probabilidade', impact: 'impacto', acoes: 'ações',
-  esforco: 'esforço', impacto2: 'impacto da ação', gravidade: 'gravidade',
-  recurso: 'recurso', responsavel: 'responsável', status: 'status',
-};
-
-function campoVazio(r: RiskRecord, f: keyof RiskRecord): boolean {
-  const v = r[f];
-  return v == null || v === '';
-}
+import { formatarDataLonga, formatarNota, plural } from '../../lib/portfolioLabels';
+import {
+  FILTRO_VAZIO, linhasDeRisco, noFiltro, ordenarRiscos, semCampo, temFiltro,
+  type ColunaRisco, type Falta, type FiltroRiscos, type LinhaRisco, type OrdemRiscos,
+} from '../../lib/linhasDeRisco';
+import { Criticidade } from '../common/Criticidade';
+import { DensityToggle } from '../common/DensityToggle';
+import { EmptyState } from '../common/EmptyState';
+import { EstadoTarefa } from '../common/EstadoTarefa';
+import { GrupoRecolhivel } from '../common/GrupoRecolhivel';
+import { BarraRiscos } from './BarraRiscos';
+import type { AbaRisco } from './CaminhoDoRisco';
+import { FaltamDadosDosRiscos } from './FaltamDadosDosRiscos';
+import { Resposta } from './Resposta';
 
 interface RegistroTabProps {
   idsDoRecorte?: Set<string> | null;
   /** Que elo solto trouxe a pessoa até aqui (`ChaveLacuna`): o título fala dele. */
   recorte?: string | null;
   records: StoredRiskRecord[];
-  /** Ações e iniciativas: o título conta os riscos sem tratamento, que é derivado. */
   acoes: AcaoRisco[];
   iniciativas: Iniciativa[];
-  onOpenEdit: (idx: number) => void;
-  onDeleteRow: (idx: number) => void;
+  objetivos: Objetivo[];
+  pessoas: Pessoa[];
+  filtro: FiltroRiscos;
+  onFiltro: (f: FiltroRiscos) => void;
+  onAbrirRisco: (id: string, aba?: AbaRisco) => void;
+  /** Só o que falta preencher naquele campo, sem os outros filtros nem o recorte. */
+  onVerFalta: (falta: Falta) => void;
   onAddRow: () => void;
-  areaOptions: string[];
-  categoriaOptions: string[];
-  /** O cabeçalho dos quatro modos, que o `App` monta; daqui vão só os textos. */
+  /** O cabeçalho dos três modos, que o `App` monta; daqui vão só os textos. */
   cabecalho: (titulo: ReactNode, subtitulo: string) => ReactNode;
 }
 
-function sortValue(row: EnrichedRow, key: SortKey): number | null {
-  if (key === 'score') return row.score;
-  if (key === 'prioriz') return row.prioriz;
-  if (key === 'probab') return row.record.probab;
-  if (key === 'impact') return row.record.impact;
-  return null;
+/** `dir` é a direção do primeiro clique: o texto começa no A, a nota na maior. */
+const COLUNAS: readonly { id: ColunaRisco; rotulo: string; ajuda: string; dir: OrdemRiscos['dir'] }[] = [
+  { id: 'risco', rotulo: 'Risco', ajuda: 'Ordenar pelo nome', dir: 'asc' },
+  { id: 'criticidade', rotulo: 'Criticidade', ajuda: 'Probabilidade × impacto', dir: 'desc' },
+  { id: 'tratamento', rotulo: 'Tratamento', ajuda: 'O estado e o que está sendo feito', dir: 'asc' },
+  { id: 'objetivo', rotulo: 'Objetivo', ajuda: 'O objetivo que o tratamento sustenta, pela ação e pela iniciativa', dir: 'asc' },
+  { id: 'dono', rotulo: 'Dono', ajuda: 'Quem toca a ação ou, sem ela, o responsável do cadastro', dir: 'asc' },
+  { id: 'prioridade', rotulo: 'Prioridade', ajuda: 'Impacto da ação ÷ esforço + gravidade', dir: 'desc' },
+];
+
+/** O título fala do que está na tela: o elo que trouxe a pessoa ou, sem ele, o que falta para ordenar. */
+function tituloDaTabela(linhas: LinhaRisco[], visiveis: LinhaRisco[], recorte: string | null | undefined): ReactNode {
+  const n = visiveis.length;
+  if (recorte === 'risco_sem_objetivo') {
+    return n === 0 ? 'Nenhum risco tratado sem objetivo' : (
+      <><em>{plural(n, 'risco', 'riscos')}</em>{n === 1 ? ' não sustenta' : ' não sustentam'} objetivo nenhum</>
+    );
+  }
+  if (recorte === 'risco_sem_tratamento') {
+    const criticos = visiveis.filter(l => l.tier === 'critico').length;
+    return n === 0 ? 'Nenhum risco sem tratamento' : (
+      <>
+        <em>{plural(n, 'risco sem tratamento', 'riscos sem tratamento')}</em>
+        {criticos > 0 && `, ${criticos} ${criticos === 1 ? 'deles crítico' : 'deles críticos'}`}
+      </>
+    );
+  }
+  const total = linhas.length;
+  if (total === 0) return 'Registro de riscos e ações';
+  const semNota = linhas.filter(l => semCampo(l, 'nota')).length;
+  if (semNota === 0) return total === 1 ? '1 risco mapeado, com nota' : `${total} riscos mapeados, todos com nota`;
+  if (total === 1) return 'O único risco mapeado ainda está sem nota';
+  return `${semNota} dos ${total} riscos ainda ${semNota === 1 ? 'está' : 'estão'} sem nota`;
 }
 
+/**
+ * O registro de riscos, uma linha por risco: só o que se usa para decidir. O
+ * resto do cadastro continua inteiro no formulário (o clique na linha) e no CSV.
+ */
 export function RegistroTab({
-  records, acoes, iniciativas, onOpenEdit, onDeleteRow, onAddRow,
-  areaOptions, categoriaOptions, cabecalho, idsDoRecorte, recorte,
+  records, acoes, iniciativas, objetivos, pessoas, filtro, onFiltro, onAbrirRisco, onVerFalta, onAddRow,
+  cabecalho, idsDoRecorte, recorte,
 }: RegistroTabProps) {
-  const [search, setSearch] = useSessionState('riscos.busca', '');
-  // Seleção múltipla de status persistida entre sessões; array vazio = todos.
-  const [statusFilter, setStatusFilter] = useState<RegistroStatus[]>(() => readStatusFilter(STATUS_FILTER_KEY, REGISTRO_STATUSES));
-  const [areaFilter, setAreaFilter] = useSessionState('riscos.area', 'Todos');
-  const [categoriaFilter, setCategoriaFilter] = useSessionState('riscos.categoria', 'Todos');
-  const [sortKey, setSortKey] = useSessionState<SortKey>('riscos.ordem', null);
-  const [sortDir, setSortDir] = useSessionState<SortDir>('riscos.direcao', 'desc');
-  // Recorte "só o que falta preencher": vem da barra de qualidade do cadastro.
-  const [soIncompletos, setSoIncompletos] = useSessionState('riscos.incompletos', false);
-  const [colWidths, setColWidths] = useState(() => readColWidths(COL_WIDTHS_KEY));
-  const [density, setDensity] = useState<Density>(() => readDensity(DENSITY_KEY));
+  const [ordem, setOrdem] = useSessionState<OrdemRiscos>('riscos.ordemTabela', { coluna: 'criticidade', dir: 'desc' });
+  const [densidade, setDensidade] = useSessionState<Density>('riscos.densidade', 'comfortable');
+  const [brancasAbertas, setBrancasAbertas] = useSessionState('riscos.brancas', false);
 
-  // O drag de resize atualiza colWidths a cada mousemove; grava com debounce
-  // para não escrever no localStorage dezenas de vezes por segundo.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(COL_WIDTHS_KEY, JSON.stringify(colWidths));
-      } catch {
-        // storage indisponível — preferência vale só para a sessão
-      }
-    }, COL_WIDTHS_SAVE_DELAY);
-    return () => clearTimeout(timer);
-  }, [colWidths]);
-
-  useEffect(() => { writeDensity(DENSITY_KEY, density); }, [density]);
-
-  useEffect(() => { writePref(STATUS_FILTER_KEY, statusFilter); }, [statusFilter]);
-
-  const rows = useMemo(() => buildRows(records), [records]);
-
-  // Os quatro KPIs contam RISCOS (linhas com descrição): a linha em branco é
-  // como se adiciona um registro, e com P e I já preenchidos ela inflava o
-  // "crítico" — a régua "uma por pergunta" do Painel, do Rastro e da Fila.
-  const rowsMapeadas = useMemo(() => rows.filter(row => row.record.risco.trim()), [rows]);
-  const totalRiscos = rowsMapeadas.length;
-  const totalEmAndamento = useMemo(() => rowsMapeadas.filter(r => r.normSt === 'Em andamento').length, [rowsMapeadas]);
-  const totalConcluido = useMemo(() => rowsMapeadas.filter(r => r.normSt === 'Concluído').length, [rowsMapeadas]);
-  // Criticidade é o score (P × I) acima de 14 — a mesma régua da Análise e do
-  // heatmap. A conta antiga olhava a priorização (≥ 6), que é outra pergunta.
-  const totalCritico = useMemo(() => rowsMapeadas.filter(r => scoreTier(r.score) === 'critico').length, [rowsMapeadas]);
-  const semTratamento = useMemo(
-    () => riscosSemTratamento(riscosMapeados(records), acoes, iniciativas),
-    [records, acoes, iniciativas],
+  const linhas = useMemo(
+    () => linhasDeRisco(records, acoes, iniciativas, objetivos, pessoas),
+    [records, acoes, iniciativas, objetivos, pessoas],
   );
-  const semTratamentoCriticos = useMemo(
-    () => semTratamento.filter(t => scoreTier(computeScore(t.risco)) === 'critico').length,
-    [semTratamento],
+  // O recorte do Painel vale sozinho: ele já é a lista que a pessoa pediu.
+  const visiveis = useMemo(
+    () => ordenarRiscos(linhas.filter(l => (idsDoRecorte ? idsDoRecorte.has(l.risco.id) : noFiltro(l, filtro))), ordem),
+    [linhas, idsDoRecorte, filtro, ordem],
   );
-  // A qualidade do cadastro também mede só risco: a linha em branco tem os dez
-  // campos vazios por definição, e com ela a tela dizia "57 incompletos" ao
-  // lado de "46 riscos mapeados". Ela é dita à parte, na contagem da lista.
-  const mapeados = useMemo(() => rowsMapeadas.map(row => row.record), [rowsMapeadas]);
-  const completude = useMemo(() => computeCompletude(mapeados), [mapeados]);
-  /** Campos mais vazios, do pior para o melhor — é o que a barra de qualidade cita. */
-  const camposVazios = useMemo(() => COMPLETUDE_FIELDS
-    .map(f => ({ campo: f, n: mapeados.filter(r => campoVazio(r, f)).length }))
-    .filter(x => x.n > 0)
-    .sort((a, b) => b.n - a.n), [mapeados]);
-  const incompletos = useMemo(
-    () => new Set(rowsMapeadas.filter(row => COMPLETUDE_FIELDS.some(f => campoVazio(row.record, f)))),
-    [rowsMapeadas],
-  );
-  const nIncompletos = incompletos.size;
+  const total = linhas.length;
+  // A linha sem descrição não é risco, mas várias guardam ação de verdade: sem
+  // lugar para elas, ninguém escreveria a ameaça que falta nem limparia a sobra.
+  const brancas = useMemo(() => records.filter(r => !r.risco.trim()).map(r => ({
+    r, acao: acoes.find(a => a.risco_id === r.id && a.status !== 'cancelada'),
+  })), [records, acoes]);
+  const comAcao = brancas.filter(b => b.acao).length;
+  const mostraBrancas = brancas.length > 0 && !idsDoRecorte && (total === 0 || !temFiltro(filtro));
 
-  const visibleRows = useMemo(() => {
-    const q = search.toLowerCase().trim();
-    let result = rows.filter(row => {
-      if (idsDoRecorte) return idsDoRecorte.has((row.record as RiskRecord & { id: string }).id);
-      if (soIncompletos && !incompletos.has(row)) return false;
-      if (statusFilter.length > 0 && !statusFilter.includes(row.normSt as RegistroStatus)) return false;
-      if (areaFilter !== 'Todos' && row.record.area !== areaFilter) return false;
-      if (categoriaFilter !== 'Todos' && row.record.categoria !== categoriaFilter) return false;
-      if (!q) return true;
-      const hay = [row.record.area, row.record.rotina, row.record.categoria, row.record.risco, row.record.acoes, row.record.recurso, row.record.responsavel]
-        .join(' ').toLowerCase();
-      return hay.includes(q);
-    });
-    if (sortKey) {
-      const dir = sortDir === 'asc' ? 1 : -1;
-      result = result.slice().sort((a, b) => {
-        const va = sortValue(a, sortKey);
-        const vb = sortValue(b, sortKey);
-        if (va == null && vb == null) return 0;
-        if (va == null) return 1;
-        if (vb == null) return -1;
-        return (va - vb) * dir;
-      });
-    }
-    return result;
-  }, [rows, idsDoRecorte, incompletos, soIncompletos, search, statusFilter, areaFilter, categoriaFilter, sortKey, sortDir]);
-
-  function handleSort(key: NonNullable<SortKey>) {
-    if (sortKey === key) {
-      setSortDir(d => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortKey(key);
-      setSortDir('desc');
-    }
-  }
-
-  function handleColWidthChange(id: string, width: number) {
-    setColWidths(prev => ({ ...prev, [id]: width }));
-  }
-
-  function handleToggleStatus(status: RegistroStatus) {
-    setStatusFilter(prev => (prev.includes(status) ? prev.filter(s => s !== status) : [...prev, status]));
-  }
-
-  const emptyMessage = rows.length === 0
-    ? 'Nenhum risco mapeado'
-    : visibleRows.length === 0
-      ? 'Nenhum risco com esses filtros'
-      : undefined;
-  const emptyHint = rows.length === 0
-    ? 'O risco é o primeiro elo da cadeia. Com ele cadastrado, o Painel passa a mostrar o que ainda está solto.'
-    : `Os filtros não encontram nada entre os ${plural(rows.length, 'registro', 'registros')}. Limpe-os para ver tudo de novo.`;
-
-  const emptyAction = rows.length === 0
-    ? { label: '+ Novo risco', onClick: onAddRow }
-    : visibleRows.length === 0
-      ? {
-          label: 'Limpar filtros', onClick: () => {
-            setSearch('');
-            setStatusFilter([]);
-            setAreaFilter('Todos');
-            setCategoriaFilter('Todos');
-            setSoIncompletos(false);
-          },
-        }
-      : undefined;
-
-  // O título do registro inteiro fala dos sem tratamento. Quem chega pelo elo
-  // "não sustenta objetivo" via "12 riscos sem tratamento" sobre 21 riscos que
-  // não eram esses: neste recorte, o título é o do elo.
-  const nSemObjetivo = recorte === 'risco_sem_objetivo' ? idsDoRecorte?.size ?? 0 : 0;
+  const ordenarPor = (id: ColunaRisco) => setOrdem({ coluna: id, dir: COLUNAS.find(c => c.id === id)!.dir });
 
   return (
-    <div className="tab-page">
+    <div className="tab-page-lg">
       {cabecalho(
-        nSemObjetivo > 0 ? (
-          <>
-            <em>{plural(nSemObjetivo, 'risco', 'riscos')}</em>
-            {nSemObjetivo === 1 ? ' não sustenta' : ' não sustentam'} objetivo nenhum
-          </>
-        ) : totalRiscos === 0 ? 'Registro de riscos e ações' : semTratamento.length === 0 ? 'Nenhum risco sem tratamento' : (
-          <>
-            <em>{plural(semTratamento.length, 'risco sem tratamento', 'riscos sem tratamento')}</em>
-            {semTratamentoCriticos > 0 && `, ${semTratamentoCriticos} ${semTratamentoCriticos === 1 ? 'deles crítico' : 'deles críticos'}`}
-          </>
-        ),
-        `${plural(totalRiscos, 'risco mapeado', 'riscos mapeados')} · criticidade = probabilidade × impacto`,
+        tituloDaTabela(linhas, visiveis, idsDoRecorte ? recorte : null),
+        !idsDoRecorte && linhas.some(l => semCampo(l, 'nota'))
+          ? 'Sem probabilidade e impacto, o risco não entra na ordem.'
+          : 'A criticidade é probabilidade × impacto, de 1 a 25.',
       )}
 
-      {/* A melhor métrica da tela estava enterrada como quinto KPI. Vira uma
-          régua sob o título, com os campos mais vazios e o botão que abre só
-          o que falta preencher. */}
-      {totalRiscos > 0 && (
-        <div className="qualidade-bar" role="group" aria-label="Qualidade do cadastro">
-          <span className="qualidade-rotulo">Cadastro preenchido</span>
-          <span className="qualidade-track" aria-hidden="true">
-            <span className="qualidade-fill" style={{ width: `${completude}%` }} />
-          </span>
-          <span className="qualidade-valor tabular">{completude}%</span>
-          {camposVazios.length > 0 && (
-            <span className="qualidade-nota">
-              mais vazios: {camposVazios.slice(0, 3).map(c => `${ROTULO_CAMPO[c.campo] ?? c.campo} (${c.n})`).join(' · ')}
-            </span>
+      {total === 0 && (
+        <EmptyState
+          message="Nenhum risco mapeado"
+          hint="O risco é o primeiro elo da cadeia. Com ele cadastrado, o Painel passa a mostrar o que ainda está solto."
+          action={{ label: '+ Novo risco', onClick: onAddRow }}
+        />
+      )}
+      {(total > 0 || mostraBrancas) && (
+        <div className="rol-pagina" data-densidade={densidade}>
+          {total > 0 && !idsDoRecorte && (
+            <BarraRiscos
+              linhas={linhas} filtro={filtro} onFiltro={onFiltro}
+              extra={(
+                <>
+                  <div className="tabela-riscos-linhas">Linhas<DensityToggle density={densidade} onChange={setDensidade} /></div>
+                  {/* Só onde o cabeçalho das colunas já não dá conta da ordem. */}
+                  <label className="tabela-riscos-ordem">
+                    Ordem
+                    <select className="select-filter" value={ordem.coluna} onChange={e => ordenarPor(e.target.value as ColunaRisco)}>
+                      {COLUNAS.map(c => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
+                    </select>
+                  </label>
+                </>
+              )}
+            />
           )}
-          {nIncompletos > 0 && (
-            <button
-              className="btn btn-ghost"
-              aria-pressed={soIncompletos}
-              onClick={() => setSoIncompletos(!soIncompletos)}
-            >
-              {soIncompletos ? 'Mostrar todos' : `Abrir os incompletos · ${nIncompletos}`}
-            </button>
-          )}
+          <section className="card rol links-curtos tabela-riscos" aria-label="Registro de riscos">
+            {total > 0 && (
+              <table>
+                <thead>
+                  <tr>
+                    {COLUNAS.map(c => {
+                      const ativa = ordem.coluna === c.id;
+                      return (
+                        <th key={c.id} scope="col" data-col={c.id} aria-sort={ativa ? (ordem.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                          <button
+                            type="button" title={c.ajuda}
+                            onClick={() => (ativa ? setOrdem({ coluna: c.id, dir: ordem.dir === 'asc' ? 'desc' : 'asc' }) : ordenarPor(c.id))}
+                          >
+                            {c.rotulo}
+                            {ativa && <span aria-hidden="true">{ordem.dir === 'asc' ? ' ▲' : ' ▼'}</span>}
+                          </button>
+                          {c.id === 'risco' && (
+                            <span className="tabela-riscos-conta" role="status"> · {visiveis.length === total ? total : `${visiveis.length} de ${total}`}</span>
+                          )}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>{visiveis.map(l => <Linha key={l.risco.id} linha={l} onAbrirRisco={onAbrirRisco} />)}</tbody>
+              </table>
+            )}
+            {total > 0 && visiveis.length === 0 && (idsDoRecorte
+              ? <EmptyState message="Nada solto neste elo" hint="Todos os riscos que estavam aqui já foram resolvidos." />
+              : (
+                <EmptyState
+                  message="Nenhum risco com esses filtros" hint="Limpe a busca ou escolha outro estado."
+                  action={{ label: 'Limpar filtros', onClick: () => onFiltro(FILTRO_VAZIO) }}
+                />
+              ))}
+            {mostraBrancas && (
+              <GrupoRecolhivel
+                titulo="Linhas sem descrição" n={brancas.length} unidade={['linha', 'linhas']} cor="petroleo"
+                direita={(
+                  <span>
+                    não contam como risco{comAcao > 0 && `; ${comAcao} ${comAcao === 1 ? 'tem' : 'têm'} ação sem a ameaça escrita`}
+                  </span>
+                )}
+                aberto={total === 0 || brancasAbertas}
+                onAlternar={total === 0 ? undefined : () => setBrancasAbertas(!brancasAbertas)}
+              >
+                <ul className="rol-lista">
+                  {brancas.map(({ r, acao }) => (
+                    <li key={r.id} className="tabela-riscos-branca">
+                      <div>{acao?.descricao ?? 'Linha em branco'}<small>{[r.area, r.rotina].filter(Boolean).join(' · ')}</small></div>
+                      <button type="button" className="btn btn-ghost" onClick={() => onAbrirRisco(r.id, 'resumo')}>Descrever a ameaça</button>
+                    </li>
+                  ))}
+                </ul>
+              </GrupoRecolhivel>
+            )}
+          </section>
+          {total > 0 && <FaltamDadosDosRiscos linhas={linhas} onVerFalta={onVerFalta} />}
         </div>
       )}
-
-      <KpiRow colunas={4}>
-        <Kpi label="Riscos mapeados" valor={totalRiscos} sub="só linhas com descrição" acento="brand" />
-        <Kpi label="Em andamento" valor={totalEmAndamento} sub="com status em andamento" acento="alto" />
-        <Kpi
-          label="Concluídas" valor={totalConcluido} sub="com status concluído" acento="baixo"
-          {...(totalConcluido > 0 ? julgar('ok', 'Concluído') : {})}
-        />
-        <Kpi
-          label="Criticidade crítica" valor={totalCritico} sub="acima de 14 pontos" acento="critico"
-          {...(totalCritico > 0 ? julgar('risco', 'Crítico') : {})}
-        />
-      </KpiRow>
-
-      <FilterBar
-        search={search}
-        onSearchChange={setSearch}
-        statusFilter={statusFilter}
-        onToggleStatus={handleToggleStatus}
-        onClearStatus={() => setStatusFilter([])}
-        areaFilter={areaFilter}
-        onAreaFilterChange={setAreaFilter}
-        areaOptions={areaOptions}
-        categoriaFilter={categoriaFilter}
-        onCategoriaFilterChange={setCategoriaFilter}
-        categoriaOptions={categoriaOptions}
-        visibleCount={visibleRows.length}
-        totalCount={rows.length}
-        semDescricao={rows.length - totalRiscos}
-        density={density}
-        onDensityChange={setDensity}
-      />
-
-      <RiskTable
-        rows={visibleRows}
-        colWidths={colWidths}
-        onColWidthChange={handleColWidthChange}
-        sortKey={sortKey}
-        sortDir={sortDir}
-        onSort={handleSort}
-        onOpenEdit={onOpenEdit}
-        onDeleteRow={onDeleteRow}
-        emptyMessage={emptyMessage}
-        emptyHint={emptyHint}
-        emptyAction={emptyAction}
-        density={density}
-      />
     </div>
+  );
+}
+
+function Linha({ linha: l, onAbrirRisco }: { linha: LinhaRisco; onAbrirRisco: RegistroTabProps['onAbrirRisco'] }) {
+  const r = l.risco;
+  const objetivo = l.objetivos.map(o => o.descricao).join(' · ');
+  return (
+    <tr onClick={e => { if (!(e.target as Element).closest('button')) onAbrirRisco(r.id); }}>
+      <td data-col="risco">
+        <button type="button" className="rol-abrir" title={l.nome} onClick={() => onAbrirRisco(r.id)}>{l.nome}</button>
+        <small>
+          {r.area}
+          {/* Sai no celular, e leva junto o separador que é dela. */}
+          {r.rotina && <span className="tabela-riscos-rotina">{r.area && ' · '}{r.rotina}{!r.area && r.categoria && ' · '}</span>}
+          {r.area && r.categoria && ' · '}{r.categoria}
+          {r.resposta && r.resposta !== 'Mitigar' && <Resposta valor={r.resposta} />}
+        </small>
+      </td>
+      <td data-col="criticidade">
+        {l.score == null ? (
+          <button type="button" className="nao-preenchido" onClick={() => onAbrirRisco(r.id, 'resumo')}>dar nota P × I</button>
+        ) : (
+          <><Criticidade tier={l.tier} valor={l.score} /><small className="tabular">P {r.probab} × I {r.impact}</small></>
+        )}
+      </td>
+      <td data-col="tratamento">
+        {l.forma ? <EstadoTarefa estado={l.forma} rotulo={l.tratamento} /> : l.tratamento}
+        {r.data_situacao && <small className="tabular">em {formatarDataLonga(r.data_situacao)}</small>}
+      </td>
+      <td data-col="objetivo" data-vazio={!objetivo || undefined}>
+        {objetivo ? <span title={objetivo}>{objetivo}</span> : 'sem objetivo'}
+      </td>
+      <td data-col="dono">
+        {l.dono ?? <button type="button" className="nao-preenchido" onClick={() => onAbrirRisco(r.id, 'tratamento')}>definir</button>}
+      </td>
+      <td data-col="prioridade">{l.prioridade == null ? '—' : <b className="tabular">{formatarNota(l.prioridade)}</b>}</td>
+    </tr>
   );
 }

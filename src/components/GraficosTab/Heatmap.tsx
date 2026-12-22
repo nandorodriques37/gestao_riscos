@@ -27,7 +27,7 @@ export function Heatmap({ records, onCellClick }: HeatmapProps) {
   return (
     <div className="card card-col">
       <div className="section-title">{insight}</div>
-      <div className="section-subtitle">Probabilidade × impacto · selecione uma célula para examinar os riscos</div>
+      <div className="section-subtitle">Probabilidade × impacto · clique numa célula para ver os nomes</div>
       <div className="heatmap-row">
         <div className="heatmap-yaxis-label"><span>IMPACTO →</span></div>
         <div className="heatmap-ylabels">
@@ -38,7 +38,7 @@ export function Heatmap({ records, onCellClick }: HeatmapProps) {
           <div className="heatmap-grid" role="group" aria-label="Mapa de calor de probabilidade por impacto, grade 5 por 5">
             {cells.map(({ imp, prob, count }) => {
               const clickable = count > 0;
-              const label = `Probabilidade ${prob} · Impacto ${imp} · score ${prob * imp} — ${count} ${count === 1 ? 'risco' : 'riscos'}` + (clickable ? ' · clique para filtrar' : '');
+              const label = `Probabilidade ${prob} · Impacto ${imp} · score ${prob * imp} — ${count} ${count === 1 ? 'risco' : 'riscos'}` + (clickable ? ' · clique para ver os nomes' : '');
               return (
                 <div
                   key={`${prob}-${imp}`}

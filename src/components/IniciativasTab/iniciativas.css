@@ -1,26 +1,10 @@
 .iniciativas-page [hidden] { display: none !important; }
-/* ---------- Página ----------
-   As formas da lista (tabela, duas fileiras, celular) seguem a largura da
-   PÁGINA, não a da janela: com o menu lateral aberto a mesma janela dá 160px a
-   menos. Nada `position: fixed` pode morar aqui dentro: contêiner de medida
-   prende a camada fixa, e os modais já saem por portal. */
-.ini-pagina { --ini-topo: calc(var(--header-h) + var(--sp-2) + var(--ini-barra-h, 0px)); display: flex; flex-direction: column; gap: var(--sp-4); container: iniciativas / inline-size; }
+/* ---------- Lista ----------
+   A página, a barra, o cabeçalho das colunas e as linhas são o rol
+   (`styles/rol.css`), o mesmo de Riscos e Pessoas. Aqui, o que é só daqui. */
 
-/* ---------- Barra: visões e busca; embaixo, como ler a lista ----------
-   Acompanha a rolagem: trocar a visão não pode custar subir até o topo. */
-.ini-barra.card { position: sticky; z-index: 10; top: calc(var(--header-h) + var(--sp-2)); display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); }
-/* Presa, ela para a 8px do cabeçalho do app: sem este tapume as linhas roladas
-   apareciam cortadas nesse vão. É a sombra que o pinta, porque ela contorna o
-   canto redondo; o recorte deixa só a faixa de cima. */
-.ini-barra.card::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; box-shadow: 0 0 0 var(--sp-3) var(--bg-canvas); clip-path: inset(calc(-1 * var(--sp-2)) 0 calc(100% - var(--r-card))); pointer-events: none; }
-.ini-barra-1, .ini-barra-2, .ini-busca, .ini-controles { display: flex; align-items: center; min-width: 0; }
-.ini-barra-1 { flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); }
-.ini-visoes { display: flex; flex-wrap: wrap; }
-.ini-visao-n { margin-left: var(--sp-2); font-weight: var(--fw-heavy); }
-.ini-visoes .filter-pill { min-height: max(calc(var(--control-h) - 6px), var(--tap-min)); }
-.ini-visoes .filter-pill:disabled { opacity: 0.45; cursor: not-allowed; }
-.ini-busca { flex: 1 1 280px; gap: var(--sp-2); }
-.ini-busca .search-input { flex: 1; min-width: 0; max-width: none; }
+/* A segunda fileira da barra: a contagem, a legenda dos marcos e como ler. */
+.ini-barra-2, .ini-controles { display: flex; align-items: center; min-width: 0; }
 .ini-barra-2 { flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); }
 .ini-conta { font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--ink-1); white-space: nowrap; }
 .ini-legenda { display: flex; gap: var(--sp-4); font-size: var(--fs-sm); color: var(--ink-3); white-space: nowrap; }
@@ -28,32 +12,12 @@
 .ini-controles { gap: var(--sp-3); margin-left: auto; }
 .ini-controles label { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-3); }
 .ini-controles .select-filter { field-sizing: content; }
-.ini-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--sp-3); }
-.ini-filters label { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--ink-3); }
-.ini-filters select { width: 100%; min-width: 0; }
-
-/* ---------- Lista: uma linha por iniciativa ----------
-   Um cabeçalho de colunas só, que para sob a barra. `clip` arredonda o canto
-   sem virar contêiner de rolagem, e só assim o cabeçalho mede a página. */
-.ini-lista.card { --ini-cols: 144px 196px 118px 76px; padding: 0 var(--sp-4) var(--sp-4); overflow: clip; }
-.ini-lista:not([data-sem-dono]) { --ini-col-dono: 116px; }
-.ini-colunas, .ini-linha { display: grid; grid-template-columns: minmax(0, 1fr) var(--ini-col-dono,) var(--ini-cols); align-items: center; column-gap: var(--sp-4); padding-inline: var(--sp-3); }
-.ini-colunas { position: sticky; z-index: 5; top: var(--ini-topo); min-height: 40px; margin-inline: calc(-1 * var(--sp-4)); padding-inline: calc(var(--sp-4) + var(--sp-3)); border-bottom: 1px solid var(--line-hairline); background: var(--surface-2); color: var(--ink-3); font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: var(--tracking-rotulo); text-transform: uppercase; }
+.ini-lista { --rol-cols: minmax(0, 1fr) 116px 144px 196px 118px 76px; }
+/* Agrupada por responsável, a faixa do grupo já diz quem é. */
+.ini-lista[data-sem-dono] { --rol-cols: minmax(0, 1fr) 144px 196px 118px 76px; }
 .ini-colunas > :last-child, .ini-nota { text-align: right; }
-
-.ini-grupo { padding-top: var(--sp-3); }
-.ini-grupo .faixa-grupo-dir { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); margin-left: auto; }
-.ini-grupo .faixa-grupo-dir b { color: var(--ink-1); }
 .ini-kr-pilula { display: inline-flex; align-items: center; gap: var(--sp-2); }
 
-.ini-linha { min-height: 62px; padding-block: var(--sp-2); cursor: pointer; transition: background var(--dur-fast) var(--ease); }
-.ini-linha + .ini-linha { border-top: 1px solid var(--line-hairline); }
-.ini-linha:hover, .ini-linha:focus-within { background: var(--bg-hover); }
-.ini-linha > * { min-width: 0; }
-.ini-linha small { display: block; font-size: var(--fs-sm); line-height: 1.4; color: var(--ink-3); }
-.ini-linha small[data-alerta] { color: var(--alerta-texto); font-weight: var(--fw-semibold); }
-.ini-open { display: block; padding: 0; background: transparent; border: 0; color: var(--ink-1); font: inherit; font-size: var(--fs-md); font-weight: var(--fw-semibold); line-height: 1.35; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-.ini-open:hover { color: var(--brand-text); }
 .ini-apoio { display: flex; font-size: var(--fs-sm); line-height: 1.4; color: var(--ink-3); }
 .ini-apoio > * { flex: none; }
 .ini-apoio > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -66,14 +30,6 @@
 .ini-marcos small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ini-nota b { font-family: var(--font-display); font-size: var(--fs-lg); }
 .ini-travessao { color: var(--ink-3); }
-
-/* Link curto na linha ou na faixa: fica acima do botão que se estica, e no
-   toque a área cresce sem empurrar o que está em volta (com mouse `--tap-min` é
-   zero e a camada some). */
-:is(.ini-lista, .matriz-vista) :is(.link-ini, .nao-preenchido) { position: relative; z-index: 1; font-size: var(--fs-sm); }
-:is(.ini-lista, .matriz-vista) :is(.link-ini, .nao-preenchido)::after, .matriz-quad::after { content: ''; position: absolute; inset: calc((100% - var(--tap-min)) / 2) 0; }
-:is(.ini-lista, .matriz-vista) .link-ini { min-height: 0; color: var(--brand-text); }
-.ini-lista button { min-height: 0; scroll-margin-top: calc(var(--ini-topo) + 40px + var(--sp-2)); }
 
 /* Quadradinho de marco: a FORMA diz o estado (a cor só reforça).
    cheio = entregue · meio = em curso · vazado = não iniciado ·
@@ -126,24 +82,15 @@
 }
 
 /* ---------- As outras larguras da lista ---------- */
-@container iniciativas (max-width: 1040px) {
-  .ini-lista.card { --ini-cols: 140px 168px 112px 78px; }
-  .ini-lista:not([data-sem-dono]) { --ini-col-dono: 104px; }
-  .ini-colunas, .ini-linha { column-gap: var(--sp-3); }
-  .ini-visoes .filter-pill { padding-inline: var(--sp-2); }
+@container rol (max-width: 1040px) {
+  .ini-lista { --rol-cols: minmax(0, 1fr) 104px 140px 168px 112px 78px; }
+  .ini-lista[data-sem-dono] { --rol-cols: minmax(0, 1fr) 140px 168px 112px 78px; }
   .ini-barra-2 { column-gap: var(--sp-4); }
-}
-
-/* A barra quebra em três fileiras: presa, tomava um terço da tela. */
-@container iniciativas (max-width: 939px) {
-  .ini-barra.card { position: static; }
-  .ini-barra.card::before { content: none; }
-  .ini-lista.card { --ini-topo: var(--header-h); }
 }
 
 /* Duas fileiras: a coluna do nome espremia a palavra por linha. Sem cabeçalho,
    o fim diz o próprio nome. */
-@container iniciativas (max-width: 899px) {
+@container rol (max-width: 899px) {
   .ini-colunas { display: none; }
   .ini-linha { grid-template: 'nome nome nome nota' 'estado dono marcos fim' / 150px minmax(0, 1fr) minmax(0, 1.5fr) 118px; row-gap: var(--sp-2); align-items: start; padding-block: var(--sp-3); }
   .ini-nome { grid-area: nome; }
@@ -153,31 +100,19 @@
   .ini-marcos { grid-area: marcos; }
   .ini-fim { grid-area: fim; text-align: right; }
 }
-@container iniciativas (min-width: 900px) {
+@container rol (min-width: 900px) {
   .ini-fim-rotulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* Celular: nome e nota, situação e dono, marcos e fim. Agrupar e Ordem moram
    dentro de "Filtros"; replanejar o lote, não. */
-@container iniciativas (max-width: 559px) {
-  .ini-barra.card { padding: var(--sp-2) var(--sp-3); }
-  .ini-visoes { flex: 1 1 100%; flex-wrap: nowrap; margin-inline: calc(-1 * var(--sp-3)); padding-inline: var(--sp-3); overflow-x: auto; scrollbar-width: none; }
-  .ini-visoes .filter-pill { flex: none; padding-inline: var(--sp-3); }
+@container rol (max-width: 559px) {
   .ini-barra-2 { display: contents; }
-  .ini-legenda, .ini-barra:not([data-filtros]) .ini-controles { display: none; }
+  .ini-legenda, .rol-barra:not([data-filtros]) .ini-controles { display: none; }
   .ini-conta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ini-controles { display: grid; grid-template-columns: 1fr 1fr; margin-left: 0; }
   .ini-controles label { display: grid; gap: var(--sp-1); }
   .ini-controles .select-filter { width: 100%; }
-
-  .ini-lista.card { padding: 0 var(--sp-3) var(--sp-3); }
-  .ini-grupo .faixa-grupo { gap: 0 var(--sp-2); min-height: var(--tap-min); padding: var(--sp-2) var(--sp-3); }
-  .ini-grupo .faixa-grupo-esq { width: 100%; }
-  .ini-grupo .faixa-grupo-icone { display: none; }
-  .ini-grupo .faixa-grupo-titulo { flex: 1; font-size: var(--fs-lg); line-height: 1.25; }
-  /* Sob o nome, não sob a seta. */
-  .ini-grupo .faixa-grupo-dir { width: 100%; padding-left: calc(var(--sp-3) + var(--sp-2)); }
-  .ini-unidade { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
   .ini-linha { position: relative; grid-template: 'nome nome nota' 'estado dono dono' 'marcos fim fim' / minmax(0, 1fr) auto auto; gap: var(--sp-1) var(--sp-2); min-height: 0; padding: var(--sp-3) var(--sp-1); align-items: center; }
   .ini-nota { align-self: start; }
@@ -192,7 +127,7 @@
      vencido, o que importa é há quanto tempo. */
   .ini-marcos > .marco-stepper ~ small, .ini-fim:has(> small) > span { display: none; }
   /* O cartão inteiro abre pelo título: o alvo é a faixa toda, atrás dos links. */
-  .ini-open::after { content: ''; position: absolute; inset: 0; }
+  .ini-linha .rol-abrir::after { content: ''; position: absolute; inset: 0; }
 }
 
 /* ---------- Matriz: o gráfico e, ao lado, a fila na ordem da nota ----------
@@ -230,6 +165,7 @@
 /* Os quadrantes são uma camada sobre o gráfico: só o nome recebe o clique. */
 .matriz-quads { z-index: 1; pointer-events: none; }
 .matriz-quad { position: absolute; min-height: 0; padding: var(--sp-1) var(--sp-2); border: 0; border-radius: var(--r-xs); background: transparent; color: var(--ink-3); font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: var(--tracking-rotulo); text-transform: uppercase; pointer-events: auto; }
+.matriz-quad::after { content: ''; position: absolute; inset: calc((100% - var(--tap-min)) / 2) 0; }
 .matriz-quad[data-quadrante='qw'] { top: var(--sp-1); left: var(--sp-1); color: var(--camada-iniciativa); }
 .matriz-quad[data-quadrante='ga'] { top: var(--sp-1); right: var(--sp-1); }
 .matriz-quad[data-quadrante='bp'] { bottom: var(--sp-1); left: var(--sp-1); }
@@ -253,7 +189,7 @@
 .matriz-onde { margin: var(--sp-1) 0 0; }
 .matriz-fila ol { flex: 1; margin: var(--sp-2) 0 0; padding: 0; list-style: none; }
 .matriz-fila li { border-top: 1px solid var(--line-hairline); }
-.matriz-fila li > button { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; column-gap: var(--sp-2); width: 100%; min-height: 50px; padding: var(--sp-1); border: 0; background: none; color: var(--ink-1); text-align: left; scroll-margin-top: calc(var(--ini-topo) + var(--sp-2)); }
+.matriz-fila li > button { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; column-gap: var(--sp-2); width: 100%; min-height: 50px; padding: var(--sp-1); border: 0; background: none; color: var(--ink-1); text-align: left; scroll-margin-top: calc(var(--rol-topo) + var(--sp-2)); }
 .matriz-fila li > button:hover, .matriz-fila li[data-sobre] > button { background: var(--bg-hover); }
 .matriz-n { grid-row: 1 / 3; font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--ink-3); }
 .matriz-nome { overflow: hidden; font-size: var(--fs-md); font-weight: var(--fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
@@ -268,14 +204,14 @@
 
 /* Parado ao lado da fila aberta, na janela em que ele cabe inteiro sob a barra. */
 @media (min-height: 800px) {
-  .matriz-grafico { position: sticky; top: calc(var(--ini-topo) + var(--sp-4)); }
+  .matriz-grafico { position: sticky; top: calc(var(--rol-topo) + var(--sp-4)); }
 }
-@container iniciativas (max-width: 939px) {
+@container rol (max-width: 939px) {
   .matriz-vista { grid-template-columns: minmax(0, 1fr); }
   .matriz-grafico { position: static; }
 }
 /* No celular os quadrantes sobem para cima do gráfico, em botões de verdade. */
-@container iniciativas (max-width: 559px) {
+@container rol (max-width: 559px) {
   .matriz-vista > .card { padding: var(--sp-3); }
   .matriz-topo { flex-wrap: wrap; gap: 0 var(--sp-3); }
   .matriz-quadro { grid-template-columns: 14px 22px minmax(0, 1fr); grid-template-rows: auto 300px 22px 18px; margin-top: var(--sp-2); }

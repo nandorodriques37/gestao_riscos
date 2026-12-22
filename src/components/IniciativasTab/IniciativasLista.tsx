@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { Iniciativa, Kr, Marco, StatusIniciativa } from '../../types';
 import { iniciativaAtiva } from '../../lib/portfolioMetrics';
 import { ROTULO_FORMA_MARCO, dataPlanoMarco, formaDoMarco } from '../../lib/marcos';
@@ -7,8 +7,9 @@ import {
   ROTULO_STATUS_INICIATIVA, formatarData, formatarMoeda, formatarNota,
 } from '../../lib/portfolioLabels';
 import { PilulaConfianca } from '../ObjetivosTab/KrBarra';
-import { FaixaGrupo, type CorFaixa } from '../common/FaixaGrupo';
 import { GlifoEstadoTarefa, type EstadoDaTarefa } from '../common/EstadoTarefa';
+import type { CorFaixa } from '../common/FaixaGrupo';
+import { GrupoRecolhivel } from '../common/GrupoRecolhivel';
 import { MarcoQuadrado } from './MarcoQuadrado';
 import { dataCurta, type AgrupamentoIni, type GrupoDeLinhas, type LinhaIniciativa } from './iniciativasUi';
 
@@ -58,35 +59,17 @@ export function IniciativasLista({
   agrupamento, grupos, encerradas, recolhidos, onAlternar, encerradasAbertas, onAlternarEncerradas,
   krsDe, resolverKr, hoje, ...acoes
 }: IniciativasListaProps) {
-  const base = useId();
-  const grupo = (g: { chave: string; titulo: string; cor: CorFaixa; linhas: LinhaIniciativa[]; direita?: ReactNode }, n: number, aberto: boolean, alternar: () => void) => (
-    <div className="ini-grupo" role="group" aria-label={g.titulo} key={g.chave}>
-      <FaixaGrupo
-        como="h2"
-        className="grupo-faixa"
-        cor={g.cor}
-        titulo={(
-          <button type="button" className="grupo-toggle" aria-expanded={aberto} aria-controls={aberto ? `${base}-${n}` : undefined} onClick={alternar}>
-            <span className="grupo-seta" aria-hidden="true">{aberto ? '▾' : '▸'}</span>
-            {g.titulo}
-          </button>
-        )}
-        contagem={<>{g.linhas.length}<span className="ini-unidade"> {g.linhas.length === 1 ? 'iniciativa' : 'iniciativas'}</span></>}
-        direita={g.direita}
-      />
-      {aberto && (
-        <div id={`${base}-${n}`}>
-          {g.linhas.map(l => (
-            <Linha key={l.iniciativa.id} linha={l} agrupamento={agrupamento} resolverKr={resolverKr} hoje={hoje} {...acoes} />
-          ))}
-        </div>
-      )}
-    </div>
+  const grupo = (g: { chave: string; titulo: string; cor: CorFaixa; linhas: LinhaIniciativa[]; direita?: ReactNode }, aberto: boolean, alternar: () => void) => (
+    <GrupoRecolhivel key={g.chave} titulo={g.titulo} n={g.linhas.length} unidade={['iniciativa', 'iniciativas']} cor={g.cor} direita={g.direita} aberto={aberto} onAlternar={alternar}>
+      {g.linhas.map(l => (
+        <Linha key={l.iniciativa.id} linha={l} agrupamento={agrupamento} resolverKr={resolverKr} hoje={hoje} {...acoes} />
+      ))}
+    </GrupoRecolhivel>
   );
 
   return (
-    <section className="card ini-lista" data-sem-dono={agrupamento === 'dono' || undefined} aria-label="Portfólio de iniciativas">
-      <div className="ini-colunas" aria-hidden="true">
+    <section className="card rol links-curtos ini-lista" data-sem-dono={agrupamento === 'dono' || undefined} aria-label="Portfólio de iniciativas">
+      <div className="rol-colunas ini-colunas" aria-hidden="true">
         <span>Iniciativa · KR que move</span>
         {agrupamento !== 'dono' && <span>Responsável</span>}
         <span>Situação</span>
@@ -94,15 +77,15 @@ export function IniciativasLista({
         <span>Fim planejado</span>
         <span>Prioridade</span>
       </div>
-      {grupos.map((g, n) => {
+      {grupos.map(g => {
         const chave = `${agrupamento}:${g.chave}`;
         const cor: CorFaixa = g.falta ? 'alerta' : agrupamento === 'objetivo' ? 'objetivo' : 'iniciativa';
         const direita = resumoDoGrupo(g, agrupamento, krsDe.get(g.chave) ?? [], acoes.onIrAoPlano);
-        return grupo({ ...g, chave, cor, direita }, n, !recolhidos.includes(chave), () => onAlternar(chave));
+        return grupo({ ...g, chave, cor, direita }, !recolhidos.includes(chave), () => onAlternar(chave));
       })}
       {encerradas.length > 0 && grupo(
         { chave: 'encerradas', titulo: 'Encerradas', cor: 'petroleo', linhas: encerradas },
-        grupos.length, encerradasAbertas, onAlternarEncerradas,
+        encerradasAbertas, onAlternarEncerradas,
       )}
     </section>
   );
@@ -137,9 +120,9 @@ function Linha({ linha: l, agrupamento, resolverKr, hoje, onAbrir, onEditar, onE
   const comDono = agrupamento === 'dono' && !l.aberta;
   const oferecerKr = l.aberta && !l.kr && (resolverKr || (agrupamento === 'objetivo' && l.temKr));
   return (
-    <div className="ini-linha" onClick={e => { if (!(e.target as Element).closest('button')) onAbrir(i.id); }}>
+    <div className="rol-linha ini-linha" onClick={e => { if (!(e.target as Element).closest('button')) onAbrir(i.id); }}>
       <div className="ini-nome">
-        <button type="button" id={`iniciativa-${i.id}`} className="ini-open" onClick={() => onAbrir(i.id)}>{i.nome || 'Iniciativa sem nome'}</button>
+        <button type="button" id={`iniciativa-${i.id}`} className="rol-abrir" onClick={() => onAbrir(i.id)}>{i.nome || 'Iniciativa sem nome'}</button>
         <div className="ini-apoio">
           {comObjetivo && l.objetivo && <span title={l.objetivo}>{l.objetivo}</span>}
           {comDono && <span>{l.dono}</span>}

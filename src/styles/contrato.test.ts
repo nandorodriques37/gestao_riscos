@@ -219,12 +219,14 @@ describe('a escala de criticidade só veste criticidade', () => {
 
 describe('o número se lê sobre o próprio fundo', () => {
   it.each(TEMAS)('em toda fatia de quem é dono das iniciativas, no %s', (_nome, tema) => {
-    for (const n of [0, 1, 2, 3, 4, 5]) {
-      const degrau = corpoDe(`.concentracao-fatia[data-posicao='${n}']`);
-      const fundo = ler(degrau, '--c')!;
-      const tinta = ler(degrau, 'color') ?? ler(corpoDe('.concentracao-fatia'), 'color')!;
-      expect(contraste(cor(tinta, tema), cor(fundo, tema)), `fatia ${n}: ${tinta} sobre ${fundo}`).toBeGreaterThanOrEqual(4.5);
-    }
+    const lider = corpoDe(".concentracao-fatia[data-posicao='0']");
+    expect(contraste(cor(ler(lider, 'color')!, tema), cor(ler(lider, '--c')!, tema)), 'quem tem mais').toBeGreaterThanOrEqual(4.5);
+    // As outras levam a mesma cor, tingida; a sem dono não tem fundo próprio.
+    const fatia = corpoDe('.concentracao-fatia');
+    const [, base, parte] = /--c:\s*color-mix\(in oklab, var\((--[\w-]+)\) (\d+)%/.exec(fatia)!;
+    const tingido = tingir(cor(base, tema), cor('--bg-surface', tema), Number(parte) / 100);
+    expect(contraste(cor(ler(fatia, 'color')!, tema), tingido), 'as outras').toBeGreaterThanOrEqual(4.5);
+    expect(contraste(cor(ler(corpoDe('.concentracao-fatia[data-sem-dono]'), 'color')!, tema), cor('--bg-surface', tema)), 'sem dono').toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(TEMAS)('na Matriz: o número do ponto e o nome do ganho rápido, no %s', (_nome, tema) => {

@@ -1,5 +1,5 @@
 import { useSessionState } from '../../hooks/useSessionState';
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Iniciativa, Marco, StoredRiskRecord, Tab } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { iniciativaAtiva, saudeIniciativas, zumbis, hojeISO } from '../../lib/portfolioMetrics';
@@ -21,6 +21,7 @@ import { MarcoQuadrado } from './MarcoQuadrado';
 import { MarcoModal } from './MarcoModal';
 import './iniciativas.css';
 import { OBJETIVO_BALDE } from '../../lib/portfolioUi';
+import { BarraDeLista } from '../common/BarraDeLista';
 import { CabecalhoAba, type Vista } from '../common/CabecalhoAba';
 import { EmptyState } from '../common/EmptyState';
 import { FaltamDados } from '../common/FaltamDados';
@@ -115,7 +116,6 @@ export function IniciativasTab({
   const [visaoSalva, setVisao] = useSessionState<Visao>('iniciativas.visao', '');
   // Visão de antes da troca (Em risco, Sem dono) vira Todas, não um filtro invisível.
   const visao: Visao = VISOES_VALIDAS.has(visaoSalva) ? visaoSalva : '';
-  const [filtrosAbertos, setFiltrosAbertos] = useSessionState('iniciativas.filtros', false);
   const [vista, setVista] = useSessionState<VistaIniciativas>('iniciativas.vista', 'lista');
   // O endereço manda na chegada: o link da antiga Priorização e a paleta pedem a
   // Matriz; um recorte é lista de trabalho, e sem outro pedido abre a Lista.
@@ -124,6 +124,13 @@ export function IniciativasTab({
   if (pedido !== pedidoLido) {
     setPedidoLido(pedido);
     if (pedido) trocarVista(pedido);
+  }
+  // O recorte chega inteiro: um filtro deixado antes tiraria parte dele, e o
+  // número da faixa não bateria com as linhas. O que se filtrar depois vale.
+  const [recorteLido, setRecorteLido] = useState<string | null>(null);
+  if ((recorte ?? null) !== recorteLido) {
+    setRecorteLido(recorte ?? null);
+    if (recorte) limparFiltros();
   }
   /** A posição guardada é a da vista em que se abriu a iniciativa: a outra começa do topo. */
   function trocarVista(v: VistaIniciativas) {
@@ -134,22 +141,7 @@ export function IniciativasTab({
   const naMatriz = vista === 'matriz';
   const ultimoAberto = useRef<string | null>(null);
   const tituloRef = useRef<HTMLHeadingElement>(null);
-  const buscaRef = useRef<HTMLInputElement>(null);
 
-  // "/" leva à busca, como em qualquer lista que se usa todo dia. Só quando a
-  // lista está montada e o foco não está num campo — ali a barra é texto.
-  useEffect(() => {
-    if (selecionada) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
-      const alvo = e.target as HTMLElement | null;
-      if (alvo && (['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName) || alvo.isContentEditable)) return;
-      e.preventDefault();
-      buscaRef.current?.focus();
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selecionada]);
   useLayoutEffect(() => {
     if (selecionada) {
       ultimoAberto.current = selecionada;
@@ -164,17 +156,6 @@ export function IniciativasTab({
       }
     }
   }, [selecionada, loading, posicao]);
-  // A barra é fixa e muda de altura (quebra, "Filtros" aberto): o cabeçalho das
-  // colunas para logo abaixo dela, então a altura vai para `--ini-barra-h`.
-  const medirBarra = useCallback((barra: HTMLDivElement | null) => {
-    const pagina = barra?.parentElement;
-    if (!barra || !pagina || typeof ResizeObserver === 'undefined') return;
-    const medir = () => pagina.style.setProperty('--ini-barra-h', `${barra.offsetHeight}px`);
-    medir();
-    const observador = new ResizeObserver(medir);
-    observador.observe(barra);
-    return () => observador.disconnect();
-  }, []);
   function abrir(id: string) { setPosicao(window.scrollY); onSelecionar(id); }
   function limparFiltros() { setBusca(''); setSituacao('todas'); setObjetivoFiltro(''); setDonoFiltro(''); setVisao(''); }
   const [criando, setCriando] = useState(false);
@@ -417,38 +398,29 @@ export function IniciativasTab({
           />
         </div>
       ) : (
-        <div className="ini-pagina">
-          <div className="card ini-barra" data-filtros={filtrosAbertos || undefined} ref={medirBarra}>
-            <div className="ini-barra-1">
-              <div className="ini-visoes" role="group" aria-label="Visões salvas">
-                <button className={`filter-pill${visao === '' ? ' active' : ''}`} aria-pressed={visao === ''} onClick={() => setVisao('')}>
-                  Todas<b className="ini-visao-n tabular">{iniciativas.length}</b>
-                </button>
-                {VISOES.map(v => {
-                  const semAutor = v.chave === 'minhas' && !minhaPessoa;
-                  return (
-                    <button
-                      key={v.chave}
-                      className={`filter-pill${visao === v.chave ? ' active' : ''}`}
-                      aria-pressed={visao === v.chave}
-                      disabled={semAutor}
-                      title={semAutor ? 'Diga quem é você no cabeçalho para ver as suas.' : v.title}
-                      onClick={() => setVisao(visao === v.chave ? '' : v.chave)}
-                    >
-                      {v.label}
-                      {!semAutor && <b className="ini-visao-n tabular">{contagemVisoes[v.chave]}</b>}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="ini-busca">
-                <input ref={buscaRef} className="search-input" aria-label="Buscar iniciativas" placeholder="Buscar iniciativa  /" value={busca} onChange={e => setBusca(e.target.value)} />
-                <button className="btn btn-ghost" aria-expanded={filtrosAbertos} onClick={() => setFiltrosAbertos(!filtrosAbertos)}>
-                  Filtros{ativosAvancados > 0 ? ` · ${ativosAvancados}` : ''} <span className="seta-menu" aria-hidden="true" />
-                </button>
-                {(ativosAvancados > 0 || busca) && <button className="btn btn-ghost" onClick={limparFiltros}>Limpar</button>}
-              </div>
-            </div>
+        <div className="rol-pagina">
+          <BarraDeLista
+            chave="iniciativas.filtros"
+            rotulo="Visões salvas"
+            pilulas={[
+              { id: '', rotulo: 'Todas', n: iniciativas.length },
+              ...VISOES.map(v => (v.chave === 'minhas' && !minhaPessoa
+                ? { id: v.chave, rotulo: v.label, desabilitada: true, ajuda: 'Diga quem é você no cabeçalho para ver as suas.' }
+                : { id: v.chave, rotulo: v.label, n: contagemVisoes[v.chave], ajuda: v.title })),
+            ]}
+            ativa={visao}
+            onPilula={setVisao}
+            busca={{ rotulo: 'Buscar iniciativas', dica: 'Buscar iniciativa', valor: busca, onMudar: setBusca }}
+            ativos={ativosAvancados}
+            onLimpar={limparFiltros}
+            filtros={(
+              <>
+                <label>Objetivo<select className="select-filter" value={objetivoFiltro} onChange={e => setObjetivoFiltro(e.target.value)}><option value="">Todos os objetivos</option>{objetivos.map(o => <option key={o.id} value={o.id}>{o.descricao === OBJETIVO_BALDE ? 'Sem objetivo vinculado' : o.descricao || 'Sem descrição'}</option>)}</select></label>
+                <label>Responsável<select className="select-filter" value={donoFiltro} onChange={e => setDonoFiltro(e.target.value)}><option value="">Todos os responsáveis</option><option value="sem">Sem responsável</option>{pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
+                <label>Situação<select className="select-filter" value={situacao} onChange={e => setSituacao(e.target.value)}><option value="todas">Todas as situações</option><option value="ativas">Ativas</option><option value="atencao">Precisam de atenção</option>{Object.entries(ROTULO_STATUS_INICIATIVA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+              </>
+            )}
+          >
             {!naMatriz && <div className="ini-barra-2">
               <span className="ini-conta" role="status">
                 {filtradas.length === iniciativas.length ? plural(iniciativas.length, 'iniciativa', 'iniciativas') : `${filtradas.length} de ${iniciativas.length}`}
@@ -469,14 +441,7 @@ export function IniciativasTab({
                 </button>
               )}
             </div>}
-            {filtrosAbertos && (
-              <div className="ini-filters">
-                <label>Objetivo<select className="select-filter" value={objetivoFiltro} onChange={e => setObjetivoFiltro(e.target.value)}><option value="">Todos os objetivos</option>{objetivos.map(o => <option key={o.id} value={o.id}>{o.descricao === OBJETIVO_BALDE ? 'Sem objetivo vinculado' : o.descricao || 'Sem descrição'}</option>)}</select></label>
-                <label>Responsável<select className="select-filter" value={donoFiltro} onChange={e => setDonoFiltro(e.target.value)}><option value="">Todos os responsáveis</option><option value="sem">Sem responsável</option>{pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
-                <label>Situação<select className="select-filter" value={situacao} onChange={e => setSituacao(e.target.value)}><option value="todas">Todas as situações</option><option value="ativas">Ativas</option><option value="atencao">Precisam de atenção</option>{Object.entries(ROTULO_STATUS_INICIATIVA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-              </div>
-            )}
-          </div>
+          </BarraDeLista>
 
           {filtradas.length === 0
             ? <div className="card"><EmptyState message="Nenhuma iniciativa com esses filtros" action={{ label: 'Limpar filtros', onClick: limparFiltros }} /></div>

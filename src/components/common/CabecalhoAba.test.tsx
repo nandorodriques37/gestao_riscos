@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); });
 const VISTAS = {
   rotulo: 'Modo de leitura dos riscos',
   valor: 'fila',
-  opcoes: [{ id: 'fila', rotulo: 'Fila' }, { id: 'rastro', rotulo: 'Rastro', n: 23 }],
+  opcoes: [{ id: 'fila', rotulo: 'Fila' }, { id: 'tabela', rotulo: 'Tabela', n: 23 }],
   onMudar: () => {},
 };
 
@@ -42,7 +42,7 @@ describe('o cabeçalho é o mesmo em todas as abas', () => {
       />,
     );
     const nomes = screen.getAllByRole('button').map(b => b.getAttribute('aria-label') ?? b.textContent);
-    expect(nomes).toEqual(['Fila', 'Rastro · 23', '↓ CSV', 'Mais ações', '+ Novo risco']);
+    expect(nomes).toEqual(['Fila', 'Tabela · 23', '↓ CSV', 'Mais ações', '+ Novo risco']);
   });
 
   it('a troca de vista marca a atual e avisa a escolhida', async () => {
@@ -50,8 +50,8 @@ describe('o cabeçalho é o mesmo em todas as abas', () => {
     render(<CabecalhoAba aba="registro" titulo="Título" vistas={{ ...VISTAS, onMudar }} />);
     const grupo = screen.getByRole('group', { name: 'Modo de leitura dos riscos' });
     expect(within(grupo).getByRole('button', { name: 'Fila' }).getAttribute('aria-pressed')).toBe('true');
-    await userEvent.click(within(grupo).getByRole('button', { name: 'Rastro · 23' }));
-    expect(onMudar).toHaveBeenCalledWith('rastro');
+    await userEvent.click(within(grupo).getByRole('button', { name: 'Tabela · 23' }));
+    expect(onMudar).toHaveBeenCalledWith('tabela');
   });
 
   it('o subtítulo só fica no celular quando explica a própria aba', () => {

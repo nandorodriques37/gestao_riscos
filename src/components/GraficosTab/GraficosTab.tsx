@@ -1,195 +1,240 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import type { AcaoRisco, GraphFilter, Iniciativa, StoredRiskRecord } from '../../types';
-import { computeScore, scoreTier, ROTULO_TIER, type TierKind } from '../../lib/calculations';
-import { buildDonutGradient } from '../../lib/donut';
-import {
-  andamentoDoTratamento, grupoDaFila, riscosMapeados, tratamentoDosRiscos, type GrupoFila,
-} from '../../lib/portfolioMetrics';
-import { matchGraphFilter, graphFilterLabel, type LinhaAnalise } from './graphFilter';
-import { buildScoreBars, buildRecursoBars } from './scoreBars';
-import { FilterBanner } from './FilterBanner';
-import { Kpi, KpiRow } from '../common/Kpi';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { AcaoRisco, Iniciativa, Objetivo, Pessoa, StoredRiskRecord } from '../../types';
+import { ROTULO_TIER } from '../../lib/calculations';
+import { FILTRO_VAZIO, linhasDeRisco, noFiltro, porCriticidade, type FiltroRiscos, type LinhaRisco } from '../../lib/linhasDeRisco';
 import { formatarNumero, plural } from '../../lib/portfolioLabels';
-import { julgar } from '../../lib/portfolioUi';
+import { andamentoDoTratamento } from '../../lib/portfolioMetrics';
+import { Criticidade } from '../common/Criticidade';
+import { EmptyState } from '../common/EmptyState';
+import { EstadoTarefa } from '../common/EstadoTarefa';
+import { BarraRiscos } from '../RegistroTab/BarraRiscos';
+import { barrasPor, CAMPO, FAIXAS, noClique, nomeDoClique, quemConcentra, type Barra, type CampoDaAnalise, type Clique } from './analise';
+import { CriticidadeDonut } from './CriticidadeDonut';
 import { Heatmap } from './Heatmap';
-import { CriticidadeDonut, type CritLegendItem } from './CriticidadeDonut';
-import { RiskDescriptionTable, type RiskListItem } from './RiskDescriptionTable';
-import { ScoreBarList } from './ScoreBarList';
-import { TierColorLegend } from './TierColorLegend';
-import { TratamentoDonut } from './TratamentoDonut';
-import { RecursoBars } from './RecursoBars';
 
 interface GraficosTabProps {
   records: StoredRiskRecord[];
-  /** O plano de ação: é dele que sai o estado do tratamento, nunca do `status` do risco. */
   acoes: AcaoRisco[];
   iniciativas: Iniciativa[];
-  /** O cabeçalho dos quatro modos, que o `App` monta; daqui vão só os textos. */
-  cabecalho?: (titulo: ReactNode, subtitulo: string) => ReactNode;
+  objetivos: Objetivo[];
+  pessoas: Pessoa[];
+  filtro: FiltroRiscos;
+  onFiltro: (f: FiltroRiscos) => void;
+  onAbrirRisco: (id: string) => void;
+  /** O cabeçalho dos três modos, que o `App` monta; daqui vão só os textos. */
+  cabecalho: (titulo: ReactNode, subtitulo: string) => ReactNode;
 }
 
-// A faixa sai de `scoreTier` e o nome de `ROTULO_TIER` — os limiares estavam
-// reescritos aqui, uma quarta cópia da mesma regra de negócio.
-const CRIT_DEFS: { label: string; tier: TierKind }[] =
-  (['critico', 'alto', 'medio', 'baixo'] as const).map(tier => ({
-    tier, label: ROTULO_TIER[tier],
-  }));
-
-export function GraficosTab({ records, acoes, iniciativas, cabecalho }: GraficosTabProps) {
-  const [graphFilter, setGraphFilterState] = useState<GraphFilter>(null);
-
-  function toggleGraphFilter(gf: GraphFilter) {
-    setGraphFilterState(cur => (cur && JSON.stringify(cur) === JSON.stringify(gf) ? null : gf));
-  }
-
-  // Só risco com descrição, com o estado que a Fila de decisão dá a ele: as
-  // duas leituras da mesma aba não podem contar bases diferentes.
-  const linhas = useMemo<LinhaAnalise[]>(
-    () => tratamentoDosRiscos(riscosMapeados(records), acoes, iniciativas).map(t => ({
-      risco: t.risco, score: computeScore(t.risco), grupo: grupoDaFila(t), acoes: t.acoes,
-    })),
-    [records, acoes, iniciativas],
+/**
+ * Onde os riscos se concentram. Todo gráfico conta riscos e é um botão: clicar
+ * recorta os outros e mostra os nomes, que é onde a leitura vira decisão.
+ */
+export function GraficosTab({
+  records, acoes, iniciativas, objetivos, pessoas, filtro, onFiltro, onAbrirRisco, cabecalho,
+}: GraficosTabProps) {
+  const [clique, setClique] = useState<Clique | null>(null);
+  const linhas = useMemo(
+    () => linhasDeRisco(records, acoes, iniciativas, objetivos, pessoas).sort(porCriticidade),
+    [records, acoes, iniciativas, objetivos, pessoas],
   );
-  const recorte = useMemo(() => linhas.filter(l => matchGraphFilter(l, graphFilter)), [linhas, graphFilter]);
-  const riscosNoRecorte = useMemo(() => recorte.map(l => l.risco), [recorte]);
-
-  const riskList: RiskListItem[] = useMemo(() => recorte
-    .map(l => ({
-      id: l.risco.id,
-      risco: l.risco.risco,
-      combo: [l.risco.area, l.risco.categoria].filter(Boolean).join(' · '),
-      score: l.score,
-      grupo: l.grupo,
-    }))
-    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1)), [recorte]);
-
-  const porGrupo = useMemo(() => {
-    const n: Record<GrupoFila, number> = {
-      pronto_fechar: 0, sem_tratamento: 0, em_tratamento: 0, mitigado: 0, aceito: 0,
-    };
-    for (const l of recorte) if (l.grupo) n[l.grupo]++;
-    return n;
-  }, [recorte]);
-
-  const categoryBars = useMemo(() => buildScoreBars(riscosNoRecorte, 'categoria'), [riscosNoRecorte]);
-  const areaBars = useMemo(() => buildScoreBars(riscosNoRecorte, 'area'), [riscosNoRecorte]);
-  const rotinaBars = useMemo(() => buildScoreBars(riscosNoRecorte, 'rotina'), [riscosNoRecorte]);
-  const recursoBars = useMemo(() => buildRecursoBars(recorte), [recorte]);
-
-  const scoredVals = useMemo(
-    () => recorte.map(l => l.score).filter((sc): sc is number => sc != null),
-    [recorte],
-  );
-  const totalAvaliados = scoredVals.length;
-  const criticosCount = scoredVals.filter(sc => scoreTier(sc) === 'critico').length;
-  // O título fala do registro inteiro, não do recorte do heatmap: clicar numa
-  // célula não pode trocar a frase da página.
-  const criticosTodos = useMemo(() => linhas.filter(l => scoreTier(l.score) === 'critico'), [linhas]);
-  const criticosAltaProbab = criticosTodos.filter(l => (l.risco.probab ?? 0) >= 4).length;
-  const scoreMedio = totalAvaliados ? scoredVals.reduce((a, b) => a + b, 0) / totalAvaliados : null;
-
-  const { critLegend, critDonutBg } = useMemo(() => {
-    const legend: CritLegendItem[] = CRIT_DEFS.map(d => {
-      const count = scoredVals.filter(sc => scoreTier(sc) === d.tier).length;
-      return {
-        label: d.label,
-        tier: d.tier,
-        count,
-        pct: totalAvaliados ? Math.round((count / totalAvaliados) * 100) : 0,
-      };
-    });
-    const arcos = legend.map(l => ({ cor: `--tier-${l.tier}`, count: l.count }));
-    return { critLegend: legend, critDonutBg: buildDonutGradient(arcos, totalAvaliados) };
-  }, [scoredVals, totalAvaliados]);
-
-  // A conta de `estadoTratamento`: ação cancelada some, e a que está dentro de
-  // uma iniciativa só conta como concluída quando a iniciativa conclui.
-  const plano = useMemo(
-    () => andamentoDoTratamento(recorte.flatMap(l => l.acoes), iniciativas),
-    [recorte, iniciativas],
-  );
+  const base = linhas.filter(l => noFiltro(l, filtro));
+  const vistas = clique ? base.filter(l => noClique(l, clique)) : base;
+  const criticos = linhas.filter(l => l.tier === 'critico');
+  const nomeClicado = clique && nomeDoClique(clique);
+  const clicar = (c: Clique) => setClique(nomeDoClique(c) === nomeClicado ? null : c);
+  // O clique vale dentro do recorte em que foi dado: mudar o filtro o solta.
+  const filtrar = (f: FiltroRiscos) => { setClique(null); onFiltro(f); };
 
   return (
     <div className="tab-page-lg">
-      {cabecalho?.(
-        linhas.length === 0 ? 'Análise de riscos' : criticosTodos.length === 0 ? 'Nenhum risco crítico' : (
+      {cabecalho(
+        linhas.length === 0 ? 'Análise de riscos' : criticos.length === 0 ? 'Nenhum risco crítico' : (
           <>
-            <em>{plural(criticosTodos.length, 'risco crítico', 'riscos críticos')}</em>
-            {`, ${criticosAltaProbab} com probabilidade 4 ou 5`}
+            <em>{plural(criticos.length, 'risco crítico', 'riscos críticos')}</em>
+            {`, ${criticos.filter(l => (l.risco.probab ?? 0) >= 4).length} com probabilidade 4 ou 5`}
           </>
         ),
         linhas.length === 0
-          ? 'Nenhum risco mapeado · criticidade = probabilidade × impacto'
+          ? 'A distribuição aparece com o primeiro risco descrito.'
           : `${linhas.filter(l => l.score != null).length} de ${linhas.length} com nota · criticidade = probabilidade × impacto`,
       )}
-
-      {graphFilter && (
-        <FilterBanner label={graphFilterLabel(graphFilter)} count={recorte.length} onClear={() => setGraphFilterState(null)} />
+      {linhas.length === 0 ? (
+        <EmptyState
+          message="Nenhum risco mapeado"
+          hint="A Análise mostra onde os riscos se concentram. Descreva o primeiro em “+ Novo risco” e dê a nota P × I."
+        />
+      ) : (
+        <div className="rol-pagina">
+          <BarraRiscos linhas={linhas} filtro={filtro} onFiltro={filtrar} />
+          {vistas.length === 0 ? (
+            <section className="card">
+              <EmptyState
+                message="Nenhum risco com esses filtros" hint="Limpe a busca ou escolha outro estado."
+                action={{ label: 'Limpar filtros', onClick: () => filtrar(FILTRO_VAZIO) }}
+              />
+            </section>
+          ) : (
+            <>
+              {nomeClicado && (
+                <Nomes key={nomeClicado} titulo={nomeClicado} linhas={vistas} onAbrirRisco={onAbrirRisco} onLimpar={() => setClique(null)} />
+              )}
+              <div className="grid-heat">
+                <Heatmap records={vistas.map(l => l.risco)} onCellClick={(probab, impact) => clicar({ tipo: 'celula', probab, impact })} />
+                <div className="analise-lado">
+                  <CriticidadeDonut
+                    linhas={vistas} ativa={clique?.tipo === 'criticidade' ? clique.valor : null}
+                    onFaixa={valor => clicar({ tipo: 'criticidade', valor })}
+                  />
+                  <Fatos linhas={vistas} iniciativas={iniciativas} />
+                </div>
+              </div>
+              <Concentracao linhas={vistas} clique={clique} onClicar={clicar} />
+            </>
+          )}
+        </div>
       )}
+    </div>
+  );
+}
 
-      <KpiRow colunas={4}>
-        <Kpi
-          label="Riscos avaliados"
-          valor={totalAvaliados}
-          sub={`de ${recorte.length}`}
-          acento="brand"
-        />
-        <Kpi label="Score médio (P × I)" valor={formatarNumero(scoreMedio, 1)} acento="medio" />
-        <Kpi
-          label="Riscos críticos" valor={criticosCount} acento="critico"
-          {...(criticosCount > 0 ? julgar('risco', 'Crítico') : {})}
-        />
-        <Kpi
-          label="Ações concluídas" acento="baixo"
-          valor={plano.total > 0 ? `${Math.round((plano.concluidas / plano.total) * 100)}%` : '—'}
-          sub={plano.total > 0 ? `${plano.concluidas} de ${plano.total} no plano de ação` : 'nenhuma ação no plano'}
-        />
-      </KpiRow>
+const NOMES_A_VISTA = 8;
 
-      <div className="grid-heat">
-        <Heatmap records={riscosNoRecorte} onCellClick={(prob, imp) => toggleGraphFilter({ type: 'heat', prob, imp })} />
-        <CriticidadeDonut
-          totalAvaliados={totalAvaliados}
-          critLegend={critLegend}
-          donutBg={critDonutBg}
-          activeLabel={graphFilter?.type === 'criticidade' ? graphFilter.value : null}
-          onLegendClick={label => toggleGraphFilter({ type: 'criticidade', value: label })}
-        />
+/** Os riscos do que foi clicado, sob os filtros: cada nome abre o risco. */
+function Nomes({ titulo, linhas, onAbrirRisco, onLimpar }: {
+  titulo: string;
+  linhas: LinhaRisco[];
+  onAbrirRisco: (id: string) => void;
+  onLimpar: () => void;
+}) {
+  const [todos, setTodos] = useState(false);
+  const cartao = useRef<HTMLElement>(null);
+  // A barra clicada pode estar uma tela abaixo: a resposta vem à vista, e o foco
+  // do teclado com ela.
+  useEffect(() => {
+    cartao.current?.focus({ preventScroll: true });
+    cartao.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
+
+  return (
+    <section ref={cartao} tabIndex={-1} className="card analise-nomes" aria-label={`Riscos: ${titulo}`}>
+      <div className="analise-nomes-topo">
+        <h2 className="section-title">{titulo} · {plural(linhas.length, 'risco', 'riscos')}</h2>
+        <button type="button" className="btn btn-ghost" onClick={onLimpar}>Limpar ×</button>
       </div>
-
-      <RiskDescriptionTable riskList={riskList} />
-
-      <div className="grid-2">
-        <div className="card">
-          <div className="section-title">{categoryBars[0] ? `${categoryBars[0].name} concentra a exposição por categoria` : 'Sem exposição calculada por categoria'}</div>
-          <div className="section-subtitle">Score inerente total (probabilidade × impacto) por categoria — barras coloridas pela criticidade</div>
-          <ScoreBarList bars={categoryBars} onClick={name => toggleGraphFilter({ type: 'categoria', value: name })} />
+      <ul className="rol-lista">
+        {(todos ? linhas : linhas.slice(0, NOMES_A_VISTA)).map(l => (
+          <li key={l.risco.id}>
+            <button type="button" className="analise-nome" onClick={() => onAbrirRisco(l.risco.id)}>
+              <span>{l.nome}</span>
+              <span>{l.score == null ? <span className="analise-sem-nota">sem nota</span> : <Criticidade tier={l.tier} valor={l.score} />}</span>
+              <span>{l.forma ? <EstadoTarefa estado={l.forma} rotulo={l.tratamento} /> : l.tratamento}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!todos && linhas.length > NOMES_A_VISTA && (
+        <div className="rol-mais links-curtos">
+          e mais {linhas.length - NOMES_A_VISTA} · <button type="button" className="link-ini" onClick={() => setTodos(true)}>ver todos</button>
         </div>
-        <div className="card">
-          <div className="section-title">{areaBars[0] ? `${areaBars[0].name} concentra a exposição por área` : 'Sem exposição calculada por área'}</div>
-          <div className="section-subtitle">Score inerente total (probabilidade × impacto) por área — barras coloridas pela criticidade</div>
-          <ScoreBarList bars={areaBars} onClick={name => toggleGraphFilter({ type: 'area', value: name })} />
+      )}
+    </section>
+  );
+}
+
+function Fatos({ linhas, iniciativas }: { linhas: LinhaRisco[]; iniciativas: Iniciativa[] }) {
+  const notas = linhas.flatMap(l => l.score ?? []);
+  const plano = andamentoDoTratamento(linhas.flatMap(l => l.caminhos.map(c => c.acao)), iniciativas);
+  return (
+    <dl className="card analise-fatos">
+      <div>
+        <dt>Nota média</dt>
+        <dd className="tabular">{formatarNumero(notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null, 1)}</dd>
+      </div>
+      <div>
+        <dt>Ações concluídas</dt>
+        <dd className="tabular">{plano.total === 0 ? '—' : <>{plano.concluidas}<small> de {plano.total}</small></>}</dd>
+      </div>
+      <div>
+        <dt>Sem nota, fora do mapa</dt>
+        <dd className="tabular">{linhas.length - notas.length}<small> de {linhas.length}</small></dd>
+      </div>
+    </dl>
+  );
+}
+
+/** Quatro divisões do mesmo recorte, com uma frase só: quem concentra. */
+function Concentracao({ linhas, clique, onClicar }: { linhas: LinhaRisco[]; clique: Clique | null; onClicar: (c: Clique) => void }) {
+  const por = {
+    area: barrasPor(linhas, 'area'),
+    categoria: barrasPor(linhas, 'categoria'),
+    recurso: barrasPor(linhas, 'recurso'),
+    rotina: barrasPor(linhas, 'rotina'),
+  };
+  const lider = quemConcentra([por.area, por.categoria, por.rotina], linhas.length);
+  const grafico = (campo: CampoDaAnalise) => (
+    <Barras campo={campo} barras={por[campo]} ativa={clique?.tipo === campo ? clique.valor : null} onBarra={valor => onClicar({ tipo: campo, valor })} />
+  );
+  return (
+    <section className="card">
+      <div className="section-header-row">
+        <div>
+          <h2 className="section-title">
+            {lider
+              ? `${lider.nome} tem ${lider.total} dos ${linhas.length} riscos${lider.faixas.critico > 0 ? `, ${plural(lider.faixas.critico, 'crítico', 'críticos')}` : ''}`
+              : 'Riscos por área, categoria, recurso e rotina'}
+          </h2>
+          <div className="section-subtitle">Número de riscos em cada faixa de criticidade · clique numa barra para ver os nomes</div>
+        </div>
+        <div className="color-legend-row">
+          {FAIXAS.map(f => <div key={f} className="color-legend-item"><span className="color-legend-swatch" data-tier={f} />{ROTULO_TIER[f]}</div>)}
         </div>
       </div>
-
-      <div className="card">
-        <div className="section-header-row">
-          <div>
-            <div className="section-title">{rotinaBars[0] ? `${rotinaBars[0].name} concentra a exposição por rotina` : 'Sem exposição calculada por rotina'}</div>
-            <div className="section-subtitle">Score inerente total (probabilidade × impacto) por rotina — barras coloridas pela criticidade</div>
-          </div>
-          <TierColorLegend />
-        </div>
-        <ScoreBarList bars={rotinaBars} tight onClick={name => toggleGraphFilter({ type: 'rotina', value: name })} />
+      <div className="analise-colunas">
+        <div>{grafico('area')}{grafico('categoria')}{grafico('recurso')}</div>
+        <div>{grafico('rotina')}</div>
       </div>
+    </section>
+  );
+}
 
-      <TratamentoDonut
-        contagem={porGrupo}
-        activeLabel={graphFilter?.type === 'tratamento' ? graphFilter.value : null}
-        onLegendClick={label => toggleGraphFilter({ type: 'tratamento', value: label })}
-      />
-
-      <RecursoBars bars={recursoBars} onClick={name => toggleGraphFilter({ type: 'recurso', value: name })} />
+function Barras({ campo, barras, ativa, onBarra }: {
+  campo: CampoDaAnalise;
+  barras: Barra[];
+  /** O valor clicado neste gráfico; `null` = nenhum (vazio é a barra do campo em branco). */
+  ativa: string | null;
+  onBarra: (valor: string) => void;
+}) {
+  const id = useId();
+  const maior = Math.max(...barras.map(b => b.total));
+  return (
+    <div role="group" aria-labelledby={id} className="analise-grafico">
+      <h3 id={id} className="analise-titulo">{CAMPO[campo].rotulo}</h3>
+      <div className="bar-list tight">
+        {barras.map(b => {
+          const partes = FAIXAS.filter(f => b.faixas[f] > 0);
+          const frase = partes.map(f => `${ROTULO_TIER[f]} ${b.faixas[f]}`).join(', ');
+          return (
+            <button
+              key={b.valor} type="button" className="bar-row" aria-pressed={ativa === b.valor} title={`${b.nome}: ${frase}`}
+              aria-label={`${b.nome}: ${plural(b.total, 'risco', 'riscos')} (${frase}). Clique para ver os nomes.`}
+              onClick={() => onBarra(b.valor)}
+            >
+              <div className="bar-head">
+                <span className="bar-name">{b.nome}</span>
+                <span className="bar-meta">
+                  {b.faixas.critico > 0 ? plural(b.faixas.critico, 'crítico', 'críticos') : b.faixas.null > 0 && `${b.faixas.null} sem nota`}
+                </span>
+                <span className="bar-score">{b.total}</span>
+              </div>
+              <div className="bar-track">
+                <div className="stack-fill-wrap" style={{ width: `${Math.max(3, (b.total / maior) * 100)}%` }}>
+                  {partes.map(f => <div key={f} className="stack-parte" data-tier={f} style={{ width: `${(b.faixas[f] / b.total) * 100}%` }} />)}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

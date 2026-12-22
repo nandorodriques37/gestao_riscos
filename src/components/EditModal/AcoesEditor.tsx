@@ -27,7 +27,7 @@ interface AcoesEditorProps {
  * executada dentro de uma iniciativa.
  *
  * O plano vive só em `acoes_risco`. Antes existia uma segunda cópia dentro do
- * próprio registro de risco, e este editor mexia nela enquanto o Rastro e as
+ * próprio registro de risco, e este editor mexia nela enquanto as listas e as
  * métricas liam a outra. Continua sendo rascunho: nada vai ao servidor até o
  * modal salvar.
  */

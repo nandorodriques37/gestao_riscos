@@ -4,7 +4,8 @@ const tabs: Tab[] = ['painel', 'objetivos', 'iniciativas', 'registro', 'tarefas'
  * Destino e seleção, na URL. `nota` é a página aberta da aba Anotações — o
  * link direto para uma página, como `tarefa` é para um card do quadro — e
  * `notaAbaixo` a da metade de baixo, quando a tela está dividida. `vista` é a
- * leitura que o link pede à aba (hoje, só a Matriz de Iniciativas).
+ * leitura que o link pede à aba (hoje, só a Matriz de Iniciativas). `objetivo`
+ * é o que o Plano abre ou, em Iniciativas, aquele em que a nova nasce.
  */
 export interface AppRoute { tab: Tab; risco: string | null; iniciativa: string | null; tarefa: string | null; objetivo: string | null; recorte: string | null; vista: string | null; nota: string | null; notaAbaixo: string | null }
 export function readRoute(hash: string): AppRoute {

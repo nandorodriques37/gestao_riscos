@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { Pessoa } from '../types';
 import type { ChaveLacuna } from './portfolioMetrics';
 import { LACUNAS, rotuloAbrir, rotuloDoRecorte } from './portfolioUi';
+import { recorteDaPessoa } from './recortes';
 
 describe('rotuloAbrir', () => {
   it('diz quantos itens o recorte traz, no gênero da camada', () => {
@@ -43,6 +45,14 @@ describe('rotuloDoRecorte', () => {
 
   it('recorte que não é elo partido também tem nome próprio', () => {
     expect(rotuloDoRecorte('iniciativa_sem_kr', 21)).toBe('Iniciativa aberta que não move KR: 21');
+  });
+
+  it('o recorte que veio de Pessoas diz de quem é a lista', () => {
+    const pessoas = [{ id: 'p1', nome: 'João Fernando' }] as Pessoa[];
+    expect(rotuloDoRecorte(recorteDaPessoa('iniciativas', 'p1'), 12, pessoas)).toBe('Iniciativas ativas de João Fernando: 12');
+    expect(rotuloDoRecorte(recorteDaPessoa('tarefas', 'p1'), 31, pessoas)).toBe('Tarefas abertas de João Fernando: 31');
+    // A ficha pode ter sido excluída ou juntada a outra depois do link.
+    expect(rotuloDoRecorte(recorteDaPessoa('tarefas', 'p9'), 0, pessoas)).toBe('Tarefas abertas de quem não tem mais ficha: 0');
   });
 
   it('chave desconhecida na URL não quebra a faixa', () => {

@@ -4,11 +4,9 @@ import type { BadgeKind, TierKind } from '../../lib/calculations';
 /**
  * O tile de indicador do app inteiro.
  *
- * Existia em três cópias quase idênticas — `RegistroTab/KpiCards`,
- * `GraficosTab/KpiStrip` e `TarefasTab/TarefasKpiCards` — mais dois grids
- * escritos à mão no Rastro e na Triagem. No CSS a coisa era pior: `.kpi-card` e
- * `.kpi-tile` eram a MESMA regra com dois nomes, o que dava dois tamanhos de
- * número para o mesmo papel dependendo da aba em que se estava.
+ * Existia em cinco cópias quase idênticas, uma por aba, e no CSS `.kpi-card` e
+ * `.kpi-tile` eram a MESMA regra com dois nomes: dois tamanhos de número para o
+ * mesmo papel, dependendo da aba em que se estava.
  *
  * O acento é semântico e viaja por atributo (`data-accent`), nunca por style
  * inline — é o que mantém o tema escuro fora dos componentes.

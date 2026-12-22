@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Iniciativa, Kr, Objetivo, StoredRiskRecord, Tab } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
+import { useEstavel } from '../../hooks/useEstavel';
 import { useSessionState } from '../../hooks/useSessionState';
 import {
   CRITERIOS_OBJETIVOS, aplicarOrdemVisivel, moverPara, moverUm, ordenarObjetivos,
@@ -35,6 +36,8 @@ import {
 
 interface ObjetivosTabProps {
   idsDoRecorte?: Set<string> | null;
+  /** O objetivo que um link pediu (a linha aberta de um risco, por exemplo). */
+  objetivoPedido?: string | null;
   onCriarIniciativa: (objetivoId: string) => void;
   /** Para o bloco "riscos que ameaçam este objetivo", derivado das iniciativas. */
   riscos: StoredRiskRecord[];
@@ -69,7 +72,7 @@ const CRITERIOS_VALIDOS = new Set<string>(CRITERIOS_OBJETIVOS.map(c => c.id));
  * gravam — voltar para Manual devolve a ordem combinada intacta.
  */
 export function ObjetivosTab({
-  riscos, pf, onIrPara, onAbrirIniciativa, onAbrirRisco, idsDoRecorte, onCriarIniciativa,
+  riscos, pf, onIrPara, onAbrirIniciativa, onAbrirRisco, idsDoRecorte, objetivoPedido, onCriarIniciativa,
 }: ObjetivosTabProps) {
   const {
     portfolio, loading, error, clearError, createEntidade, patchEntidade, deleteEntidade, reordenarObjetivos,
@@ -207,6 +210,20 @@ export function ObjetivosTab({
     });
   }
 
+  // Link para UM objetivo: a linha dele aberta, estivesse a tela na Revisão ou com
+  // ele escondido. Uma vez por chegada (a lista é relida a cada 15 s, e reabrir
+  // desfaria o que a pessoa fechou), e só depois que ele vem do servidor.
+  const pedidoAtendido = useRef<string | null>(null);
+  const pedido = objetivos.find(o => o.id === objetivoPedido);
+  const atender = useEstavel((o: Objetivo) => {
+    if (pedidoAtendido.current === o.id) return;
+    pedidoAtendido.current = o.id;
+    setVista('arvore');
+    if (o.status === 'abandonado') setMostrarEncerrados(true);
+    abrirEIr(o.id);
+  });
+  useEffect(() => { if (pedido) atender(pedido); }, [pedido, atender]);
+
   const idsVisiveis = todasVisiveis.map(l => l.objetivo.id);
   const tudoAberto = idsVisiveis.length > 0 && idsVisiveis.every(id => abertos.has(id));
   function alternarTudo() {
@@ -286,7 +303,7 @@ export function ObjetivosTab({
 
   /**
    * Declara o objetivo atingido. É decisão, não cálculo — igual ao "confirmar
-   * mitigado" do Rastro. A métrica só prova que a série cobriu o caminho até a
+   * mitigado" da Fila. A métrica só prova que a série cobriu o caminho até a
    * meta; quem responde pelo resultado é quem clica.
    */
   async function declararAtingido(o: Objetivo) {
