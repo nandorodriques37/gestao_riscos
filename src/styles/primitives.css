@@ -927,9 +927,11 @@ textarea:focus,
 .faixa-grupo {
   --faixa-cor: var(--brand-core);
   display: flex;
+  /* Sem lugar, a direita desce: o nome nunca vira coluna de letras. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sp-3);
+  gap: var(--sp-2) var(--sp-3);
   padding: var(--sp-2) var(--sp-3);
   background: var(--bg-sunken);
   border: 1px solid var(--line-hairline);

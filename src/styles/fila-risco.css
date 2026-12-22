@@ -57,9 +57,6 @@
   .fila-celula { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); }
   .fila-celula::before { content: attr(data-rotulo) ':'; color: var(--ink-3); }
   .fila-acao { justify-content: flex-start; }
-  /* O botão do grupo desce para a linha de baixo: ao lado, ele espremia o
-     nome até virar uma coluna de letras. */
-  .fila-grupo > .faixa-grupo { flex-wrap: wrap; }
 }
 
 /* ------------------------------------------------------------------ */

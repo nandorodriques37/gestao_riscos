@@ -71,6 +71,12 @@ describe('um primitivo por papel', () => {
   });
 });
 
+describe('o nome do grupo nunca vira coluna de letras', () => {
+  it('a faixa quebra em duas linhas antes de espremer o nome', () => {
+    expect(corpoDe('.faixa-grupo')).toMatch(/flex-wrap:\s*wrap/);
+  });
+});
+
 describe('contraste do texto, calculado dos tokens', () => {
   it.each(TEMAS)('tinta 1, 2 e 3 sobre os três planos, no %s', (_nome, tema) => {
     for (const tinta of ['--ink-1', '--ink-2', '--ink-3']) {
