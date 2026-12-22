@@ -4,24 +4,25 @@ Instruções persistentes para implementar e evoluir este projeto.
 
 ## O que é
 App web de página única para **direção e execução**, organizado pela cadeia
-**objetivo → iniciativa → risco → tarefa**. Oito destinos no trilho, em três
-grupos — Direção (Painel, Plano, Iniciativas, Priorização), Risco (Riscos) e
-Execução (Tarefas, Pessoas, Anotações) — mais a Triagem temporária da migração,
+**objetivo → iniciativa → risco → tarefa**. Sete destinos no trilho, em três
+grupos — Direção (Painel, Plano, Iniciativas), Risco (Riscos) e Execução
+(Tarefas, Pessoas, Anotações) — mais a Triagem temporária da migração,
 que só entra no menu enquanto a fila tem item, há promoção pendente, a migração
 não começou ou `#tab=triagem` está aberto (`triagemNoMenu`, `lib/triagem.ts`).
 Com a fila zerada ela vira a faixa `FaixaTriagem` no topo de Tarefas. Riscos
 abre na **Fila de decisão** (`RegistroTab/FilaRiscos.tsx`: pronto para fechar,
 sem tratamento, em tratamento, mitigado, aceito).
 
-O **Painel** abre com a faixa "Comece por aqui" e cinco números (valor em jogo,
-marcos no prazo, quem está mais carregado, iniciativas paradas, exposição ainda
-aberta), depois mostra **onde a cadeia quebra** — todo elo solto (objetivo sem
-iniciativa, iniciativa sem marco, risco sem tratamento, risco que não sustenta
-objetivo, trabalho sem dono ou atrasado) numa lista só, com o botão que leva a
-quem resolve — e só então **a cadeia, de ponta a ponta**, como um fluxo
-(`SankeyCadeia`): quatro colunas, faixas entre vizinhas e, em coral, o toco de
-cada ponta solta, com o mesmo número da lista de atenção. A atenção vem antes
-dos contadores de propósito: contador é contexto, elo partido é decisão.
+O **Painel** abre com a faixa "Comece por aqui" e uma linha de números, só os
+que têm dado; depois mostra **onde a cadeia quebra** — todo elo solto (objetivo
+sem iniciativa, iniciativa sem marco, risco sem tratamento, risco que não
+sustenta objetivo, trabalho sem dono ou atrasado) numa lista só, em que a linha
+leva a quem resolve —, com "Faltam dados" ao lado, e só então **a cadeia, de
+ponta a ponta**, como um fluxo (`SankeyCadeia`): quatro colunas, faixas entre
+vizinhas e, em coral, o toco de cada ponta solta, com o mesmo número da lista de
+atenção. "Origem e vetor" e "Atividade recente" nascem recolhidas, no fim. A
+atenção vem antes dos contadores de propósito: contador é contexto, elo partido
+é decisão.
 
 ## Fonte da verdade do design
 - `design_handoff_matriz_risco/README.md` — especificação completa (modelo de dados, fórmulas, telas, tokens, interações, estado). **Leia antes de implementar qualquer coisa.**
@@ -32,7 +33,7 @@ dos contadores de propósito: contador é contexto, elo partido é decisão.
 Os `.dc.html` são **referência de design, não código de produção**. Recrie no framework do codebase.
 
 ## Stack
-- **React + TypeScript** (a lógica do protótipo mapeia quase 1:1). Componentes: `TopBar`, `RegistroTab`, `GraficosTab`, `PriorizacaoTab`, `TarefasTab`, `EditModal`.
+- **React + TypeScript** (a lógica do protótipo mapeia quase 1:1). Componentes: `TopBar`, `PainelTab`, `ObjetivosTab` (Plano), `IniciativasTab`, `RegistroTab`, `GraficosTab`, `TarefasTab`, `EditModal`.
 - **Backend:** dados centralizados em Postgres (Neon), com executor `Sql` injetável em `api/_db.ts`. A entrada serverless única é `api/index.ts`; `vercel.json` encaminha `/api/:path*` a ela e `api/_router.ts` despacha pelos caminhos públicos. O servidor local usa o mesmo roteador. Os módulos auxiliares começam com `_` para não gerar funções avulsas. Consultas simples usam HTTP; operações compostas usam `Sql.transaction` com `Pool` e WebSocket, com commit ou rollback na mesma conexão.
 - **Salvamento e sincronização:** os formulários usam rascunho e confirmação explícita, preservam a versão da abertura e mantêm o texto em caso de erro. `useStoredCollection` concentra cache, leituras protegidas contra respostas antigas e a fila de debounce por registro das edições rápidas. `usePortfolio` confirma cada alteração antes de atualizar a coleção. `dataSync` invalida riscos, tarefas e portfólio entre si. Cache local nunca equivale a confirmação do servidor.
 - **Operações compostas:** `api/_operacoes.ts` salva risco + plano e cria iniciativa + vínculo em transações idempotentes, com chave e assinatura em `operacoes_app`. A mesma chave só pode repetir o mesmo pedido; a resposta confirmada é reutilizada. A validação das versões e a auditoria fazem parte da transação. Uma falha não pode confirmar só metade do formulário.
@@ -153,10 +154,11 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   `tituloDoPlano` e faixa "Confiança dos N KRs" (`Composicao`, séries
   `conf_*` — `risco` já era a série da camada) contam pela MESMA
   `contarConfianca(ritmosDoPlano(...))`. Duas vistas (`plano.vista`), trocadas
-  no cabeçalho ("Revisão · N"); confiança, KPIs e "Faltam dados" são só da
-  Árvore, e a Revisão tem título próprio (`tituloDaRevisao`):
-  **Árvore** — a lista de objetivos de antes; a linha mostra o KR 1
-  (`KrBarra` + pílula; sem KR, "Definir KR") e o detalhe abre com
+  no cabeçalho ("Revisão · N"); a faixa do plano (`ResumoPlano`) e "Faltam
+  dados" são só da Árvore, e a Revisão tem título próprio (`tituloDaRevisao`):
+  **Árvore** — uma linha por objetivo, com o KR 1 em três células (o que é, onde
+  está, confiança); o que falta nele é o próprio link ("Definir KR →", "Falta
+  ponto de partida →", "Registrar 1ª leitura →"). O detalhe abre com
   `KrsDoObjetivo` (régua, ritmo, o que move, leitura, vínculo) acima de
   Impacto e Riscos — e **Revisão** (`RevisaoPlano`), os pinos de
   `revisaoDoPlano` por tipo, com o texto e o verbo de `planoUi.ts`
@@ -171,10 +173,10 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
 - **Aba Iniciativas (Lote 4 do Plano, 12/2026):** visões Todas · Minhas ·
   Fim vencido · Paradas · Sem KR · Este trimestre (`naVisao`, a mesma regra
   conta e filtra; Paradas = `zumbis`; visão gravada que não existe mais volta
-  a Todas). A linha diz **que KR move** ("Move KR n · título") ou oferece
-  "Não move KR · escolher →", que abre o `VinculoKrModal` do Plano. Situação
-  mostra o fim planejado e, vencido, "▲ fim … · venceu há N dias". O modal
-  ganhou "KR que move" (só KRs do objetivo; trocar de objetivo solta o KR).
+  a Todas). A linha diz **que KR move** ("Move KR n · título") ou, quando o
+  objetivo tem KR para escolher, oferece "Não move KR · escolher →", que abre o
+  `VinculoKrModal` do Plano. O fim planejado tem coluna própria e, vencido, diz
+  "venceu há N dias". O modal ganhou "KR que move" (só KRs do objetivo; trocar de objetivo solta o KR).
   **Iniciativa também tem `motivo_replanejamento`** (auditado): mover
   `fim_plano_atual` de uma data já gravada exige motivo, como no marco (regra 3
   de `validarIniciativa`); a primeira data e regravar a mesma não pedem. A
@@ -195,9 +197,9 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   preenchido com a data vigente quando estava vazio — nunca sobrescrito. Cada
   linha passa por `validarEntidade` e `registrarAlteracao`.
 - **Aba Objetivos (reformulada 09/2026):** a lista É o gráfico — uma linha por
-  objetivo com indicador (hoje → meta), impacto (entregue + em jogo, numa
-  escala COMPARTILHADA entre as linhas), riscos neutralizados e tendência;
-  abre recolhida e o detalhe (`ObjetivoDetalhe`) responde três perguntas: o
+  objetivo com o KR 1, os riscos neutralizados e, só quando existe o dado, o
+  impacto (entregue + em jogo, numa escala COMPARTILHADA entre as linhas) e a
+  tendência; abre recolhida e o detalhe (`ObjetivoDetalhe`) responde três perguntas: o
   número andou, quanto as entregas renderam, o que ainda ameaça. Linhas e
   totais saem de `objetivosUi.ts` sobre `impactoDoObjetivo`,
   `ameacasDoObjetivo` e `ameacasSomadas` (`portfolioMetrics.ts`) — o
@@ -211,11 +213,11 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   e NÃO mexe em `version` nem `updated_at` — reordenar não é editar e não pode
   derrubar quem está com o modal aberto. Impacto, Progresso e Prazo só mudam a
   vista (`ordemObjetivos.ts`); reordenar só em Manual, pela alça (arraste com
-  `@dnd-kit/core` ou setas) ou pelo modo Reordenar com ↑ ↓, que é o caminho no
-  celular. A tela manda uma gravação por vez e só a última ordem pendente.
+  `@dnd-kit/core` ou setas) ou, no celular, onde ela some, pelo modo Reordenar
+  com ↑ ↓. A tela manda uma gravação por vez e só a última ordem pendente.
   Balde da migração sempre por último e fora da ordem. Abertos e critério
   moram em `useSessionState`.
-- **Pessoas:** tem tela própria (`PessoasTab`), com capacidade (`dias_projeto_mes`, que a carga do Painel usa como régua), ativo/inativo e mesclagem de fichas duplicadas. **Dono é `dono_id` em toda linha** — objetivo, iniciativa e tarefa (livre ou mitigação). `tasks.responsavel` está **congelado** com o texto de antes da conversão; quem lê prefere a pessoa. A mesclagem vive no servidor (`POST /api/portfolio/mesclar-pessoas`, `api/_donos.ts`), porque quem sabe quais tabelas apontam para `pessoas` é o esquema: a versão anterior morava no componente, repontava três listas do pacote e não enxergava as tarefas livres. FK esquecida não falha — é `set null`, e o dono some calado. Repor as FKs vem **antes** de excluir a ficha, nunca depois. A duplicata nascia da semeadura comparando grafia crua (`DERYLSON` e `Derylson` passavam juntas na mesma rodada); agora tudo casa por `chaveDoNome` (`src/lib/nomes.ts`, sem acento e sem caixa), inclusive o campo de responsável do quadro.
+- **Pessoas:** tem tela própria (`PessoasTab`), com capacidade (`dias_projeto_mes`, a régua da carga, que só mora ali), ativo/inativo e mesclagem de fichas duplicadas. **Dono é `dono_id` em toda linha** — objetivo, iniciativa e tarefa (livre ou mitigação). `tasks.responsavel` está **congelado** com o texto de antes da conversão; quem lê prefere a pessoa. A mesclagem vive no servidor (`POST /api/portfolio/mesclar-pessoas`, `api/_donos.ts`), porque quem sabe quais tabelas apontam para `pessoas` é o esquema: a versão anterior morava no componente, repontava três listas do pacote e não enxergava as tarefas livres. FK esquecida não falha — é `set null`, e o dono some calado. Repor as FKs vem **antes** de excluir a ficha, nunca depois. A duplicata nascia da semeadura comparando grafia crua (`DERYLSON` e `Derylson` passavam juntas na mesma rodada); agora tudo casa por `chaveDoNome` (`src/lib/nomes.ts`, sem acento e sem caixa), inclusive o campo de responsável do quadro.
 - **Plano de ação:** uma linha por mitigação, editável pelo `AcoesEditor` dentro do `EditModal`. `risk_records.acoes` continua sendo gravado, mas como **resumo derivado** (é o que tabela, busca, Gráficos, CSV e KPI de completude leem). Quem regrava é o SERVIDOR, em `sincronizarResumoDoPlano` (`api/_trabalhoDb.ts`), chamado de dentro de toda escrita de mitigação — pelo plano de ação e pelo quadro, que editam a mesma linha. A regra de montar o texto é única (`src/lib/resumoAcoes.ts`) e roda sempre sobre o que persistiu, nunca sobre o que a tela pretendia salvar. Derivar só na tela funcionou enquanto havia uma tela: quando o quadro passou a renomear e excluir mitigação, o registro do risco começou a anunciar ação que não existia mais. `acoes_itens` está **congelado**: ninguém escreve mais nele, e `src/lib/acoes.ts` só o lê para converter o legado. Não apagar a coluna.
 - **Tarefa e mitigação são a mesma tabela:** `tasks`, distinguidas por `risco_id` — preenchido = mitigação de risco, nulo = tarefa livre. Eram duas tabelas e a mesma entrega era cadastrada nas duas. `tasks` é a sobrevivente porque os anexos referenciam `tasks(id)`; `acoes_risco` está **congelada** como `acoes_itens`, e a cópia (`unificarTrabalho`, marcada em `migracoes`) preservou o `id` de cada linha — é o que mantém a trilha de auditoria válida. Quem serve a entidade é `acoesRiscoSobreTasks` (`api/_trabalhoDb.ts`), que implementa a **mesma** interface `Tabela<AcaoRisco>`: a rota, a auditoria, o backup e as telas que leem ação não sabem da mudança. A coluna `status` guarda o vocabulário do quadro ('A fazer'…) e a projeção traduz para o da ação ('aberta'…) nos dois sentidos — as 68 tarefas existentes não foram reescritas. `tasks.risco_id` é `set null`, não `cascade`: apagar um risco desvincula a mitigação em vez de apagá-la (com anexos junto). A aba Tarefas mostra as duas coisas numa lista só, com recorte por origem (Todas / De risco / Livres) e o chip do risco em cada linha vinculada. Vínculo é **só leitura** no quadro (fica fora de `TASK_FIELDS`) — quem cria e desfaz é o plano de ação dentro do risco. Mitigação sem nota GUT **herda a faixa da criticidade do risco**, senão as 50 caem em "Sem nota" e o Kanban por prioridade fica inútil para metade das linhas; a faixa herdada é marcada com `*`. Rotina não tem prazo e nunca atrasa. "Risco excluído" só aparece quando a lista de riscos já carregou — sem essa distinção toda linha vinculada mente durante o carregamento.
 - **Risco ↔ objetivo é DERIVADO, nunca declarado:** o caminho é
@@ -309,7 +311,7 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   - **Cabeçalho da aba e rolagem (Fase 2, Lote B):** o subtítulo é
     `apoioDeTarefas` (a mais antiga em atraso e de quem é), nunca o número que o
     KPI Abertas já mostra. Os quatro KPIs são
-    `<KpiRow linha>` — cifra, rótulo e apoio numa linha, exceção só desta aba.
+    `<KpiRow linha>` — cifra, rótulo e apoio numa linha, como no Painel.
     A barra só filtra, numa fileira: busca, situação, pessoas, agrupar (select),
     Selecionar e **"Mais filtros"** (origem, tipo, densidade), com selo dos
     recortes escondidos e aberto de saída quando um deles vem da sessão. Vistas,
@@ -555,15 +557,9 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
 - **Marcos são quadradinhos** (`MarcoQuadrado`, `formaDoMarco` em `lib/marcos.ts`):
   cheio entregue, meio em curso (o próximo marco pendente), vazado não iniciado,
   tracejado cancelado, triângulo laranja atrasado — o atrasado sempre vence.
-  Marco sem data oferece "definir data →". A matriz da Priorização é dispersão
-  real: pontos no mesmo (esforço, impacto) viram uma bolha com contagem
-  (`matrixPoints.ts`); clicar filtra a lista aos itens do ponto.
-- **Revisão do redesign (Lote 5, 12/2026):** escuro e claro conferidos a 1440 e
-  390px nas oito abas com dados reais. Na lista de Iniciativas a ≤760px a seta
-  do cartão é `position: absolute` (na célula própria abria ~60px vazios acima
-  do título) e a faixa do grupo não quebra: o nome cede, a contagem desce e o
-  recolher fica à direita. No escuro a escala de criticidade/priorização sobe
-  em CLAREZA (baixo escuro, crítico claro) — é de propósito, não falta de cor.
+  Marco sem data oferece "definir data →".
+- **No escuro a escala de criticidade/priorização sobe em CLAREZA** (baixo
+  escuro, crítico claro): é de propósito, não falta de cor.
 
 ### Lote 1 da revisão de design (12/2026): número, destino e acabamento
 - **A Análise lê o plano de ação**, nunca `risk_records.status` (legado, vazio em
@@ -577,10 +573,9 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
   Voltar; a faixa do recorte só aparece onde ele vale (`recorteNaTela`) e diz o
   nome do elo. O botão da lacuna é `rotuloAbrir` ("Abrir os 12"), nunca o nome de
   uma tela, e a lista vai da maior para a menor.
-- **"Comece por aqui" só recomenda o que está aberto** (Priorização mandava
-  começar por iniciativa concluída). A concluída segue no ranking, com a palavra;
-  no empate de prioridade vem antes quem custa menos (`compararPrioridade`). No
-  Painel a frase é `LACUNAS[].comece(n)` + a parte do total.
+- **"Comece por aqui" só recomenda o que está aberto**: já mandou começar por
+  iniciativa concluída. No empate de prioridade vem antes quem custa menos
+  (`compararPrioridade`, em `iniciativasUi.ts`). No Painel a frase é `LACUNAS[].comece(n)` + a parte do total.
 - **Data do marco é `dataPlanoMarco`** (`lib/marcos.ts`): a atual ou, sem
   replanejamento, a original. Toda conta passa por ela — "Faltam dados" olhava só
   a atual e dizia 3 de 90 com os 90 datados.
@@ -622,17 +617,17 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
 - **Abaixo do cabeçalho cabe UMA coisa** (52px): o aviso do recorte
   (`RecorteContext`, que o `App` alimenta) ou a faixa "Comece por aqui".
 - **Faixa "Comece por aqui"** (`<Insight acao>`): uma por aba e só na vista que
-  a abre — Painel, Árvore, Iniciativas, Priorização, Fila, Semana e Pessoas;
-  Tabela, Rastro, Análise, Revisão, Lista, Quadro, Planilha, Anotações e Triagem
-  não têm. Começa com verbo, leva em `<b>` o número que a sustenta e termina no
+  a abre — Painel, Árvore, Iniciativas (Lista e Matriz), Fila, Semana e Pessoas;
+  Tabela, Rastro, Análise, Revisão, Lista de Tarefas, Quadro, Planilha, Anotações
+  e Triagem não têm. Começa com verbo, leva em `<b>` o número que a sustenta e termina no
   botão que resolve; **sem nada a recomendar, não há faixa** (nunca um elogio).
   A ação dela sai do resto da tela. No celular a faixa inteira é o alvo do toque,
   então a frase não leva outro link. O assunto sai de `LACUNAS[].comece`
   (Painel), `comecePorAqui` (Iniciativas), `dicaDaFila` (Fila), `FaixaCheckin`
   (Semana) e, no resto, da própria aba. O botão age sobre os MESMOS itens de que
   a frase fala, e fechar vários riscos mostra a lista antes.
-- **Recorte só vale onde filtra:** no Plano abre a Árvore, em Tarefas a Lista
-  (sem mexer na vista gravada), em Riscos a Tabela. Ir para a Revisão ou para a
+- **Recorte só vale onde filtra:** no Plano abre a Árvore, em Iniciativas a
+  Lista, em Tarefas a Lista (sem mexer na vista gravada), em Riscos a Tabela. Ir para a Revisão ou para a
   Semana solta o recorte.
 - **"+ Novo risco" fechado em branco não deixa linha:** o `App` pede
   `DELETE /api/records/:id?se_vazia=1` para a linha que ele acabou de criar, e
@@ -643,6 +638,44 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
 - **Contrato** (`contrato.test.ts`): só `CabecalhoAba.tsx` escreve `page-*`; o
   desenho dele mora em `layout.css` e `responsive.css`, o da faixa em
   `primitives.css`.
+
+### Lote 3 da revisão de design (12/2026): Painel, Plano e Iniciativas mais curtos
+- **O que não tem dado não ocupa lugar.** Número do Painel, coluna Impacto ou
+  Tendência do Plano e a linha de Total só existem com dado: a falta aparece uma
+  vez, em "Faltam dados", e o número volta sozinho com o primeiro valor. O apoio
+  diz sobre quantos ele fala ("3 de 20 com valor").
+- **"Faltam dados" tem duas formas:** o quadro, ao lado do que explica (Painel), e
+  a `linha`, no pé das listas. No celular as duas viram "Faltam dados em N campos".
+  Seção de leitura ocasional é `<Dobra>`: nasce recolhida, com o resumo à direita,
+  e só monta o conteúdo aberta.
+- **Painel** não repete o que outra tela responde: carga é de Pessoas, tratamento
+  dos riscos é da Análise, impacto por objetivo é do Plano. "Imprimir" promete uma
+  folha (A4 em pé): mexeu na tela, meça o papel.
+- **Plano:** a faixa `ResumoPlano` é do plano, não da lista, e um recorte não muda
+  a base dela. O link da linha é o próximo passo do KR 1 (`passoDoKr`). Número de
+  KR sai por `valorDoKr`, `caminhoDoKr` e `pedidoDeHoje` (`objetivosUi.ts`), como
+  foi digitado, até duas casas: 5,89 arredondado para 5,9 é outra meta.
+- **"Não move KR" tem uma regra só** (`krQueMove` e `iniciativasSemKr`,
+  `planoKr.ts`), do Plano à visão Sem KR. O recorte `iniciativa_sem_kr`
+  (`lib/recortes.ts`) leva à lista, mas não é elo partido: fica fora da conta do
+  Painel.
+- **Iniciativas · Lista** (`IniciativasLista`): uma linha por iniciativa, pronta em
+  `linhasDasIniciativas` (`iniciativasUi.ts`); o que a faixa do grupo já diz não se
+  repete na linha, e as encerradas esperam recolhidas no fim. As formas seguem a
+  largura da PÁGINA (container `iniciativas`), não a da janela: o menu aberto tira
+  160px. A barra acompanha a rolagem e mede a própria altura (`--ini-barra-h`),
+  porque o cabeçalho das colunas para sob ela.
+- **Iniciativas · Matriz é a antiga aba Priorização:** esforço × impacto e, ao
+  lado, a fila na ordem da nota (regras puras em `matriz.ts`). Lê só as abertas com
+  nota; a concluída entra pela Situação, com a palavra, e a cancelada nunca. **Uma
+  cor só**: quem separa é o lugar, e o número no ponto conta quem o divide.
+  Quadrante e ponto filtram a fila sem mudar a posição de ninguém. O modo "Riscos"
+  saiu; esforço, impacto e gravidade do risco continuam no formulário dele.
+- **A vista mora na sessão** (`iniciativas.vista`) e o endereço a pede na chegada
+  (`vista=matriz`): `#tab=priorizacao` e o Ctrl+K abrem a Matriz.
+- **`iniciativas.css` fica carregado depois da primeira visita:** classe genérica
+  ali vaza para as outras abas. A vista é `.matriz-vista` porque `.matriz` é a
+  tabela "Origem e vetor" do Painel.
 
 ### Identidade Pague Menos (redesign de 10/2026 — superada pelo Atlas onde divergir)
 A tese: o app é um **registro de governança** — guarda decisões, cobra donos e
@@ -706,9 +739,9 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   `primitives.css`): travessão para o campo que não se aplica; "Não preenchido"
   — itálico, sempre clicável, leva ao campo — para o que se aplica e falta
   preencher. Se preencher muda uma decisão, é link; se não muda, é travessão.
-  Nunca `R$ 0` nem `0%` onde a causa é campo em branco: o tile mostra estado
-  vazio com o botão de quem preenche (`<Kpi vazio>`), e o objetivo sem meta ou
-  sem medição mostra trilha tracejada, não barra em 0%.
+  Nunca `R$ 0` nem `0%` onde a causa é campo em branco: o número sai e a falta
+  vai para "Faltam dados"; o KR sem meta ou sem leitura mostra trilha tracejada,
+  não barra em 0%.
 - **Estado vazio** é "o que é + por que está vazio + o que fazer", com o glifo
   da rede de decisão (`EmptyState` não aceita ícone — a prop existia e ninguém
   renderizava). Famílias de verbo: **Abrir …** navega e recorta; **Declarar …**
@@ -738,20 +771,18 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   o juízo em pílula ("Fora do prazo"): a barra colorida sozinha não diz nada.
 - **Faixa de insight** (`common/Insight.tsx`, `.insight`): uma frase calculada,
   o que fazer primeiro, com o número. O lugar e as regras são os do Lote 2 (acima).
-  Texto fixo nunca. O quadrante de alto impacto e
-  baixo esforço continua se chamando **Ganho rápido** (não "Fazer agora") e é o
-  único em azul na matriz.
+  Texto fixo nunca. O quadrante de alto impacto e baixo esforço continua se
+  chamando **Ganho rápido** (não "Fazer agora") e é o único tingido na Matriz.
 - **Juízo do KPI é um só:** `julgar(kind, rotulo)` (`lib/portfolioUi.ts`) devolve
-  acento + etiqueta escrita e vale para Painel, Objetivos e Iniciativas. O tile
-  que carrega `status` não deita no celular (a pílula cortava).
-- **Cabeçalho de tabela é azul** (`--brand-core` + `--ink-on-brand-core`) em
-  TODA tabela: a base de `<table>` mora em `table.css` (vale para a tabela sem
-  classe própria) e as tabelas com classe (`.risk-table`, `.desc-table`,
-  `.tabela-simples`, `.marcos-tabela`) só ajustam o que lhes é próprio. Na tabela
-  de riscos a coluna "Riscos" mantém o acento, em `--coral-claro` sobre o azul.
-  Lista em grid de `div` (Objetivos, Rastro) leva o cabeçalho azul por regra
-  própria; a lista de Iniciativas fica com cabeçalho claro por grupo (repetir
-  faixa azul a cada grupo pesa mais que informa).
+  acento + etiqueta escrita e vale para Rastro, Pessoas e Triagem. O tile que
+  carrega `status` não deita no celular (a pílula cortava).
+- **Cabeçalho de tabela é claro** (`--ink-3` sobre a superfície) em toda tabela:
+  a base de `<table>` mora em `table.css` (vale para a tabela sem classe própria)
+  e as tabelas com classe (`.risk-table`, `.desc-table`, `.tabela-simples`,
+  `.marcos-tabela`) só ajustam o que lhes é próprio. Na tabela de riscos a coluna
+  "Riscos" leva o acento da camada (`--camada-risco`). Lista em grid de `div`
+  (Plano, Iniciativas, Rastro) tem UM cabeçalho de colunas: repetido a cada
+  grupo, pesava mais que informava.
 - **Título das seis telas do Lote D** (Riscos ×3, Tarefas, Pessoas, Triagem)
   afirma o achado: "20 riscos sem tratamento, 8 deles críticos", "4 tarefas
   atrasadas, 55 sem dono", "Paulo Mendes está 75% acima da capacidade", "5 itens
@@ -827,11 +858,9 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   tile de indicador, e `common/Composicao.tsx` a única barra empilhada. Havia
   três componentes de KPI quase idênticos e dois seletores CSS com as mesmas
   regras (`.kpi-card` e `.kpi-tile`) — o resultado eram tamanhos de número
-  diferentes para o mesmo papel, dependendo da aba. O Painel também usa o
-  `<Kpi>` (tinha cinco tiles à mão). A faixa é `<KpiRow colunas={3|4|5}>` ou
-  auto-ajuste; a camada final forçava quatro colunas em toda faixa e empurrava
-  o quinto KPI para uma segunda linha com um buraco ao lado. A barra empilhada
-  tem 28px (`--viz-bar-h`) e escreve o valor dentro do segmento que tem
+  diferentes para o mesmo papel, dependendo da aba. A faixa é
+  `<KpiRow colunas={4}>`, auto-ajuste, ou `linha` (Painel e Tarefas), em que o
+  número é caminho para a lista e a lista é o conteúdo. A barra empilhada tem 28px (`--viz-bar-h`) e escreve o valor dentro do segmento que tem
   largura para ele; a legenda continua, porque é ela que identifica. Cabeçalho
   é sempre `<CabecalhoAba>`, e toda aba tem um. O título **afirma o
   achado com número**, calculado dos dados (`cadeiaQuebrada`, `saudeObjetivos`…),
@@ -920,12 +949,9 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   linhas (`.risco-nome`), com a taxonomia (área, rotina, categoria) em largura
   mínima e ajustável. A completude é uma régua sob o título (`.qualidade-bar`)
   com os campos mais vazios e o botão que recorta a lista só ao que falta
-  preencher — não um quinto KPI. Iniciativas não virou tabela (a tela tem
-  teste próprio): as linhas adensaram, as **visões salvas** do Lote 4
-  (Todas, Minhas, Fim vencido, Paradas, Sem KR, Este trimestre), `/` foca a busca, os selects dobram atrás
-  de "Filtros", cada linha tem o stepper de marcos e a prioridade é `6,5 /10`
-  sem pill — prioridade não é severidade. Tarefas tem quatro KPIs. Em Pessoas
-  a linha inteira abre a ficha.
+  preencher — não um quinto KPI. Em Iniciativas `/` foca a busca, os selects
+  dobram atrás de "Filtros" e a prioridade sai sem pílula: não é severidade.
+  Tarefas tem quatro KPIs. Em Pessoas a linha inteira abre a ficha.
 - **Tabela vira cartão a ≤760px, nas duas abas** (`RiskCardList`,
   `TarefaCardList`, ambas em `.risk-card`). Os dois ficam no DOM e o `@media`
   decide — montar por largura em JS quebraria o modo salvo. O `EmptyState` fica
@@ -939,10 +965,9 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   de quantos recortes estão ativos), o subtítulo da página sai e o botão principal
   divide a primeira linha com o kicker (`responsive.css`). Sem isso o primeiro
   cartão da aba Tarefas nascia a 850px.
-- **Iniciativas é lista → detalhe** a ≤760px. A escolha automática da primeira
-  iniciativa é gated por `matchMedia`: sem isso o botão "‹ Todas" vira no-op,
-  porque zerar a seleção redispara o efeito. Anotações também ("‹ Páginas"),
-  mas a ≤960px (`DUAS_COLUNAS`; o porquê está em "Aba Anotações").
+- **Lista → detalhe:** Iniciativas em toda largura ("← Voltar ao portfólio"
+  devolve a rolagem e o foco à linha aberta, uma vez); Anotações a ≤960px
+  ("‹ Páginas", `DUAS_COLUNAS`; o porquê está em "Aba Anotações").
 - `viewport-fit=cover` no `index.html` e `env(safe-area-inset-*)` em tudo que é
   fixo na base (barra, barra de formato das Anotações, rodapé de modal, folhas,
   snackbar).
@@ -963,16 +988,16 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   A altura de cada coluna cresce com a **raiz quadrada** do total — três
   objetivos e sessenta tarefas na mesma tela é a forma normal do domínio, e em
   escala linear os objetivos viravam um fio de 10px; as partes dentro de uma
-  coluna continuam proporcionais e todo número está escrito. Abaixo de 760px
-  o desenho some e a fileira de elos (`.cadeia`) volta, por CSS — os dois ficam
-  no DOM. O nome da ponta solta começa DEPOIS do toco e nunca encosta em outro
+  coluna continuam proporcionais e todo número está escrito. O SVG encolhe com a
+  tela, então a letra cresce por degrau (`--sankey-corpo`). A ≤760px o desenho dá
+  lugar a `.cadeia-curta` (uma camada por linha, com o total e os soltos), por
+  CSS — os dois ficam no DOM. O nome da ponta solta começa DEPOIS do toco e nunca encosta em outro
   (`semEncostar`); o número da faixa pousa perto da coluna de chegada.
-- Na **matriz da Priorização**, as seis primeiras bolhas levam o nome, em seis
-  lugares possíveis (`rotulosQueCabem`): ele nunca cobre outro nome, outra
-  bolha nem o nome do quadrante — sem lugar, some e continua no hover. A margem
-  vertical é maior que a horizontal (`posicaoVertical`) para deixar livre a
-  faixa do nome dos quadrantes; o limite 2,5 continua a 50%. Gráfico com menos
-  de 500px (container query) não escreve nome nenhum. Hover cruzado com a lista.
+- Na **Matriz de Iniciativas** o nome do ponto nunca cobre outro nome, outro
+  ponto nem o nome do quadrante (`nomesQueCabem`, `matriz.ts`): sem lugar, some e
+  continua no hover, que é cruzado com a fila. A conta é feita na medida do menor
+  gráfico (`GRAFICO`); abaixo dela o CSS esconde os nomes, e mudar um lado sem o
+  outro quebra o contrato.
 
 ## Idioma
 Toda a UI e cópia em **português (Brasil)**.
