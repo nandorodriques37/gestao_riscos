@@ -39,7 +39,7 @@ export function KanbanColumn({ id, label, count, sub, semDono, emptyHint, onAdd,
 
       {onAdd && !soLeitura && (
         <footer className="kanban-column-footer">
-          <button className="kanban-add-btn" onClick={onAdd}>+ Adicionar tarefa</button>
+          <button className="kanban-add-btn" onClick={onAdd}>+ Nova tarefa</button>
         </footer>
       )}
     </section>

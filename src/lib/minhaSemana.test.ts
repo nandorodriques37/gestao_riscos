@@ -13,6 +13,8 @@ function linha(id: string, p: Partial<EnrichedTaskRow> & { dono?: string | null;
   } as unknown as EnrichedTaskRow;
 }
 
+const texto = (t: ReturnType<typeof tituloDaSemana>) => t.antes + t.alarme + t.depois;
+
 describe('montarSemana', () => {
   it('Aguardam de você: abertas com quem aguarda que não caíram nas outras três', () => {
     const g = montarSemana([
@@ -23,7 +25,7 @@ describe('montarSemana', () => {
     ], 'eu');
     expect(g.map(x => [x.id, x.linhas.map(r => r.task.id)])).toEqual([['agora', ['t2']], ['aguardam', ['t1']]]);
     expect(g[1].nome).toBe('Aguardam de você');
-    expect(tituloDaSemana(g).texto).toBe('Sua semana: 2 tarefas');
+    expect(texto(tituloDaSemana(g))).toBe('Sua semana: 2 tarefas');
   });
 
   it('uma linha numa seção só: o Agora vence, atrasada não "vence em 7 dias"', () => {
@@ -43,11 +45,11 @@ describe('montarSemana', () => {
 
   it('o Agora aparece vazio; as outras seções, só com linha', () => {
     expect(montarSemana([], 'eu').map(x => x.id)).toEqual(['agora']);
-    expect(tituloDaSemana(montarSemana([], 'eu')).texto).toBe('Sua semana está livre');
+    expect(texto(tituloDaSemana(montarSemana([], 'eu')))).toBe('Sua semana está livre');
   });
 
   it('o título conta a atrasada que está no Agora', () => {
     const g = montarSemana([linha('t1', { fila: 'agora', atrasada: true, sinais: ['atrasada'] })], 'eu');
-    expect(tituloDaSemana(g)).toEqual({ texto: 'Sua semana: 1 tarefa, 1 atrasada', destaque: true });
+    expect(tituloDaSemana(g)).toEqual({ antes: 'Sua semana: 1 tarefa, ', alarme: '1 atrasada', depois: '' });
   });
 });

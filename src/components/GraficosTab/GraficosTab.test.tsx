@@ -51,6 +51,7 @@ const linhas = () => [...document.querySelectorAll('.desc-table tbody tr')].map(
 it('conta só risco com descrição: a linha em branco não é avaliada nem crítica', () => {
   montar();
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('2 riscos críticos, 2 com probabilidade 4 ou 5');
+  expect(screen.getByText('3 de 4 com nota · criticidade = probabilidade × impacto')).toBeTruthy();
   expect(kpi('Riscos avaliados').textContent).toContain('3');
   expect(kpi('Riscos avaliados').textContent).toContain('de 4');
   expect(kpi('Riscos críticos').textContent).toContain('2');

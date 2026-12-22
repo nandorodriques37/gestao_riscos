@@ -7,6 +7,7 @@ import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { useTasks } from '../../hooks/useTasks';
 import { TarefasTab } from './TarefasTab';
 import { hojeISO } from '../../lib/portfolioMetrics';
+import { RecorteContext } from '../common/recorte';
 
 // Aqui o hook é o de verdade e só o `fetch` é falso: o que se confere é o
 // caminho inteiro — a tela pede, o servidor recusa com 422, a tela volta.
@@ -99,7 +100,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Quadro({ onAbrirRisco, autor }: { onAbrirRisco?: (id: string) => void; autor?: string }) {
+function Quadro({ onAbrirRisco, autor, ids }: { onAbrirRisco?: (id: string) => void; autor?: string; ids?: Set<string> | null }) {
   const tarefas = useTasks();
   const [selecionada, setSelecionada] = useState<string | null>(null);
   return (
@@ -111,10 +112,13 @@ function Quadro({ onAbrirRisco, autor }: { onAbrirRisco?: (id: string) => void; 
       onSelecionar={setSelecionada}
       onAbrirRisco={onAbrirRisco}
       autor={autor}
+      idsDoRecorte={ids}
     />
   );
 }
 
+const titulo = () => screen.getByRole('heading', { level: 1 }).textContent;
+const tituloE = (texto: string) => waitFor(() => expect(titulo()).toBe(texto));
 const tabela = () => within(screen.getByRole('table'));
 
 async function abrir(onAbrirRisco?: (id: string) => void) {
@@ -196,12 +200,12 @@ describe('fila: o que se evita e o que se desfaz', () => {
     await waitFor(() => expect(servidor.find(t => t.id === 'a')?.status).toBe('Em andamento'));
   });
 
-  it('"+ Adicionar" de uma coluna do quadro nasce naquela fila', async () => {
+  it('"+ Nova tarefa" de uma coluna do quadro nasce naquela fila', async () => {
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
     await abrir();
     fireEvent.click(screen.getByRole('button', { name: 'Quadro' }));
     const proximo = await screen.findByRole('region', { name: /^Próximo:/ });
-    fireEvent.click(within(proximo).getByRole('button', { name: '+ Adicionar tarefa' }));
+    fireEvent.click(within(proximo).getByRole('button', { name: '+ Nova tarefa' }));
     const modal = await screen.findByRole('dialog', { name: 'Nova tarefa' });
     expect((within(modal).getByLabelText('Fila') as HTMLSelectElement).value).toBe('proximo');
   });
@@ -210,7 +214,9 @@ describe('fila: o que se evita e o que se desfaz', () => {
 describe('o que a aba afirma', () => {
   it('título pelo achado mais grave: mitigação de risco crítico sem dono', async () => {
     await abrir();
-    expect(screen.getByText('1 mitigação de risco crítico não tem dono')).toBeTruthy();
+    expect(titulo()).toBe('1 mitigação de risco crítico não tem dono');
+    // Só o achado leva a tinta de alerta, não a frase inteira.
+    expect(document.querySelector('.page-title em')!.textContent).toBe('1 mitigação de risco crítico');
   });
 
   it('quatro números: Abertas, Atrasadas, Sem dono e Sem prazo — e nada de GUT', async () => {
@@ -227,6 +233,79 @@ describe('o que a aba afirma', () => {
     await abrir();
     expect((screen.getByRole('combobox', { name: 'Agrupar a lista' }) as HTMLSelectElement).value).toBe('fila');
     expect(localStorage.getItem('riskMatrix.tasks.listGroupBy.v2')).toBe('"fila"');
+  });
+});
+
+describe('cabeçalho da aba', () => {
+  const vistas = () => within(screen.getByRole('group', { name: 'Modo de visualização' }))
+    .getAllByRole('button').map(b => b.textContent);
+
+  it('vistas, CSV e "+ Nova tarefa" no cabeçalho; sem faixa fora da Semana', async () => {
+    await abrir();
+    const cabecalho = document.querySelector<HTMLElement>('.page-bar')!;
+    expect(vistas()).toEqual(['Lista', 'Quadro', 'Planilha']);
+    expect(cabecalho.contains(screen.getByRole('group', { name: 'Modo de visualização' }))).toBe(true);
+    expect(within(cabecalho).getByRole('button', { name: '↓ CSV' })).toBeTruthy();
+    expect(within(cabecalho).getByRole('button', { name: '+ Nova tarefa' })).toBeTruthy();
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('com Observações a converter, CSV e conversão dividem o menu "Mais"', async () => {
+    servidor = [...servidor, tarefa({ id: 'o', tarefa: 'Lead time', dono_id: 'p1', prazo: '2099-01-01', obs: 'Quem aguarda: V360' })];
+    await abrir();
+    expect(screen.queryByRole('button', { name: '↓ CSV' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mais' }));
+    expect(screen.getAllByRole('menuitem').map(b => b.textContent))
+      .toEqual(['↓ Exportar CSV', 'Preencher a partir das Observações · 1']);
+  });
+
+  it('o subtítulo diz o que o título não disse', async () => {
+    servidor = [...servidor, tarefa({ id: 'v', tarefa: 'Vencida', dono_id: 'p2', prazo: diasDaqui(-10) })];
+    await abrir();
+    expect(document.querySelector('.page-subtitle')!.textContent).toBe('A única atrasada venceu há 10 dias e é de Hugo Braga.');
+  });
+
+  it('na Lista, a contagem e "Recolher todos" moram no cabeçalho da coluna Tarefa', async () => {
+    await abrir();
+    const coluna = tabela().getByRole('columnheader', { name: /^Tarefa/ });
+    expect(coluna.getAttribute('abbr')).toBe('Tarefa');
+    expect(within(coluna).getByText(/^2 de 2/)).toBeTruthy();
+    fireEvent.click(within(coluna).getByRole('button', { name: 'Recolher todos' }));
+    expect(tabela().queryByText('Plano de excessos')).toBeNull();
+    fireEvent.click(within(coluna).getByRole('button', { name: 'Abrir todos' }));
+    expect(tabela().getByText('Plano de excessos')).toBeTruthy();
+  });
+});
+
+describe('recorte que chega de um atalho', () => {
+  function Recortada({ limpar }: { limpar: () => void }) {
+    const [ids, setIds] = useState<Set<string> | null>(new Set(['b']));
+    return (
+      <RecorteContext.Provider value={ids ? { texto: 'Trabalho sem dono: 1 item', limpar: () => { limpar(); setIds(null); } } : null}>
+        <Quadro autor="João Fernando" ids={ids} />
+      </RecorteContext.Provider>
+    );
+  }
+
+  it('a Semana não aplica recorte: quem abriria nela cai na Lista recortada, e limpar não troca de vista', async () => {
+    render(<Recortada limpar={() => {}} />);
+    await screen.findByText('Mitigar ruptura', { selector: '.clamp-2' });
+    expect(screen.getByRole('button', { name: 'Lista', pressed: true })).toBeTruthy();
+    expect(tabela().queryByText('Plano de excessos')).toBeNull();
+    // A preferência gravada não muda por causa de um atalho.
+    expect(localStorage.getItem('riskMatrix.tasks.view.v2')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar recorte' }));
+    expect(await tabela().findByText('Plano de excessos')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Lista', pressed: true })).toBeTruthy();
+  });
+
+  it('ir para a Semana solta o recorte', async () => {
+    const limpar = vi.fn();
+    render(<Recortada limpar={limpar} />);
+    await screen.findByText('Mitigar ruptura', { selector: '.clamp-2' });
+    fireEvent.click(screen.getByRole('button', { name: 'Semana' }));
+    expect(limpar).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(titulo()).toMatch(/^Sua semana/));
   });
 });
 
@@ -265,7 +344,7 @@ describe('recortes da aba', () => {
 describe('criação por rascunho', () => {
   async function abrirNova() {
     await abrir();
-    fireEvent.click(screen.getByRole('button', { name: '+ Adicionar tarefa' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Nova tarefa' }));
     return screen.findByRole('dialog', { name: 'Nova tarefa' });
   }
 
@@ -474,7 +553,8 @@ describe('Minha semana', () => {
 
   it('é o padrão de quem tem ficha: só o que é dela, em três seções, sem KPIs', async () => {
     render(<Quadro autor="joao fernando" />);
-    expect(await screen.findByText('Sua semana: 3 tarefas, 1 atrasada')).toBeTruthy();
+    await tituloE('Sua semana: 3 tarefas, 1 atrasada');
+    expect(document.querySelector('.page-title em')!.textContent).toBe('1 atrasada');
     const tab = tabela();
     for (const secao of ['Agora', 'Atrasadas', 'Vence em 7 dias']) {
       expect(tab.getByRole('button', { name: secao, expanded: true })).toBeTruthy();
@@ -501,12 +581,12 @@ describe('Minha semana', () => {
   it('"lista" na v1 não conta como escolha: quem tem ficha abre na Semana', async () => {
     localStorage.setItem('riskMatrix.tasks.view.v1', '"lista"');
     render(<Quadro autor="João Fernando" />);
-    await screen.findByText('Sua semana: 3 tarefas, 1 atrasada');
+    await tituloE('Sua semana: 3 tarefas, 1 atrasada');
   });
 
   it('Planilha: a escolha fica gravada e a grade abre com as tarefas', async () => {
     render(<Quadro autor="João Fernando" />);
-    await screen.findByText('Sua semana: 3 tarefas, 1 atrasada');
+    await tituloE('Sua semana: 3 tarefas, 1 atrasada');
     fireEvent.click(screen.getByRole('button', { name: 'Planilha' }));
     expect(localStorage.getItem('riskMatrix.tasks.view.v2')).toBe('"planilha"');
     const grade = await screen.findByRole('grid', { name: 'Tarefas em planilha' });
@@ -517,7 +597,7 @@ describe('Minha semana', () => {
 
   it('quem escolhe Lista fica na Lista', async () => {
     render(<Quadro autor="João Fernando" />);
-    await screen.findByText('Sua semana: 3 tarefas, 1 atrasada');
+    await tituloE('Sua semana: 3 tarefas, 1 atrasada');
     fireEvent.click(screen.getByRole('button', { name: 'Lista' }));
     expect(localStorage.getItem('riskMatrix.tasks.view.v2')).toBe('"lista"');
     cleanup();
@@ -529,7 +609,7 @@ describe('Minha semana', () => {
   it('cria no Agora da semana com o dono e a fila da seção', async () => {
     servidor = servidor.filter(t => t.id !== 's1');
     render(<Quadro autor="João Fernando" />);
-    await screen.findByText(/^Sua semana/);
+    await waitFor(() => expect(titulo()).toMatch(/^Sua semana/));
     fireEvent.click(tabela().getByRole('button', { name: 'Nova tarefa em Agora' }));
     const form = tabela().getByRole('form', { name: 'Nova tarefa em Agora' });
     fireEvent.change(within(form).getByLabelText('Título da nova tarefa'), { target: { value: 'Ligar para o fornecedor' } });
@@ -585,7 +665,9 @@ describe('check-in de prazo e tempo parado', () => {
       tarefa({ id: 's5', tarefa: 'Sem data ainda', dono_id: 'p1', fila: 'proximo', prazo: null }),
     ];
     render(<Quadro autor="João Fernando" />);
-    fireEvent.click(await screen.findByRole('button', { name: /^Check-in de prazo · 2$/ }));
+    const faixa = await screen.findByRole('note');
+    expect(faixa.textContent).toContain('1 tarefa atrasada e 1 sem data');
+    fireEvent.click(within(faixa).getByRole('button', { name: 'Fazer o check-in' }));
     const modal = await screen.findByRole('dialog', { name: 'Check-in de João Fernando' });
     expect(within(modal).getByText('Relatório vencido')).toBeTruthy();
     expect(within(modal).getByText('venceu há 5 dias')).toBeTruthy();
@@ -695,9 +777,8 @@ describe('quem aguarda e origem', () => {
     const obs = 'Urgência: Alta; Quem aguarda: V360; Origem: Grupo Alta; resto';
     servidor = [...servidor, tarefa({ id: 'o', tarefa: 'Lead time no Cosmos', dono_id: 'p1', prazo: '2099-01-01', obs })];
     await abrir();
-    fireEvent.click(screen.getByRole('button', { name: /^Mais/ }));
-    const botoes = screen.getAllByRole('button', { name: /Preencher a partir das Observações · 1/ });
-    fireEvent.click(botoes[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Mais' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Preencher a partir das Observações · 1' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Preencher a partir das Observações' });
     expect(within(dialogo).getByText('Lead time no Cosmos')).toBeTruthy();
     expect(within(dialogo).getByText('V360')).toBeTruthy();

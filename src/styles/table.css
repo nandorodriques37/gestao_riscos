@@ -1094,6 +1094,51 @@ tr[data-encerrada] .tarefa-titulo {
   --tarefas-fixo-topo: calc(var(--header-h) + var(--sp-2) + var(--filtros-h, 0px));
 }
 
+/* A Semana não tem barra de filtros: o cabeçalho das colunas encosta no header.
+   Com o vão da barra, as linhas roladas apareciam nele. */
+.tarefas-page:not(:has(.filter-row)) {
+  --tarefas-fixo-topo: var(--header-h);
+}
+
+/* A barra da Lista cabe numa fileira a partir de 1366px, com a barra de rolagem
+   do Windows. "Selecionar" usa o recuo dos vizinhos, não o de botão de ação. */
+@media (min-width: 1101px) {
+  .tarefas-page .search-input {
+    min-width: 160px;
+  }
+}
+
+.tarefas-page .filtros-selecionar {
+  padding-inline: var(--sp-3);
+}
+
+/* "50 de 233 · Recolher todos" no cabeçalho da coluna Tarefa: à direita do
+   nome, sem a caixa alta dele. Na barra ela só aparece onde a tabela não está
+   (no celular) ou não tem a coluna (Quadro e Planilha). */
+.risk-table th .contagem-tarefas {
+  float: right;
+  color: var(--ink-3);
+  font-weight: var(--fw-regular);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+@media (min-width: 761px) {
+  .filter-count[data-na-coluna] > .contagem-tarefas,
+  .filter-count[data-na-coluna]:not(:has(> ul)) {
+    display: none;
+  }
+}
+
+/* No tablet em pé a coluna não comporta as duas coisas lado a lado: a contagem
+   desce, alinhada ao rótulo. */
+@media (max-width: 860px) {
+  .risk-table th .contagem-tarefas {
+    float: none;
+    display: block;
+  }
+}
+
 /* Celular: o título afirma o achado, mas a 28px ele ocupava três linhas antes
    do primeiro número. A 21px cabe em duas, e o primeiro cartão sobe. */
 @media (max-width: 760px) {
@@ -1287,9 +1332,4 @@ tr[data-encerrada] .tarefa-titulo {
 .tarefa-card-grupo-corpo > .nova-em-linha,
 .tarefa-card-grupo-corpo > .nova-em-linha-abrir {
   margin: var(--sp-1) var(--sp-2);
-}
-
-/* Barra da Semana: só o alternador e a frase do que a vista mostra. */
-.semana-barra .filter-count {
-  margin-left: auto;
 }

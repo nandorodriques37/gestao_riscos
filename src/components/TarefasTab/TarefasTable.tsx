@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { ColWidths, Density, Pessoa, TaskSortKey } from '../../types';
 import type { EnrichedTaskRow } from '../../lib/taskRows';
 import { TASK_COLUMNS } from './columns';
@@ -41,6 +41,8 @@ interface TarefasTableProps {
   onToggleGrupo?: (id: string) => void;
   /** Busca vigente, para a linha mostrar de onde veio o que casou. */
   busca?: string;
+  /** `<ContagemTarefas>`, no cabeçalho da coluna Tarefa. */
+  contagem?: ReactNode;
 }
 
 function startColResize(e: React.MouseEvent, id: string, startWidth: number, onWidthChange: (id: string, w: number) => void) {
@@ -64,7 +66,7 @@ function startColResize(e: React.MouseEvent, id: string, startWidth: number, onW
 export function TarefasTable({
   rows, colWidths, onColWidthChange, sortKey, sortDir, onSort, onOpenEdit, onToggleConcluida,
   emptyMessage, emptyHint, density, grupos = null, porResponsavel = false, porFrente = false, fechados = [], onToggleGrupo = () => {},
-  onFila, onDono, onPrazo, pessoas, busca = '',
+  onFila, onDono, onPrazo, pessoas, busca = '', contagem,
 }: TarefasTableProps) {
   // Identidade fixa: as linhas são memoizadas (ver `TarefasTableRow`).
   const abrir = useEstavel(onOpenEdit);
@@ -114,6 +116,9 @@ export function TarefasTable({
                   key={col.id}
                   className={sortable ? 'sortable' : ''}
                   data-col={col.id}
+                  // O leitor de tela lê o cabeçalho a cada célula: só o nome da
+                  // coluna, sem a contagem que mora junto dele.
+                  abbr={col.label || undefined}
                   // Por variável e não `width` direto: a coluna Tarefa solta a
                   // largura gravada e a tabela cabe na tela (table.css).
                   style={{ '--col-w': `${width}px` } as CSSProperties}
@@ -124,6 +129,7 @@ export function TarefasTable({
                   onKeyDown={sortable ? onActivateKey(() => onSort(col.sortKey as NonNullable<TaskSortKey>)) : undefined}
                 >
                   {col.label}{arrow}
+                  {col.id === 'tarefa' && contagem}
                   {/* A Tarefa fica com o que sobra (table.css): arrastar a
                       borda dela não teria efeito. */}
                   {col.id !== 'tarefa' && (

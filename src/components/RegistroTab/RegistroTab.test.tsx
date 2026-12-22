@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import type { StoredRiskRecord } from '../../types';
 import { RegistroTab } from './RegistroTab';
 
@@ -15,11 +16,16 @@ function risco(r: Partial<StoredRiskRecord>): StoredRiskRecord {
   };
 }
 
+/** O `App` monta o cabeçalho dos quatro modos; aqui basta o texto que a Tabela manda. */
+const cabecalho = (titulo: ReactNode, subtitulo: string) => (
+  <><h1 className="page-title">{titulo}</h1><p data-testid="sub">{subtitulo}</p></>
+);
+
 it('o KPI de criticidade conta só os riscos mapeados — a linha em branco com P e I não entra', () => {
   render(
     <RegistroTab
       records={[risco({ risco: 'Crítico real' }), risco({ risco: '', probab: 5, impact: 5 }), risco({ risco: '   ', probab: 4, impact: 5 })]}
-      acoes={[]} iniciativas={[]} onOpenEdit={vi.fn()} onDeleteRow={vi.fn()} onAddRow={vi.fn()} onExportCSV={vi.fn()}
+      acoes={[]} iniciativas={[]} onOpenEdit={vi.fn()} onDeleteRow={vi.fn()} onAddRow={vi.fn()} cabecalho={cabecalho}
       areaOptions={[]} categoriaOptions={[]}
     />,
   );
@@ -34,7 +40,7 @@ it('vindo do elo "não sustenta objetivo", o título fala do recorte, e não dos
   const montar = (recorte: string | null, ids: string[] | null) => render(
     <RegistroTab
       records={[a, b]} acoes={[]} iniciativas={[]} recorte={recorte} idsDoRecorte={ids && new Set(ids)}
-      onOpenEdit={vi.fn()} onDeleteRow={vi.fn()} onAddRow={vi.fn()} onExportCSV={vi.fn()}
+      onOpenEdit={vi.fn()} onDeleteRow={vi.fn()} onAddRow={vi.fn()} cabecalho={cabecalho}
       areaOptions={[]} categoriaOptions={[]}
     />,
   );
@@ -42,6 +48,8 @@ it('vindo do elo "não sustenta objetivo", o título fala do recorte, e não dos
 
   montar('risco_sem_objetivo', ['a']);
   expect(titulo()).toBe('1 risco não sustenta objetivo nenhum');
+  // O subtítulo é sempre o do registro: quem fala do recorte é o aviso.
+  expect(screen.getByTestId('sub').textContent).toBe('2 riscos mapeados · criticidade = probabilidade × impacto');
   cleanup();
   montar('risco_sem_objetivo', ['a', 'b']);
   expect(titulo()).toBe('2 riscos não sustentam objetivo nenhum');
@@ -64,7 +72,7 @@ it('a qualidade do cadastro mede os riscos mapeados; a linha em branco é dita �
   render(
     <RegistroTab
       records={[cheio, furado, risco({ id: 'b1', risco: '' }), risco({ id: 'b2', risco: ' ' })]}
-      acoes={[]} iniciativas={[]} onOpenEdit={vi.fn()} onDeleteRow={vi.fn()} onAddRow={vi.fn()} onExportCSV={vi.fn()}
+      acoes={[]} iniciativas={[]} onOpenEdit={vi.fn()} onDeleteRow={vi.fn()} onAddRow={vi.fn()} cabecalho={cabecalho}
       areaOptions={[]} categoriaOptions={[]}
     />,
   );
@@ -77,4 +85,16 @@ it('a qualidade do cadastro mede os riscos mapeados; a linha em branco é dita �
   fireEvent.click(within(barra).getByRole('button', { name: 'Abrir os incompletos · 1' }));
   expect(document.querySelectorAll('.risk-table tbody tr')).toHaveLength(1);
   expect(document.querySelector('.risk-table tbody')?.textContent).toContain('Sem recurso');
+});
+
+it('registro vazio convida com o mesmo verbo do cabeçalho', () => {
+  const onAddRow = vi.fn();
+  render(
+    <RegistroTab
+      records={[]} acoes={[]} iniciativas={[]} onOpenEdit={vi.fn()} onDeleteRow={vi.fn()} onAddRow={onAddRow}
+      cabecalho={cabecalho} areaOptions={[]} categoriaOptions={[]}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: '+ Novo risco' }));
+  expect(onAddRow).toHaveBeenCalledTimes(1);
 });

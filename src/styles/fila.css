@@ -271,12 +271,6 @@
   color: var(--brand-text);
 }
 
-/* Passou uma semana desde o último: o botão pede a vez. */
-.semana-checkin[data-vencido] {
-  border-color: var(--alerta);
-  color: var(--alerta-texto);
-}
-
 .checkin-tarefa {
   margin-bottom: var(--sp-4);
 }

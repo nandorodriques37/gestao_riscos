@@ -20,6 +20,7 @@ import { baixarPortfolioCSV, baixarBackup } from '../../lib/portfolioCsv';
 import { EmptyState } from '../common/EmptyState';
 import { Composicao, type Fatia } from '../common/Composicao';
 import { Kpi, KpiRow, type KpiProps } from '../common/Kpi';
+import { CabecalhoAba } from '../common/CabecalhoAba';
 import { Insight } from '../common/Insight';
 import { FaixaGrupo } from '../common/FaixaGrupo';
 import { FaltamDados } from '../common/FaltamDados';
@@ -312,24 +313,17 @@ export function PainelTab({
   const maiorLacuna = Math.max(1, ...lacunasAbertas.map(l => l.n));
 
   /**
-   * "Comece por aqui": o maior bloco de elos soltos, com a fatia que ele
-   * ocupa. Só afirma o que a lista já provou — nenhuma ligação causal entre
-   * a lacuna e a exposição, que é só somada ao lado.
+   * "Comece por aqui": o maior bloco de elos soltos, com a fatia que ele fecha.
+   * Só afirma o que a lista já provou — nenhuma ligação causal com a exposição.
    */
-  const comeceAqui = (() => {
-    if (lacunasAbertas.length === 0 || elosSoltos === 0) return null;
-    const maior = lacunasAbertas[0];
-    const r = LACUNAS[maior.chave];
-    const pct = Math.round((maior.n / elosSoltos) * 100);
-    const comExposicao = exposicao.riscos > 0 && exposicao.total > 0;
-    return (
-      <Insight>
-        <b>{r.titulo}</b>: {maior.n} de {elosSoltos} elos soltos, o maior bloco da lista.{' '}
-        {r.resolver} fecha {pct}% do total.
-        {comExposicao && <> A exposição ainda aberta soma <b>{formatarMoeda(exposicao.total)}</b>.</>}
-      </Insight>
-    );
-  })();
+  const maior = lacunasAbertas[0];
+  const frase = maior && LACUNAS[maior.chave].comece(maior.n);
+  const comeceAqui = maior && (
+    <Insight acao={{ rotulo: rotuloAbrir(maior.chave, maior.n), onClick: () => irParaLacuna(maior.chave) }}>
+      {frase.antes}<b>{frase.alvo}</b>{frase.depois}{' '}
+      Fecha <b>{Math.round((maior.n / elosSoltos) * 100)}%</b> dos elos.
+    </Insight>
+  );
 
   const faltam = useMemo(() => faltamDadosDoPainel({
     objetivos, krs, medicoes, iniciativas, marcos, pessoas, riscos: records,
@@ -399,12 +393,7 @@ export function PainelTab({
   if (iniciativas.length === 0 && objetivos.length === 0) {
     return (
       <div className="tab-page-lg">
-        <div className="page-bar">
-          <div>
-            <div className="page-title">Painel</div>
-            <div className="page-subtitle">O portfólio ainda não tem nada para medir</div>
-          </div>
-        </div>
+        <CabecalhoAba aba="painel" titulo="Painel" subtitulo="O portfólio ainda não tem nada para medir" />
         <div className="card">
           <EmptyState
             message="Nenhum objetivo e nenhuma iniciativa cadastrados"
@@ -418,18 +407,16 @@ export function PainelTab({
 
   return (
     <div className="tab-page-lg">
-      <div className="page-bar">
-        <div>
-          <span className="page-kicker">Direção · Painel</span>
-          <div className="page-title">
-            {elosSoltos > 0 ? (
-              <>
-                <em>{plural(elosSoltos, 'elo solto', 'elos soltos')}</em>{' '}
-                {elosSoltos === 1 ? 'trava' : 'travam'} a cadeia
-              </>
-            ) : 'Nenhum elo solto na cadeia'}
-          </div>
-          <div className="page-subtitle">
+      <CabecalhoAba
+        aba="painel"
+        titulo={elosSoltos > 0 ? (
+          <>
+            <em>{plural(elosSoltos, 'elo solto', 'elos soltos')}</em>{' '}
+            {elosSoltos === 1 ? 'trava' : 'travam'} a cadeia
+          </>
+        ) : 'Nenhum elo solto na cadeia'}
+        subtitulo={(
+          <>
             {plural(objetivos.length, 'objetivo', 'objetivos')},{' '}
             {plural(iniciativas.length, 'iniciativa', 'iniciativas')},{' '}
             {/* A mesma régua da cadeia e da aba Registro: linha em branco não
@@ -437,36 +424,28 @@ export function PainelTab({
             {plural(saudeRis.total, 'risco', 'riscos')} e{' '}
             {plural(saudeTra.aFazer + saudeTra.emAndamento, 'tarefa aberta', 'tarefas abertas')}.
             {lacunasAbertas.length > 0 && <> {plural(lacunasAbertas.length, 'tipo de falha', 'tipos de falha')}, ordenados pelo tamanho.</>}
-          </div>
-        </div>
-        <div className="actions-row sem-impressao">
-          <button
-            className="btn btn-ghost"
-            onClick={() => window.print()}
-            title="Imprime este painel em uma folha, sem menu e sem botões."
-          >
-            Imprimir
-          </button>
-          <button
-            className="btn btn-ghost"
-            onClick={() => baixarPortfolioCSV({
-              iniciativas, objetivos, pessoas, marcos, acoes: acoes_risco,
-            })}
-            disabled={iniciativas.length === 0}
-            title="Uma linha por iniciativa, com objetivo, marcos e riscos cobertos."
-          >
-            ↓ CSV do portfólio
-          </button>
-          <button
-            className="btn btn-ghost"
-            onClick={() => { void handleBackup(); }}
-            disabled={baixando}
-            title="Dump completo: riscos, tarefas e todas as tabelas do portfólio."
-          >
-            {baixando ? 'Gerando…' : '↓ Backup'}
-          </button>
-        </div>
-      </div>
+          </>
+        )}
+        ocasionais={{
+          rotulo: 'Exportar',
+          ocupado: baixando ? 'Gerando backup…' : undefined,
+          acoes: [
+            { rotulo: 'Imprimir', onClick: () => window.print(), ajuda: 'Imprime este painel em uma folha, sem menu e sem botões.' },
+            {
+              rotulo: '↓ CSV do portfólio',
+              onClick: () => baixarPortfolioCSV({ iniciativas, objetivos, pessoas, marcos, acoes: acoes_risco }),
+              desabilitada: iniciativas.length === 0,
+              ajuda: 'Uma linha por iniciativa, com objetivo, marcos e riscos cobertos.',
+            },
+            {
+              rotulo: '↓ Backup completo',
+              onClick: () => { void handleBackup(); },
+              ajuda: 'Dump completo: riscos, tarefas e todas as tabelas do portfólio.',
+            },
+          ],
+        }}
+        faixa={comeceAqui}
+      />
 
       {erroBackup && (
         <div className="error-banner sem-impressao">
@@ -517,8 +496,6 @@ export function PainelTab({
       </KpiRow>
 
       <div className="painel-grade">
-      {comeceAqui && <div className="painel-insight">{comeceAqui}</div>}
-
       <div className="painel-principal">
       <div className="bento">
         {/* ---- O que precisa de atenção ---- */}
@@ -980,7 +957,7 @@ export function PainelTab({
       </div>
       </div>
 
-      <div className="painel-faltam">
+      <div>
         <FaltamDados
           itens={faltam.map(f => ({
             rotulo: f.rotulo, feitos: f.feitos, total: f.total,

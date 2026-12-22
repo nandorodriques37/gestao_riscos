@@ -54,19 +54,68 @@ describe('tituloDaFila', () => {
 });
 
 describe('dicaDaFila e criticosDoGrupo', () => {
-  it('começa pelos críticos prontos, agrupando pela área mais comum', () => {
-    const rs = [
-      risco({ area: 'S&OP', probab: 5, impact: 5 }), risco({ area: 'S&OP', probab: 5, impact: 4 }),
-      risco({ area: 'CD', probab: 2, impact: 2 }),
-    ];
-    const as = rs.map(r => acao({ risco_id: r.id, status: 'concluida' }));
-    const fila = filaDeDecisao(rs, as, []);
-    expect(criticosDoGrupo(fila.grupos.pronto_fechar)).toHaveLength(2);
-    expect(dicaDaFila(fila)).toContain('2 riscos críticos de S&OP');
+  type Caso = { riscos: Partial<R>[]; prontos?: number };
+  /** Os `prontos` primeiros riscos ganham uma ação concluída; os demais ficam sem ação. */
+  function fila({ riscos, prontos = 0 }: Caso) {
+    const rs = riscos.map(risco);
+    return filaDeDecisao(rs, rs.slice(0, prontos).map(r => acao({ risco_id: r.id, status: 'concluida' })), []);
+  }
+  const frase = (d: ReturnType<typeof dicaDaFila>) => d && `${d.antes}[${d.alvo}]${d.depois}`;
+  const critico = { probab: 5, impact: 5 };
+
+  it('começa pelos críticos prontos e diz de que área é a maioria', () => {
+    const f = fila({
+      riscos: [{ ...critico, area: 'S&OP' }, { ...critico, area: 'S&OP' }, { ...critico, area: 'TI' }, { probab: 2, impact: 2, area: 'S&OP' }],
+      prontos: 4,
+    });
+    expect(criticosDoGrupo(f.grupos.pronto_fechar)).toHaveLength(3);
+    const d = dicaDaFila(f);
+    expect(frase(d)).toBe('feche os [3 riscos críticos] com ação concluída; 2 são de S&OP. Você confere a lista antes.');
+    expect(d).toMatchObject({ faz: 'fechar', botao: 'Fechar os 3' });
+    // O botão age exatamente sobre os riscos de que a frase fala.
+    expect(d?.riscos).toEqual(criticosDoGrupo(f.grupos.pronto_fechar));
   });
-  it('sem prontos, sugere plano de ação; sem nada, null', () => {
-    expect(dicaDaFila(filaDeDecisao([risco({ probab: 5, impact: 5 })], [], []))).toContain('1 risco crítico');
+
+  it('todos da mesma área: a área entra na frase, sem repetir a conta', () => {
+    const d = dicaDaFila(fila({ riscos: [{ ...critico, area: 'CD' }, { ...critico, area: 'CD' }], prontos: 2 }));
+    expect(frase(d)).toBe('feche os [2 riscos críticos] de CD com ação concluída. Você confere a lista antes.');
+  });
+
+  it('sem área que se repita, não cita nenhuma', () => {
+    const d = dicaDaFila(fila({ riscos: [{ ...critico, area: 'CD' }, { ...critico, area: '' }], prontos: 2 }));
+    expect(frase(d)).toBe('feche os [2 riscos críticos] com ação concluída. Você confere a lista antes.');
+  });
+
+  it('um só pronto é chamado pelo nome', () => {
+    const c = dicaDaFila(fila({ riscos: [{ ...critico, risco: 'Atraso no CD' }], prontos: 1 }));
+    expect(frase(c)).toBe('feche [Atraso no CD]: é crítico e a ação terminou.');
+    expect(c).toMatchObject({ faz: 'fechar', botao: 'Fechar o risco' });
+    const m = dicaDaFila(fila({ riscos: [{ probab: 2, impact: 2, risco: 'Erro de cadastro' }], prontos: 1 }));
+    expect(frase(m)).toBe('feche [Erro de cadastro]: a ação terminou e falta dizer se a ameaça caiu.');
+  });
+
+  it('prontos sem nenhum crítico: fecha todos os prontos', () => {
+    const d = dicaDaFila(fila({ riscos: [{ probab: 2, impact: 2 }, { probab: null, impact: null }], prontos: 2 }));
+    expect(frase(d)).toBe('feche os [2 riscos] com ação concluída. Você confere a lista antes.');
+    expect(d).toMatchObject({ faz: 'fechar', botao: 'Fechar os 2' });
+    expect(d?.riscos).toHaveLength(2);
+  });
+
+  it('sem prontos, pede o plano de ação do mais crítico, que é o que o botão abre', () => {
+    const d = dicaDaFila(fila({ riscos: [{ probab: 4, impact: 4, risco: 'Segundo' }, { ...critico, risco: 'Primeiro' }, { probab: 1, impact: 1 }] }));
+    expect(frase(d)).toBe('crie o plano de ação de [Primeiro], o primeiro dos 2 críticos sem nenhuma ação.');
+    expect(d).toMatchObject({ faz: 'tratar', botao: 'Criar plano de ação' });
+    expect(d?.riscos[0].risco.risco).toBe('Primeiro');
+    expect(frase(dicaDaFila(fila({ riscos: [{ ...critico, risco: 'Único' }] })))).toBe('crie o plano de ação de [Único]: é crítico e não tem nenhuma ação.');
+    expect(frase(dicaDaFila(fila({ riscos: [{ probab: 2, impact: 2, risco: 'A' }, { probab: 1, impact: 1, risco: 'B' }] }))))
+      .toBe('crie o plano de ação de [A], o primeiro dos 2 sem tratamento.');
+    expect(frase(dicaDaFila(fila({ riscos: [{ probab: 1, impact: 1, risco: 'B' }] })))).toBe('crie o plano de ação de [B]: é o único sem tratamento.');
+  });
+
+  it('sem nada esperando decisão, null', () => {
     expect(dicaDaFila(filaDeDecisao([], [], []))).toBeNull();
+    const r = risco(critico);
+    expect(dicaDaFila(filaDeDecisao([r], [acao({ risco_id: r.id })], []))).toBeNull();
   });
 });
 

@@ -1,0 +1,47 @@
+import type { EnrichedTaskRow } from '../../lib/taskRows';
+import { checkinVencido } from '../../lib/checkinPrazo';
+import { hojeISO } from '../../lib/portfolioMetrics';
+import { plural } from '../../lib/portfolioLabels';
+import { Insight } from '../common/Insight';
+
+interface FaixaCheckinProps {
+  /** `pendentesDoCheckin`: as atrasadas e as sem data da pessoa. */
+  pendentes: readonly EnrichedTaskRow[];
+  /** Dia do último check-in dela neste navegador. */
+  ultimo: string | null;
+  hoje?: string;
+  onAbrir: () => void;
+}
+
+/**
+ * A faixa da Semana. O check-in é semanal: passados 7 dias ela pede de novo;
+ * antes disso diz quando foi e o que sobrou, sem fingir que ninguém o fez.
+ */
+export function FaixaCheckin({ pendentes, ultimo, hoje = hojeISO(), onAbrir }: FaixaCheckinProps) {
+  if (pendentes.length === 0) return null;
+  const atrasadas = pendentes.filter(r => r.atrasada).length;
+  const semData = pendentes.length - atrasadas;
+  const oQue = atrasadas === 0
+    ? <b>{plural(semData, 'tarefa sem data', 'tarefas sem data')}</b>
+    : (
+      <>
+        <b>{plural(atrasadas, 'tarefa atrasada', 'tarefas atrasadas')}</b>
+        {semData > 0 && <> e <b>{semData} sem data</b></>}
+      </>
+    );
+
+  if (ultimo && !checkinVencido(ultimo, hoje)) {
+    const dias = Math.round((Date.parse(hoje) - Date.parse(ultimo)) / 86_400_000);
+    const quando = dias <= 0 ? 'hoje' : dias === 1 ? 'ontem' : `há ${dias} dias`;
+    return (
+      <Insight acao={{ rotulo: 'Refazer o check-in', onClick: onAbrir }}>
+        volte ao check-in feito {quando}: {pendentes.length === 1 ? 'sobrou' : 'sobraram'} {oQue}.
+      </Insight>
+    );
+  }
+  return (
+    <Insight acao={{ rotulo: 'Fazer o check-in', onClick: onAbrir }}>
+      faça o check-in de prazo: {oQue}. É concluir, adiar ou passar para alguém.
+    </Insight>
+  );
+}

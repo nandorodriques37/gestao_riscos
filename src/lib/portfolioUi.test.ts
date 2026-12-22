@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ChaveLacuna } from './portfolioMetrics';
 import { LACUNAS, rotuloAbrir, rotuloDoRecorte } from './portfolioUi';
 
 describe('rotuloAbrir', () => {
@@ -15,6 +16,23 @@ describe('rotuloAbrir', () => {
 
   it('usa o tipo dos ids, não a camada: "iniciativa sem objetivo" abre iniciativas', () => {
     expect(rotuloAbrir('iniciativa_sem_objetivo', 3)).toBe('Abrir as 3');
+  });
+});
+
+describe('a frase do "Comece por aqui" de cada elo', () => {
+  const frase = (chave: ChaveLacuna, n: number) => { const f = LACUNAS[chave].comece(n); return f.antes + f.alvo + f.depois; };
+
+  it('começa com verbo e concorda com a contagem', () => {
+    expect(frase('risco_sem_objetivo', 21)).toBe('ligue a mitigação de 21 riscos a uma iniciativa; sem ela, não sustentam objetivo nenhum.');
+    expect(frase('risco_sem_objetivo', 1)).toBe('ligue a mitigação de 1 risco a uma iniciativa; sem ela, não sustenta objetivo nenhum.');
+    expect(frase('iniciativa_parada', 1)).toBe('movimente um marco de 1 iniciativa parada há mais de 30 dias.');
+    expect(frase('trabalho_sem_dono', 3)).toBe('dê um dono a 3 tarefas; sem dono, ninguém responde por elas.');
+  });
+
+  it('todo elo tem a sua, em minúscula depois dos dois-pontos e com ponto final', () => {
+    for (const chave of Object.keys(LACUNAS) as ChaveLacuna[]) {
+      for (const n of [1, 5]) expect(frase(chave, n)).toMatch(/^[a-zçê].*\.$/);
+    }
   });
 });
 

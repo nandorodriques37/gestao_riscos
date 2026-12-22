@@ -282,7 +282,7 @@
   max-width: var(--container);
   width: 100%;
   margin-inline: auto;
-  padding: var(--sp-6) var(--sp-6) var(--sp-7);
+  padding: var(--sp-4) var(--sp-6) var(--sp-7);
   display: flex;
   flex-direction: column;
   gap: var(--sp-5);
@@ -316,19 +316,26 @@
   }
 }
 
-.page-bar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  flex-wrap: wrap;
-  min-height: 46px;
+/* ---------- Cabeçalho da aba (`<CabecalhoAba>`) ----------
+   Um só para as nove abas: grupo e aba, título e, na linha do subtítulo, troca
+   de vista, ação ocasional e botão principal. Cada peça fica na mesma altura
+   em qualquer aba — trocar de aba não pode mover o controle debaixo do cursor.
+   Quem desenha é só este bloco e a versão de celular, em responsive.css. */
+
+.page-kicker {
+  display: block;
+  margin-bottom: var(--sp-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-rotulo);
+  text-transform: uppercase;
+  color: var(--ink-3);
 }
 
 /* O título AFIRMA o achado, com número ("21 elos soltos travam a cadeia"), em
    Bricolage Grotesque. O trecho que carrega o alarme vai em <em> — um por
    título, no máximo — e é o único laranja da página; se nada está em alarme, o
-   título inteiro é tinta. Acima dele, o kicker em caixa alta; abaixo, o lead. */
+   título inteiro é tinta. */
 .page-title {
   margin: 0;
   font-family: var(--font-display);
@@ -344,23 +351,62 @@
   color: var(--alerta);
 }
 
-.page-kicker {
-  display: block;
-  margin-bottom: var(--sp-2);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  letter-spacing: var(--tracking-rotulo);
-  text-transform: uppercase;
-  color: var(--ink-3);
+/* Quando os controles não cabem ao lado do subtítulo (rail aberto em janela
+   estreita, tablet), descem inteiros para a linha de baixo. Quebra por
+   conteúdo e não por largura de tela: quem encolhe a área é o rail. */
+.page-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-2) var(--sp-5);
+  margin-top: var(--sp-3);
 }
 
+/* A altura mínima é a dos controles: aba sem botão mantém a faixa no lugar. */
 .page-subtitle {
-  margin-top: var(--sp-3);
-  max-width: 780px;
+  flex: 1 1 340px;
+  min-width: 0;
+  max-width: 860px;
+  min-height: var(--control-h);
+  padding-top: 6px;
   font-size: var(--fs-lg);
   line-height: 1.5;
   font-weight: var(--fw-regular);
   color: var(--ink-2);
+}
+
+.page-acoes,
+.page-botoes {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.page-acoes {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Logo abaixo do cabeçalho cabe uma coisa só: a faixa "Comece por aqui"
+   (primitives.css) ou este aviso, de quem chegou por um atalho com a lista
+   recortada. Mesma altura e mesmos 16px em volta, para o conteúdo não pular. */
+.context-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 52px;
+  margin-block: calc(-1 * var(--sp-2));
+  /* Um pixel a menos em cima e embaixo: a borda, que a faixa não tem. */
+  padding: calc(var(--sp-2) - 1px) var(--sp-2) calc(var(--sp-2) - 1px) var(--sp-4);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-lg);
+  background: var(--bg-sunken);
+}
+
+.context-banner > .btn {
+  flex: none;
+  background: var(--bg-surface);
 }
 
 /* ---------- Grids ---------- */

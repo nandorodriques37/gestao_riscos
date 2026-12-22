@@ -71,6 +71,50 @@ describe('um primitivo por papel', () => {
   });
 });
 
+describe('um topo só para todas as abas', () => {
+  const telas = import.meta.glob<string>(
+    ['../App.tsx', '../components/**/*.tsx', '!../components/**/*.test.tsx'], { query: '?raw', import: 'default', eager: true },
+  );
+  /** Seletor nu do cabeçalho; dentro de `.tarefas-page` e afins é ajuste local. */
+  const NU = /^\.page-(bar|kicker|title|linha|subtitle|acoes|vistas|botoes)$/;
+
+  it('só o CabecalhoAba escreve o cabeçalho', () => {
+    const fora = Object.entries(telas)
+      .filter(([, tsx]) => /page-(bar|kicker|title|linha|subtitle|acoes|vistas|botoes)\b/.test(tsx))
+      .map(([caminho]) => caminho.split('/').pop());
+    expect(fora).toEqual(['CabecalhoAba.tsx']);
+  });
+
+  it('o cabeçalho é desenhado em layout.css e, no celular, em responsive.css; a impressão ajusta o título', () => {
+    const fora = regras
+      .filter(r => !['layout.css', 'responsive.css'].includes(r.folha))
+      .filter(r => r.seletor.split(',').some(s => NU.test(s.trim())))
+      .map(r => `${r.folha}: ${r.seletor}`);
+    expect(fora).toEqual(['portfolio.css: .page-title']);
+  });
+
+  it('no celular o "⋯" aparece mesmo quando a ação é uma só', () => {
+    // Quantas classes, atributos e estados o seletor pesa; `:where()` não pesa.
+    const peso = (s: string) => (s.replace(/:where\([^)]*\)/g, '').match(/[.[]|(?<!:):(?!:)/g) ?? []).length;
+    const gatilho = (exibe: RegExp) => regras
+      .filter(r => exibe.test(r.corpo))
+      .flatMap(r => r.seletor.split(',').map(s => ({ folha: r.folha, seletor: s.trim() })))
+      .filter(r => /\.menu-acoes-gatilho$/.test(r.seletor));
+    const mostra = gatilho(/display:\s*inline-flex/).filter(r => r.folha === 'responsive.css');
+    const esconde = gatilho(/display:\s*none/);
+    expect(mostra).toHaveLength(1);
+    expect(esconde.length).toBeGreaterThan(0);
+    for (const r of esconde) expect(peso(r.seletor), r.seletor).toBeLessThanOrEqual(peso(mostra[0].seletor));
+  });
+
+  it('a faixa "Comece por aqui" é desenhada só em primitives.css', () => {
+    const fora = regras
+      .filter(r => r.folha !== 'primitives.css' && /\.insight\b/.test(r.seletor))
+      .map(r => `${r.folha}: ${r.seletor}`);
+    expect(fora).toEqual([]);
+  });
+});
+
 describe('o nome do grupo nunca vira coluna de letras', () => {
   it('a faixa quebra em duas linhas antes de espremer o nome', () => {
     expect(corpoDe('.faixa-grupo')).toMatch(/flex-wrap:\s*wrap/);

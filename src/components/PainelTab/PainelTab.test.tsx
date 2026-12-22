@@ -3,10 +3,12 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import type { AcaoRisco, Iniciativa, Objetivo, StoredRiskRecord, StoredTask } from '../../types';
+import { baixarBackup } from '../../lib/portfolioCsv';
 import { PainelTab } from './PainelTab';
 
 // A atividade recente lê o servidor; aqui ela não é o assunto.
 vi.mock('../../lib/auditoriaApi', () => ({ buscarAuditoria: vi.fn(async () => []) }));
+vi.mock('../../lib/portfolioCsv', () => ({ baixarBackup: vi.fn(async () => {}), baixarPortfolioCSV: vi.fn() }));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -93,11 +95,13 @@ it('a linha em branco não conta como risco aberto nem como tratamento entregue'
 
 it('o botão de cada elo diz quantos abre e leva ao recorte dele', () => {
   const { onIrPara } = montar();
-  fireEvent.click(screen.getByRole('button', { name: 'Abrir os 3' }));
+  // A faixa "Comece por aqui" repete o botão do maior elo; aqui o assunto é a lista.
+  const lista = within(document.querySelector('.lacunas') as HTMLElement);
+  fireEvent.click(lista.getByRole('button', { name: 'Abrir os 3' }));
   expect(onIrPara).toHaveBeenLastCalledWith('registro', 'risco_sem_tratamento');
-  fireEvent.click(screen.getByRole('button', { name: 'Abrir os 2' }));
+  fireEvent.click(lista.getByRole('button', { name: 'Abrir os 2' }));
   expect(onIrPara).toHaveBeenLastCalledWith('registro', 'risco_sem_objetivo');
-  fireEvent.click(screen.getByRole('button', { name: 'Abrir o objetivo' }));
+  fireEvent.click(lista.getByRole('button', { name: 'Abrir o objetivo' }));
   expect(onIrPara).toHaveBeenLastCalledWith('objetivos', 'objetivo_sem_iniciativa');
 });
 
@@ -122,8 +126,31 @@ it('"Faltam dados" de risco abre a Tabela, onde o campo se preenche', () => {
   expect(onIrPara).toHaveBeenLastCalledWith('registro', undefined, 'tabela');
 });
 
-it('"Comece por aqui" diz o que fecha o maior bloco, e quanto do total ele é', () => {
+it('"Comece por aqui" começa com verbo, diz quanto do total fecha e termina no botão que leva lá', () => {
+  const { onIrPara } = montar();
+  const faixa = screen.getByRole('note');
+  expect(faixa.textContent).toContain('crie o plano de ação de 3 riscos abertos; hoje nenhum tem tratamento. Fecha 50% dos elos.');
+  fireEvent.click(within(faixa).getByRole('button', { name: 'Abrir os 3' }));
+  expect(onIrPara).toHaveBeenLastCalledWith('registro', 'risco_sem_tratamento');
+});
+
+it('a faixa vem logo abaixo do cabeçalho, antes dos números', () => {
   montar();
-  expect(screen.getByRole('note').textContent).toContain('Risco aberto sem tratamento: 3 de 6 elos soltos');
-  expect(screen.getByRole('note').textContent).toContain('Criar o plano de ação deles fecha 50% do total.');
+  expect(document.querySelector('.page-bar')!.nextElementSibling).toBe(screen.getByRole('note'));
+});
+
+it('imprimir, CSV e backup ficam no menu "Exportar" do cabeçalho', async () => {
+  montar();
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar' }));
+  const itens = screen.getAllByRole('menuitem');
+  expect(itens.map(i => i.textContent)).toEqual(['Imprimir', '↓ CSV do portfólio', '↓ Backup completo']);
+  // Sem iniciativa não há linha para o CSV.
+  expect((itens[1] as HTMLButtonElement).disabled).toBe(true);
+
+  let terminar!: () => void;
+  vi.mocked(baixarBackup).mockImplementationOnce(() => new Promise<void>(r => { terminar = r; }));
+  fireEvent.click(itens[2]);
+  expect(screen.getByRole('button', { name: 'Gerando backup…' })).toBeTruthy();
+  terminar();
+  expect(await screen.findByRole('button', { name: 'Exportar' })).toBeTruthy();
 });

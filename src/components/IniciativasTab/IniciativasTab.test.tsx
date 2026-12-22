@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { useState } from 'react';
+import { useState, type ContextType } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IniciativasTab } from './IniciativasTab';
+import { RecorteContext } from '../common/recorte';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import type { Iniciativa, Kr, Marco } from '../../types';
 import { proximoMarco, comecePorAqui } from './iniciativasUi';
@@ -68,17 +69,19 @@ it('forma do marco: atrasado vence, o próximo pendente é em curso', () => {
   expect(formaDoMarco(m({}), '2026-12-12', 'outro')).toBe('previsto');
   expect(formaDoMarco(m({ data_plano_original: '2020-01-01' }), '2026-12-12', 'x')).toBe('atrasado');
 });
-it('comece por aqui: vencido primeiro, depois sem marco, sem data e próximo', () => {
-  const base = { iniciativas, hoje: '2026-12-12' };
+it('comece por aqui: fim vencido primeiro, depois marco vencido, sem marco e sem data', () => {
+  const base = { iniciativas, vencidas: [], hoje: '2026-12-12' };
   const venc = { id: 'v', iniciativa_id: 'a', nome: 'Vencido', status: 'previsto', data_plano_original: '2026-12-02' } as Marco;
   const r = comecePorAqui({ ...base, marcos: [venc], atrasadas: [iniciativas[0]], semMarco: [iniciativas[1]] });
-  expect(r).toMatchObject({ kind: 'atrasada', dias: 10 });
+  expect(r).toMatchObject({ kind: 'marco_vencido', dias: 10 });
+  expect(comecePorAqui({ ...base, vencidas: [iniciativas[0]], marcos: [venc], atrasadas: [iniciativas[0]], semMarco: [] }))
+    .toMatchObject({ kind: 'fim_vencido', iniciativas: [iniciativas[0]] });
   expect(comecePorAqui({ ...base, marcos: [], atrasadas: [], semMarco: [iniciativas[1]] })).toMatchObject({ kind: 'sem_marco' });
   const semData = { id: 's', iniciativa_id: 'a', nome: 'S', status: 'previsto' } as Marco;
   expect(comecePorAqui({ ...base, marcos: [semData], atrasadas: [], semMarco: [] })).toMatchObject({ kind: 'sem_data' });
+  // Nada vencido e nada em branco: não há o que recomendar, e a faixa some.
   const prox = { id: 'p', iniciativa_id: 'a', nome: 'P', status: 'previsto', data_plano_original: '2027-01-01' } as Marco;
-  expect(comecePorAqui({ ...base, marcos: [prox], atrasadas: [], semMarco: [] })).toMatchObject({ kind: 'proximo', data: '2027-01-01' });
-  expect(comecePorAqui({ ...base, marcos: [], atrasadas: [], semMarco: [] })).toBeNull();
+  expect(comecePorAqui({ ...base, marcos: [prox], atrasadas: [], semMarco: [] })).toBeNull();
 });
 it('marco sem data oferece "definir data" na linha e abre o modal do marco', () => {
   const comMarco = { ...pf, portfolio: { ...pf.portfolio, marcos: [{ id: 'm1', iniciativa_id: 'a', nome: 'Entrega X', status: 'previsto', data_plano_original: null, data_plano_atual: null, version: 1 }] } } as unknown as UsePortfolio;
@@ -101,13 +104,17 @@ describe('Lote 4: visões, KR que move e replanejar em lote', () => {
   ] as Iniciativa[];
   const marcos = [{ id: 'm1', iniciativa_id: 'x', nome: 'Piloto', status: 'previsto', data_plano_original: '2026-12-10', data_plano_atual: null, version: 2 }] as Marco[];
 
-  function montar() {
+  function montar(recorte: ContextType<typeof RecorteContext> = null, iniciativas = lote) {
     const replanejar = vi.fn(async () => true);
     const pfLote = {
       ...pf, replanejar, patchEntidade: vi.fn(async () => true), error: null,
-      portfolio: { ...pf.portfolio, objetivos: [{ id: 'o', descricao: 'Disponibilidade', status: 'ativo' }], iniciativas: lote, marcos, krs },
+      portfolio: { ...pf.portfolio, objetivos: [{ id: 'o', descricao: 'Disponibilidade', status: 'ativo' }], iniciativas, marcos, krs },
     } as unknown as UsePortfolio;
-    render(<IniciativasTab riscos={[]} pf={pfLote} selecionada={null} onSelecionar={vi.fn()} onAbrirRisco={vi.fn()} />);
+    render(
+      <RecorteContext.Provider value={recorte}>
+        <IniciativasTab riscos={[]} pf={pfLote} selecionada={null} onSelecionar={vi.fn()} onAbrirRisco={vi.fn()} />
+      </RecorteContext.Provider>,
+    );
     return { replanejar, pfLote };
   }
   const nomes = () => ['Vencida com KR', 'Vencida sem KR', 'No prazo'].filter(n => screen.queryByRole('button', { name: n }));
@@ -136,9 +143,37 @@ describe('Lote 4: visões, KR que move e replanejar em lote', () => {
     expect(pfLote.patchEntidade).toHaveBeenCalledWith('iniciativas', expect.any(String), { kr_id: 'k1', objetivo_id: 'o' }, expect.any(Number));
   });
 
+  it('a faixa pede o replanejamento, logo abaixo do cabeçalho, e a barra não repete o botão', () => {
+    montar();
+    const faixa = screen.getByRole('note');
+    expect(document.querySelector('.page-bar')!.nextElementSibling).toBe(faixa);
+    expect(faixa.textContent).toContain('replaneje as 2 iniciativas com o fim vencido: um motivo só, com todas as datas na mesma grade.');
+    expect(screen.queryByRole('button', { name: /Replanejar em lote/ })).toBeNull();
+
+    // Recorte: o lote passa a ser outro, e o botão volta à barra com a contagem dele.
+    fireEvent.click(within(screen.getByRole('group', { name: 'Visões salvas' })).getByRole('button', { name: /Sem KR/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Replanejar em lote · 1' }));
+    const modal = screen.getByRole('dialog', { name: 'Replanejar em lote' });
+    expect(within(modal).getByRole('checkbox', { name: 'Vencida sem KR' })).toBeTruthy();
+    expect(within(modal).queryByRole('checkbox', { name: 'Vencida com KR' })).toBeNull();
+  });
+
+  it('com o recorte do Painel no lugar da faixa, o botão do lote volta à barra', () => {
+    montar({ texto: 'Iniciativa parada: 2', limpar: vi.fn() });
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Replanejar em lote · 2' })).toBeTruthy();
+  });
+
+  it('com uma vencida só, a faixa diz qual é e há quanto tempo', () => {
+    montar(null, [lote[0], lote[2]]);
+    expect(screen.getByRole('note').textContent).toContain('replaneje Vencida com KR: o fim venceu há 2 dias.');
+    fireEvent.click(screen.getByRole('button', { name: 'Replanejar' }));
+    expect(screen.getByRole('dialog', { name: 'Replanejar em lote' })).toBeTruthy();
+  });
+
   it('replanejar em lote manda só o que mudou, com um motivo', async () => {
     const { replanejar } = montar();
-    fireEvent.click(screen.getByRole('button', { name: 'Replanejar em lote · 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Replanejar as 2' }));
     const modal = screen.getByRole('dialog', { name: 'Replanejar em lote' });
     const salvar = within(modal).getByRole('button', { name: 'Replanejar' }) as HTMLButtonElement;
     fireEvent.change(within(modal).getByLabelText('Novo fim de Vencida com KR'), { target: { value: '2027-02-28' } });
@@ -156,7 +191,7 @@ describe('Lote 4: visões, KR que move e replanejar em lote', () => {
 
   it('"Mesmo fim" preenche as marcadas e desmarcar tira do lote', async () => {
     const { replanejar } = montar();
-    fireEvent.click(screen.getByRole('button', { name: 'Replanejar em lote · 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Replanejar as 2' }));
     const modal = screen.getByRole('dialog', { name: 'Replanejar em lote' });
     fireEvent.click(within(modal).getByRole('checkbox', { name: 'Vencida com KR' }));
     fireEvent.change(within(modal).getByLabelText('Mesmo fim para as marcadas'), { target: { value: '2027-03-31' } });

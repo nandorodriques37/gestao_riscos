@@ -6,7 +6,7 @@ import { buildRows, type EnrichedRow } from '../../lib/rows';
 import { computeCompletude, computeScore, scoreTier, COMPLETUDE_FIELDS } from '../../lib/calculations';
 import { riscosMapeados, riscosSemTratamento } from '../../lib/portfolioMetrics';
 import { plural } from '../../lib/portfolioLabels';
-import { LACUNAS, julgar } from '../../lib/portfolioUi';
+import { julgar } from '../../lib/portfolioUi';
 import { readColWidths, readDensity, readStatusFilter, writeDensity, writePref } from '../../lib/uiPrefs';
 import { Kpi, KpiRow } from '../common/Kpi';
 import { FilterBar } from './FilterBar';
@@ -40,15 +40,10 @@ interface RegistroTabProps {
   onOpenEdit: (idx: number) => void;
   onDeleteRow: (idx: number) => void;
   onAddRow: () => void;
-  onExportCSV: () => void;
   areaOptions: string[];
   categoriaOptions: string[];
-  /**
-   * Alternador entre tabela e rastro de mitigação. Vem de fora porque o modo é
-   * estado do `App` — as duas leituras são a mesma seção, e quem escolhe qual
-   * componente montar é ele.
-   */
-  modoToggle?: ReactNode;
+  /** O cabeçalho dos quatro modos, que o `App` monta; daqui vão só os textos. */
+  cabecalho: (titulo: ReactNode, subtitulo: string) => ReactNode;
 }
 
 function sortValue(row: EnrichedRow, key: SortKey): number | null {
@@ -60,8 +55,8 @@ function sortValue(row: EnrichedRow, key: SortKey): number | null {
 }
 
 export function RegistroTab({
-  records, acoes, iniciativas, onOpenEdit, onDeleteRow, onAddRow, onExportCSV,
-  areaOptions, categoriaOptions, modoToggle, idsDoRecorte, recorte,
+  records, acoes, iniciativas, onOpenEdit, onDeleteRow, onAddRow,
+  areaOptions, categoriaOptions, cabecalho, idsDoRecorte, recorte,
 }: RegistroTabProps) {
   const [search, setSearch] = useSessionState('riscos.busca', '');
   // Seleção múltipla de status persistida entre sessões; array vazio = todos.
@@ -182,7 +177,7 @@ export function RegistroTab({
     : `Os filtros não encontram nada entre os ${plural(rows.length, 'registro', 'registros')}. Limpe-os para ver tudo de novo.`;
 
   const emptyAction = rows.length === 0
-    ? { label: '+ Adicionar risco', onClick: onAddRow }
+    ? { label: '+ Novo risco', onClick: onAddRow }
     : visibleRows.length === 0
       ? {
           label: 'Limpar filtros', onClick: () => {
@@ -202,36 +197,20 @@ export function RegistroTab({
 
   return (
     <div className="tab-page">
-      {/* Título e ações numa barra própria; os KPIs abaixo, em faixa inteira.
-          Antes os cinco cartões e os dois botões dividiam a mesma linha e
-          embolavam a partir de qualquer largura de notebook. */}
-      <div className="page-bar">
-        <div>
-          <div className="page-title">
-            {nSemObjetivo > 0 ? (
-              <>
-                <em>{plural(nSemObjetivo, 'risco', 'riscos')}</em>
-                {nSemObjetivo === 1 ? ' não sustenta' : ' não sustentam'} objetivo nenhum
-              </>
-            ) : totalRiscos === 0 ? 'Registro de riscos e ações' : semTratamento.length === 0 ? 'Nenhum risco sem tratamento' : (
-              <>
-                <em>{plural(semTratamento.length, 'risco sem tratamento', 'riscos sem tratamento')}</em>
-                {semTratamentoCriticos > 0 && `, ${semTratamentoCriticos} ${semTratamentoCriticos === 1 ? 'deles crítico' : 'deles críticos'}`}
-              </>
-            )}
-          </div>
-          <div className="page-subtitle">
-            {nSemObjetivo > 0
-              ? LACUNAS.risco_sem_objetivo.ajuda
-              : `${plural(totalRiscos, 'risco mapeado', 'riscos mapeados')} · criticidade = probabilidade × impacto · clique em uma linha para editar`}
-          </div>
-        </div>
-        <div className="actions-row">
-          {modoToggle}
-          <button className="btn btn-ghost" onClick={onExportCSV}>↓ Exportar CSV</button>
-          <button className="btn btn-navy" onClick={onAddRow}>+ Adicionar risco</button>
-        </div>
-      </div>
+      {cabecalho(
+        nSemObjetivo > 0 ? (
+          <>
+            <em>{plural(nSemObjetivo, 'risco', 'riscos')}</em>
+            {nSemObjetivo === 1 ? ' não sustenta' : ' não sustentam'} objetivo nenhum
+          </>
+        ) : totalRiscos === 0 ? 'Registro de riscos e ações' : semTratamento.length === 0 ? 'Nenhum risco sem tratamento' : (
+          <>
+            <em>{plural(semTratamento.length, 'risco sem tratamento', 'riscos sem tratamento')}</em>
+            {semTratamentoCriticos > 0 && `, ${semTratamentoCriticos} ${semTratamentoCriticos === 1 ? 'deles crítico' : 'deles críticos'}`}
+          </>
+        ),
+        `${plural(totalRiscos, 'risco mapeado', 'riscos mapeados')} · criticidade = probabilidade × impacto`,
+      )}
 
       {/* A melhor métrica da tela estava enterrada como quinto KPI. Vira uma
           régua sob o título, com os campos mais vazios e o botão que abre só

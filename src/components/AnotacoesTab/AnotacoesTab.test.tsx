@@ -265,7 +265,7 @@ it('Minhas sem nome no chip pede o nome em vez de mostrar lista vazia', () => {
 
 it('Nova página cria com o autor, abre a página e põe o cursor no título', async () => {
   const { espias } = montar({ selecionada: 'n1' });
-  fireEvent.click(screen.getByRole('button', { name: 'Nova página' }));
+  fireEvent.click(screen.getByRole('button', { name: '+ Nova página' }));
   await waitFor(() => expect(espias.add).toHaveBeenCalledWith({
     titulo: '', conteudo: '', fixada: false, autor: 'Derylson', editado_por: 'Derylson',
   }));
@@ -459,8 +459,8 @@ it('sem página nenhuma, o vazio explica e cria a primeira', async () => {
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Anotações');
   expect(screen.getByText('Nenhuma página ainda')).toBeTruthy();
   expect(screen.getByText(/As páginas guardam resumos, pautas e pendências da equipe/)).toBeTruthy();
-  // Dois "Nova página": o da barra e o do vazio. O do vazio também cria.
-  const botoes = screen.getAllByRole('button', { name: 'Nova página' });
+  // Dois "+ Nova página": o do cabeçalho e o do vazio. O do vazio também cria.
+  const botoes = screen.getAllByRole('button', { name: '+ Nova página' });
   expect(botoes).toHaveLength(2);
   fireEvent.click(botoes[1]);
   await waitFor(() => expect(espias.add).toHaveBeenCalledTimes(1));
@@ -534,7 +534,7 @@ it('o título longo quebra em vez de sumir: o campo cresce com o texto, Enter le
 it('a busca ativa é limpa ao criar uma página, senão a nova sumiria da lista', async () => {
   const { espias } = montar({ selecionada: 'n1' });
   fireEvent.change(busca(), { target: { value: 'reuniao' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Nova página' }));
+  fireEvent.click(screen.getByRole('button', { name: '+ Nova página' }));
   await waitFor(() => expect(espias.onSelecionar).toHaveBeenLastCalledWith('nova', undefined));
   expect(busca().value).toBe('');
   const ativa = screen.getAllByRole('link').find(a => a.getAttribute('aria-current') === 'true');
@@ -554,7 +554,7 @@ it('se alguém diz "ficar" ao sair da página, Excluir não exclui', async () =>
 
 it('se alguém diz "ficar", a página nova em branco não fica para trás', async () => {
   const { espias } = montar({ selecionada: 'n1', podeSair: () => false });
-  fireEvent.click(screen.getByRole('button', { name: 'Nova página' }));
+  fireEvent.click(screen.getByRole('button', { name: '+ Nova página' }));
   await waitFor(() => expect(espias.remove).toHaveBeenCalledWith('nova'));
   expect(titulosNaLista()).not.toContain('Sem título');
   expect((screen.getByLabelText('Título da página') as HTMLInputElement).value).toBe('Triagem');

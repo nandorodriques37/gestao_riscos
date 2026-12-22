@@ -24,11 +24,7 @@ interface GraficosTabProps {
   /** O plano de ação: é dele que sai o estado do tratamento, nunca do `status` do risco. */
   acoes: AcaoRisco[];
   iniciativas: Iniciativa[];
-  /**
-   * Barra de título com o alternador de leitura, montada pelo `App`. Esta tela
-   * era uma aba própria e começava direto num filtro, sem título nenhum — hoje
-   * é a leitura "Análise" da seção Riscos e usa o mesmo cabeçalho do Rastro.
-   */
+  /** O cabeçalho dos quatro modos, que o `App` monta; daqui vão só os textos. */
   cabecalho?: (titulo: ReactNode, subtitulo: string) => ReactNode;
 }
 
@@ -122,7 +118,9 @@ export function GraficosTab({ records, acoes, iniciativas, cabecalho }: Graficos
             {`, ${criticosAltaProbab} com probabilidade 4 ou 5`}
           </>
         ),
-        `${plural(linhas.length, 'risco mapeado', 'riscos mapeados')} · criticidade = probabilidade × impacto · clique numa célula para recortar`,
+        linhas.length === 0
+          ? 'Nenhum risco mapeado · criticidade = probabilidade × impacto'
+          : `${linhas.filter(l => l.score != null).length} de ${linhas.length} com nota · criticidade = probabilidade × impacto`,
       )}
 
       {graphFilter && (

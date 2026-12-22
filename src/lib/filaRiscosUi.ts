@@ -1,8 +1,8 @@
-// Textos da Fila de riscos: o que a linha escreve, o título e a frase de
-// fechamento. Funções puras sobre o que `filaDeDecisao` já calculou — nenhuma
-// refaz régua, só dá nome.
+// Textos da Fila de riscos: o que a linha escreve, o título e a frase da faixa
+// "Comece por aqui". Funções puras sobre o que `filaDeDecisao` já calculou —
+// nenhuma refaz régua, só dá nome.
 import { computeScore, scoreTier } from './calculations';
-import { plural } from './portfolioLabels';
+import { nomeRisco, plural } from './portfolioLabels';
 import {
   andamentoDoTratamento, grupoDaFila, GRUPOS_FILA,
   type EstadoTratamento, type FilaDeRiscos, type GrupoFila, type RiscoComTratamento,
@@ -80,29 +80,71 @@ export function tituloDaFila(prontos: number): string {
     : `${prontos} riscos já foram tratados e ninguém os fechou`;
 }
 
-/** A frase que fecha a tela: o que fazer primeiro, com o número. `null` quando não há o que sugerir. */
-export function dicaDaFila(fila: FilaDeRiscos): string | null {
+export interface DicaDaFila {
+  /** `fechar` declara mitigados os `riscos`; `tratar` abre o plano do primeiro. */
+  faz: 'fechar' | 'tratar';
+  /** Os riscos de que a frase fala, do mais crítico para o menos. */
+  riscos: RiscoComTratamento[];
+  /** A frase em três partes; `alvo` é o que vai em destaque. */
+  antes: string;
+  alvo: string;
+  depois: string;
+  botao: string;
+}
+
+/** A área com mais riscos na lista, se alguma se repete. */
+function areaMaisComum(lista: RiscoComTratamento[]): { area: string; n: number } | null {
+  const areas = new Map<string, number>();
+  for (const t of lista) {
+    const a = t.risco.area.trim();
+    if (a) areas.set(a, (areas.get(a) ?? 0) + 1);
+  }
+  const [area, n] = [...areas.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  return n > 1 ? { area, n } : null;
+}
+
+/**
+ * O que fazer primeiro na Fila: fechar os críticos prontos; sem críticos, todos
+ * os prontos; sem prontos, o plano de ação do mais crítico descoberto. `null`
+ * quando nada espera decisão. Os `riscos` são os mesmos de que a frase fala: é
+ * sobre eles, e só eles, que o botão age.
+ */
+export function dicaDaFila(fila: FilaDeRiscos): DicaDaFila | null {
   const { pronto_fechar: prontos, sem_tratamento: sem } = fila.grupos;
   const criticos = criticosDoGrupo(prontos);
-  if (criticos.length > 0) {
-    const areas = new Map<string, number>();
-    for (const t of criticos) {
-      const a = t.risco.area.trim();
-      if (a) areas.set(a, (areas.get(a) ?? 0) + 1);
-    }
-    const [area, n] = [...areas.entries()].sort((a, b) => b[1] - a[1])[0] ?? [];
-    if (area && n && n > 1) {
-      return `feche os ${n} riscos críticos de ${area} com ação concluída. Cada um leva menos de um minuto.`;
-    }
-    return `feche ${criticos.length === 1 ? 'o risco crítico' : `os ${criticos.length} riscos críticos`} com ação concluída. Cada um leva menos de um minuto.`;
+  const fechar = criticos.length > 0 ? criticos : prontos;
+  if (fechar.length === 1) {
+    return {
+      faz: 'fechar', riscos: fechar, antes: 'feche ', alvo: nomeRisco(fechar[0].risco),
+      depois: criticos.length > 0 ? ': é crítico e a ação terminou.' : ': a ação terminou e falta dizer se a ameaça caiu.',
+      botao: 'Fechar o risco',
+    };
   }
-  if (prontos.length > 0) {
-    return `feche ${prontos.length === 1 ? 'o risco' : `os ${prontos.length} riscos`} com ação concluída. Cada um leva menos de um minuto.`;
+  if (fechar.length > 1) {
+    const n = fechar.length;
+    const comum = criticos.length > 0 ? areaMaisComum(fechar) : null;
+    const terminou = 'com ação concluída';
+    return {
+      faz: 'fechar', riscos: fechar, antes: 'feche os ',
+      alvo: criticos.length > 0 ? `${n} riscos críticos` : `${n} riscos`,
+      depois: `${
+        comum === null ? ` ${terminou}.`
+          : comum.n === n ? ` de ${comum.area} ${terminou}.`
+            : ` ${terminou}; ${comum.n} são de ${comum.area}.`
+      } Você confere a lista antes.`,
+      botao: `Fechar os ${n}`,
+    };
   }
-  const critSem = criticosDoGrupo(sem);
-  if (critSem.length > 0) {
-    return `dê plano de ação a ${plural(critSem.length, 'risco crítico', 'riscos críticos')} que ainda não têm nenhuma ação.`;
-  }
-  if (sem.length > 0) return `dê plano de ação a ${plural(sem.length, 'risco', 'riscos')} sem tratamento.`;
-  return null;
+
+  const criticosSem = criticosDoGrupo(sem);
+  const tratar = criticosSem.length > 0 ? criticosSem : sem;
+  if (tratar.length === 0) return null;
+  const critico = criticosSem.length > 0;
+  return {
+    faz: 'tratar', riscos: tratar, antes: 'crie o plano de ação de ', alvo: nomeRisco(tratar[0].risco),
+    depois: tratar.length === 1
+      ? (critico ? ': é crítico e não tem nenhuma ação.' : ': é o único sem tratamento.')
+      : (critico ? `, o primeiro dos ${tratar.length} críticos sem nenhuma ação.` : `, o primeiro dos ${tratar.length} sem tratamento.`),
+    botao: 'Criar plano de ação',
+  };
 }

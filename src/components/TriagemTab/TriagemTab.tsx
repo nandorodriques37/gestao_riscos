@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { AcaoRisco, DestinoTriagem, StoredRiskRecord } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { sugerirDestino, ROTULO_DESTINO, type DestinoSugerido } from '../../lib/triagem';
+import { CabecalhoAba } from '../common/CabecalhoAba';
 import { EmptyState } from '../common/EmptyState';
 import { Kpi, KpiRow } from '../common/Kpi';
 import { plural } from '../../lib/portfolioLabels';
@@ -214,22 +215,17 @@ export function TriagemTab({ records, pf }: TriagemTabProps) {
         </div>
       )}
 
-      <div className="page-bar">
-        <div>
-          <div className="page-title">
-            {portfolio.acoes_risco.length === 0 ? 'Triagem do plano de ação' : pendentes.length === 0 ? 'Fila de triagem vazia' : (
-              <>
-                <em>{plural(pendentes.length, 'item', 'itens')}</em> do plano antigo{' '}
-                {pendentes.length === 1 ? 'espera' : 'esperam'} destino
-              </>
-            )}
-          </div>
-          <div className="page-subtitle">
-            Aba temporária da migração · some quando a fila zerar. Nada foi apagado: o plano
-            continua no registro até você validar tudo.
-          </div>
-        </div>
-      </div>
+      <CabecalhoAba
+        aba="triagem"
+        titulo={portfolio.acoes_risco.length === 0 ? 'Triagem do plano de ação' : pendentes.length === 0 ? 'Fila de triagem vazia' : (
+          <>
+            <em>{plural(pendentes.length, 'item', 'itens')}</em> do plano antigo{' '}
+            {pendentes.length === 1 ? 'espera' : 'esperam'} destino
+          </>
+        )}
+        subtitulo="Aba temporária da migração: some do menu quando a fila zerar. Nada foi apagado."
+        subtituloNoCelular
+      />
 
       {portfolio.acoes_risco.length === 0 ? (
         <div className="card">

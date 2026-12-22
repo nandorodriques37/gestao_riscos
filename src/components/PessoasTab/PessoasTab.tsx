@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { Pessoa, StoredTask, Tab } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import {
@@ -7,8 +7,9 @@ import {
 } from '../../lib/portfolioMetrics';
 import { pessoasSemTrabalho, trabalhoDaPessoa } from '../../lib/pessoasCarga';
 import { chaveDoNome } from '../../lib/planoDeAcao';
-import { formatarNumero, plural } from '../../lib/portfolioLabels';
+import { formatarNota, formatarNumero, plural } from '../../lib/portfolioLabels';
 import { julgar } from '../../lib/portfolioUi';
+import { CabecalhoAba } from '../common/CabecalhoAba';
 import { Kpi, KpiRow } from '../common/Kpi';
 import { Insight } from '../common/Insight';
 import { FaltamDados } from '../common/FaltamDados';
@@ -23,6 +24,23 @@ import { fetchTasks } from '../../lib/tasksApi';
 interface PessoasTabProps {
   pf: UsePortfolio;
   onIrPara: (tab: Tab) => void;
+}
+
+/** "Ana", "Ana e Lis", "Ana, Lis e Joel", "Ana, Lis e mais 3 pessoas". */
+function Nomes({ pessoas }: { pessoas: readonly Pessoa[] }) {
+  const citadas = pessoas.length <= 3 ? pessoas : pessoas.slice(0, 2);
+  const resto = pessoas.length - citadas.length;
+  return (
+    <>
+      {citadas.map((p, i) => (
+        <Fragment key={p.id}>
+          {i === 0 ? '' : resto === 0 && i === citadas.length - 1 ? ' e ' : ', '}
+          <b>{p.nome}</b>
+        </Fragment>
+      ))}
+      {resto > 0 && ` e mais ${plural(resto, 'pessoa', 'pessoas')}`}
+    </>
+  );
 }
 
 export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
@@ -125,7 +143,13 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
   const pctAcima = maisCarregada
     ? Math.round(((maisCarregada.diasNoPeriodo / (maisCarregada.capacidade ?? 1)) - 1) * 100)
     : 0;
+  // Carga medida contra teto nenhum: o número existe e não diz se é demais.
+  const semTeto = useMemo(
+    () => carga.filter(c => c.capacidade == null && ativasPorId.has(c.pessoa.id)).map(c => c.pessoa),
+    [carga, ativasPorId],
+  );
   const conc = useMemo(() => concentracaoDeIniciativas(iniciativas, pessoas), [iniciativas, pessoas]);
+  const concentrado = conc.lider?.pessoa != null && conc.total > 1 && conc.pctLider >= 50;
   const linhasCarga = useMemo(() => visiveis.map(p => {
     const u = uso.find(x => x.pessoa.id === p.id);
     return {
@@ -195,6 +219,42 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
       : `"${origem.nome}" virou "${destino.nome}". ${plural(movidos, 'item movido', 'itens movidos')}.`);
   }
 
+  /** Abre a ficha já no campo do teto. */
+  function declararCapacidade(p: Pessoa) {
+    setFocarCapacidade(true);
+    setEditando(p);
+  }
+
+  /** A carga de quem o título cita: ou o tamanho dela, ou por que não dá para medir. */
+  function apoio(): string {
+    if (ativas.length === 0) return 'Quem responde por objetivos, iniciativas e tarefas.';
+    if (!conc.lider?.pessoa) return `${plural(ativas.length, 'pessoa ativa', 'pessoas ativas')}, com a carga em dias de projeto por mês.`;
+    if (!cargaDoLider) return 'Sem esforço e datas que cubram este mês, a carga não pode ser medida.';
+    const { diasNoPeriodo: dias, capacidade } = cargaDoLider;
+    const quanto = `${dias < 2 ? 'É' : 'São'} ${formatarNota(dias)} ${dias < 2 ? 'dia' : 'dias'} de projeto neste mês`;
+    return capacidade == null
+      ? `${quanto}, sem capacidade declarada para comparar.`
+      : `${quanto}, para ${formatarNota(capacidade)} de capacidade.`;
+  }
+
+  /** Quem passou do teto vem antes de quem não tem teto. */
+  function faixa() {
+    if (maisCarregada) {
+      return (
+        <Insight acao={{ rotulo: 'Abrir iniciativas', onClick: () => onIrPara('iniciativas'), ajuda: 'Passe iniciativas a outra pessoa ou mova as datas' }}>
+          alivie <b>{maisCarregada.pessoa.nome}</b>: são <b>{formatarNota(maisCarregada.diasNoPeriodo)} dias</b> neste
+          mês para {formatarNota(maisCarregada.capacidade)} de capacidade, <b>{pctAcima}%</b> acima.
+        </Insight>
+      );
+    }
+    if (semTeto.length === 0) return null;
+    return (
+      <Insight acao={{ rotulo: 'Declarar capacidade', onClick: () => declararCapacidade(semTeto[0]) }}>
+        declare a capacidade de <Nomes pessoas={semTeto} />: {semTeto.length === 1 ? 'tem' : 'têm'} carga medida e nenhum teto.
+      </Insight>
+    );
+  }
+
   if (loading && pessoas.length === 0) {
     return (
       <div className="tab-page-lg">
@@ -216,35 +276,29 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
         </div>
       )}
 
-      <div className="page-bar">
-        <div>
-          <div className="page-title">
-            {ativas.length === 0 ? 'Pessoas' : conc.lider?.pessoa ? (
-              conc.total === 1
-                ? <><em>{conc.lider.pessoa.nome}</em> é dono da única iniciativa ativa</>
-                : <><em>{conc.lider.pessoa.nome}</em> é dono de <em>{conc.lider.n}</em> das {conc.total} iniciativas ativas</>
-            ) : conc.total > 0
-              ? `Nenhuma das ${conc.total} iniciativas ativas tem dono`
-              : 'Nenhuma iniciativa ativa'}
-          </div>
-          <div className="page-subtitle">
-            {maisCarregada
-              ? <>{maisCarregada.pessoa.nome} está {pctAcima}% acima da capacidade{acima.length > 1 && `, e mais ${plural(acima.length - 1, 'pessoa', 'pessoas')}`}. </>
-              : cargaDoLider && cargaDoLider.capacidade == null
-                ? <>A carga de {cargaDoLider.pessoa.nome} soma {formatarNumero(cargaDoLider.diasNoPeriodo, 1)} dias de projeto neste mês, mas a capacidade não foi declarada: o sistema não sabe dizer se é demais. </>
-                : null}
-            {plural(ativas.length, 'pessoa ativa', 'pessoas ativas')} · carga em dias de projeto por mês
-          </div>
-        </div>
-        <div className="actions-row">
-          {inativos > 0 && (
-            <button className="btn btn-ghost" onClick={() => setMostrarInativos(v => !v)}>
-              {mostrarInativos ? 'Ocultar inativos' : `Mostrar inativos · ${inativos}`}
-            </button>
-          )}
-          <button className="btn btn-navy" onClick={() => setCriando(true)}>+ Nova pessoa</button>
-        </div>
-      </div>
+      <CabecalhoAba
+        aba="pessoas"
+        titulo={ativas.length === 0 ? 'Pessoas' : conc.lider?.pessoa ? (
+          conc.total === 1
+            ? `${conc.lider.pessoa.nome} é dono da única iniciativa ativa`
+            : (
+              <>
+                {conc.lider.pessoa.nome} é dono de{' '}
+                {concentrado ? <em>{conc.lider.n} das {conc.total}</em> : `${conc.lider.n} das ${conc.total}`} iniciativas ativas
+              </>
+            )
+        ) : conc.total > 0
+          ? `Nenhuma das ${conc.total} iniciativas ativas tem dono`
+          : 'Nenhuma iniciativa ativa'}
+        subtitulo={apoio()}
+        ocasionais={{
+          acoes: inativos > 0
+            ? [{ rotulo: mostrarInativos ? 'Ocultar inativos' : `Mostrar inativos · ${inativos}`, onClick: () => setMostrarInativos(v => !v) }]
+            : [],
+        }}
+        principal={{ rotulo: '+ Nova pessoa', onClick: () => setCriando(true) }}
+        faixa={faixa()}
+      />
 
       {ativas.length > 0 && (
         <KpiRow colunas={4}>
@@ -279,17 +333,17 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
       )}
 
       {conc.total > 0 && ativas.length > 0 && (
-        <>
-          <ConcentracaoBarra conc={conc} />
-          {conc.lider?.pessoa && conc.total > 1 && conc.pctLider >= 50 && (
-            <Insight>
+        <ConcentracaoBarra
+          conc={conc}
+          nota={concentrado && conc.lider?.pessoa && (
+            <>
               Se <b>{conc.lider.pessoa.nome}</b> sair, <b>{conc.pctLider}%</b> do portfólio ativo para junto.
               {conc.proximos.length > 0 && (
                 <> {conc.proximos.map(f => f.pessoa!.nome).join(' e ')} {conc.proximos.length === 1 ? 'é o próximo natural' : 'são os próximos naturais'}.</>
               )}
-            </Insight>
+            </>
           )}
-        </>
+        />
       )}
 
       {resumoMesclagem && (
@@ -333,21 +387,6 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
               ));
             })}
           </div>
-        </div>
-      )}
-
-      {semCapacidade > 0 && (
-        <div className="form-aviso form-aviso-com-acao pessoas-aviso">
-          <span>
-            {plural(semCapacidade, 'pessoa ativa está', 'pessoas ativas estão')} sem capacidade de
-            projeto declarada. Sem esse teto, o Painel mostra a carga delas mas não tem régua para
-            acusar sobrecarga de forma auditável.
-          </span>
-          {primeiraSemTeto && (
-            <button className="btn btn-ghost" onClick={() => setEditando(primeiraSemTeto)}>
-              Declarar capacidade
-            </button>
-          )}
         </div>
       )}
 
@@ -433,7 +472,7 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
                             : (
                               <button
                                 className="nao-preenchido"
-                                onClick={e => { e.stopPropagation(); setFocarCapacidade(true); setEditando(p); }}
+                                onClick={e => { e.stopPropagation(); declararCapacidade(p); }}
                               >
                                 declarar
                               </button>
@@ -463,7 +502,7 @@ export function PessoasTab({ pf, onIrPara }: PessoasTabProps) {
 
           <FaltamDados
             itens={[
-              { rotulo: 'Capacidade mensal', feitos: comCapacidade, total: ativas.length, onAbrir: primeiraSemTeto ? () => { setFocarCapacidade(true); setEditando(primeiraSemTeto); } : undefined },
+              { rotulo: 'Capacidade mensal', feitos: comCapacidade, total: ativas.length, onAbrir: primeiraSemTeto ? () => declararCapacidade(primeiraSemTeto) : undefined },
               { rotulo: 'Área', feitos: comArea, total: ativas.length, onAbrir: () => { const p = ativas.find(x => !x.area.trim()); if (p) { setFocarCapacidade(false); setEditando(p); } } },
               { rotulo: 'Esforço da iniciativa', feitos: comEsforco, total: ativasDeIniciativa.length, onAbrir: () => onIrPara('iniciativas') },
             ]}

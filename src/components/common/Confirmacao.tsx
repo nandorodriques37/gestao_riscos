@@ -63,7 +63,7 @@ export function useConfirmacao(): [(pedido: PedidoConfirmacao) => Promise<boolea
         </>
       )}
     >
-      <p className="confirmacao-texto">{pedido.consequencia}</p>
+      <div className="confirmacao-texto">{pedido.consequencia}</div>
     </ModalShell>
   ) : null;
 

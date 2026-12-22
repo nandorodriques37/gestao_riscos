@@ -1,6 +1,5 @@
 import type { Iniciativa, Marco } from '../../types';
 import { computePrioriz } from '../../lib/calculations';
-import { iniciativaAtiva } from '../../lib/portfolioMetrics';
 import { dataPlanoMarco, estadoDoMarco } from '../../lib/marcos';
 
 /** Pendências com prazo primeiro, incluindo as vencidas; entregues e canceladas ficam fora. */
@@ -10,10 +9,10 @@ export function proximoMarco(marcos: Marco[], iniciativaId: string): Marco | und
 }
 
 export type ComecePorAqui =
-  | { kind: 'atrasada'; n: number; iniciativa: Iniciativa; marco: Marco; dias: number }
+  | { kind: 'fim_vencido'; iniciativas: Iniciativa[] }
+  | { kind: 'marco_vencido'; n: number; iniciativa: Iniciativa; marco: Marco; dias: number }
   | { kind: 'sem_marco'; n: number; iniciativa: Iniciativa }
   | { kind: 'sem_data'; n: number; iniciativa: Iniciativa; marco: Marco }
-  | { kind: 'proximo'; iniciativa: Iniciativa; marco: Marco; data: string }
   | null;
 
 function diasEntre(de: string, ate: string): number {
@@ -21,14 +20,18 @@ function diasEntre(de: string, ate: string): number {
 }
 
 /**
- * A frase do fim da tela, em dados: o que fazer primeiro no portfólio.
- * Ordem: marco vencido (o mais antigo) → ativa sem marco (a de maior
- * prioridade) → marco sem data → o próximo marco a vencer. Função pura; quem
+ * O "Comece por aqui" da aba, em dados: o que fazer primeiro no portfólio.
+ * Ordem: fim planejado vencido (todas de uma vez, no lote) → marco vencido (o
+ * mais antigo) → ativa sem marco (a de maior prioridade) → marco sem data. Sem
+ * nada disso não há o que recomendar, e a faixa não aparece. Função pura; quem
  * escreve o texto é o componente.
  */
 export function comecePorAqui(e: {
-  iniciativas: Iniciativa[]; marcos: Marco[]; atrasadas: Iniciativa[]; semMarco: Iniciativa[]; hoje: string;
+  iniciativas: Iniciativa[]; vencidas: Iniciativa[]; marcos: Marco[];
+  atrasadas: Iniciativa[]; semMarco: Iniciativa[]; hoje: string;
 }): ComecePorAqui {
+  if (e.vencidas.length > 0) return { kind: 'fim_vencido', iniciativas: e.vencidas };
+
   // A encerrada não pede data nem marco: a recomendação é sobre o que ainda anda.
   const abertas = e.iniciativas.filter(i => i.status !== 'concluida' && i.status !== 'cancelada');
   const porId = new Map(abertas.map(i => [i.id, i]));
@@ -40,7 +43,7 @@ export function comecePorAqui(e: {
   if (vencidos.length > 0) {
     const m = vencidos[0];
     return {
-      kind: 'atrasada', n: e.atrasadas.length, iniciativa: porId.get(m.iniciativa_id!)!, marco: m,
+      kind: 'marco_vencido', n: e.atrasadas.length, iniciativa: porId.get(m.iniciativa_id!)!, marco: m,
       dias: Math.max(1, diasEntre(dataPlanoMarco(m)!, e.hoje)),
     };
   }
@@ -55,10 +58,5 @@ export function comecePorAqui(e: {
     return { kind: 'sem_data', n: semData.length, iniciativa: porId.get(semData[0].iniciativa_id!)!, marco: semData[0] };
   }
 
-  const proximo = pendentes
-    .filter(m => dataPlanoMarco(m) != null && porId.get(m.iniciativa_id!) && iniciativaAtiva(porId.get(m.iniciativa_id!)!))
-    .sort((a, b) => dataPlanoMarco(a)!.localeCompare(dataPlanoMarco(b)!))[0];
-  return proximo
-    ? { kind: 'proximo', iniciativa: porId.get(proximo.iniciativa_id!)!, marco: proximo, data: dataPlanoMarco(proximo)! }
-    : null;
+  return null;
 }

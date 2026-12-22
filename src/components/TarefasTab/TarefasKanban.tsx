@@ -26,7 +26,7 @@ interface TarefasKanbanProps {
   onMove: (idx: number, columnId: string) => void;
   onOpen: (idx: number) => void;
   onToggleConcluida: (idx: number) => void;
-  /** "+ Adicionar tarefa" da coluna: o id dela, para o rascunho nascer nela. */
+  /** "+ Nova tarefa" da coluna: o id dela, para o rascunho nascer nela. */
   onAdd: (columnId: string) => void;
   onDraggingChange: (dragging: boolean) => void;
   /** Fichas, para nomear as colunas quando o quadro é por responsável. */

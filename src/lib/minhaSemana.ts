@@ -2,6 +2,7 @@ import type { EnrichedTaskRow } from './taskRows';
 import { aberta, vagasDoAgora, type ResumoGrupo, type VagasAgora } from './agrupamentoDono';
 import { compararNaFaixa } from './agrupamentoFila';
 import { plural } from './portfolioLabels';
+import type { TituloComAlarme } from './tarefasTitulo';
 
 /**
  * "Minha semana": o que é de quem usa o app e pede atenção nos próximos dias,
@@ -76,17 +77,13 @@ export function montarSemana(rows: readonly EnrichedTaskRow[], donoId: string): 
 }
 
 /** O título da vista afirma o achado, como o resto do app. */
-export function tituloDaSemana(grupos: readonly GrupoSemana[]): { texto: string; destaque: boolean } {
-  const n = (id: IdSecaoSemana) => grupos.find(g => g.id === id)?.linhas.length ?? 0;
-  const total = n('agora') + n('atrasadas') + n('vence') + n('aguardam');
-  if (total === 0) return { texto: 'Sua semana está livre', destaque: false };
+export function tituloDaSemana(grupos: readonly GrupoSemana[]): TituloComAlarme {
+  const total = grupos.reduce((s, g) => s + g.linhas.length, 0);
+  if (total === 0) return { antes: 'Sua semana está livre', alarme: '', depois: '' };
+  const tarefas = `Sua semana: ${plural(total, 'tarefa', 'tarefas')}`;
   // Atrasada no Agora também conta: o título fala da semana, não da seção.
   const atrasadas = grupos.reduce((s, g) => s + g.atrasadas, 0);
-  if (atrasadas > 0) {
-    return {
-      texto: `Sua semana: ${plural(total, 'tarefa', 'tarefas')}, ${plural(atrasadas, 'atrasada', 'atrasadas')}`,
-      destaque: true,
-    };
-  }
-  return { texto: `Sua semana: ${plural(total, 'tarefa', 'tarefas')}`, destaque: false };
+  return atrasadas > 0
+    ? { antes: `${tarefas}, `, alarme: plural(atrasadas, 'atrasada', 'atrasadas'), depois: '' }
+    : { antes: tarefas, alarme: '', depois: '' };
 }

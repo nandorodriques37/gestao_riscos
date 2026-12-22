@@ -46,9 +46,19 @@ describe('PessoasTab', () => {
     const inis = [...Array.from({ length: 3 }, () => iniciativa(joao)), iniciativa(kauan), iniciativa(null, 'aprovada'), iniciativa(joao, 'concluida')];
     montar([joao, kauan, lis, joel], inis);
     expect(document.querySelector('.page-title')?.textContent).toBe('João Fernando é dono de 3 das 5 iniciativas ativas');
+    expect(document.querySelector('.page-title em')?.textContent).toBe('3 das 5');
     const barra = screen.getByRole('img', { name: /João Fernando: 3/ });
     expect(barra.getAttribute('aria-label')).toBe('João Fernando: 3; Kauan: 1; Sem dono: 1');
-    expect(screen.getByRole('note').textContent).toContain('60%');
+    // O que acontece se a pessoa sair é legenda da barra, não a faixa da aba.
+    const legenda = screen.getByText(/do portfólio ativo para junto/);
+    expect(legenda.textContent).toContain('60%');
+    expect(legenda.closest('.concentracao')).toBeTruthy();
+  });
+
+  it('sem concentração, o título não fica em alarme', () => {
+    montar([joao, kauan, lis], [iniciativa(joao), iniciativa(kauan), iniciativa(lis)]);
+    expect(document.querySelector('.page-title')?.textContent).toContain('é dono de 1 das 3 iniciativas ativas');
+    expect(document.querySelector('.page-title em')).toBeNull();
   });
 
   it('sem dono em nenhuma iniciativa, usa a reserva', () => {
@@ -82,6 +92,60 @@ describe('PessoasTab', () => {
     const linhaJoao = await screen.findByLabelText('Editar João Fernando');
     await waitFor(() => expect(within(linhaJoao).getByText('cheio')).toBeTruthy());
     expect(within(screen.getByLabelText('Editar Kauan')).getByText('1/3')).toBeTruthy();
+  });
+
+  describe('faixa "Comece por aqui"', () => {
+    const mes = new Date().toISOString().slice(0, 7);
+    const comCarga = (dono: Pessoa, dias: number): Iniciativa => ({
+      ...iniciativa(dono), esforco_dias: dias, inicio: `${mes}-01`, fim_plano_atual: `${mes}-28`,
+    });
+    const frase = () => screen.getByRole('note').querySelector('.insight-frase')!.textContent;
+    const subtitulo = () => document.querySelector('.page-subtitle')!.textContent;
+
+    it('quem tem carga medida e nenhum teto: o botão abre a ficha de quem tem mais, no campo', async () => {
+      montar([joao, kauan, lis, joel], [comCarga(joao, 30), comCarga(kauan, 8), comCarga(lis, 4)]);
+      expect(frase()).toBe('Comece por aqui: declare a capacidade de João Fernando, Kauan e Lis: têm carga medida e nenhum teto.');
+      expect(subtitulo()).toBe('São 30 dias de projeto neste mês, sem capacidade declarada para comparar.');
+      expect(document.querySelector('.pessoas-aviso')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Declarar capacidade' }));
+      expect(await screen.findByDisplayValue('João Fernando')).toBeTruthy();
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Capacidade de projeto')));
+    });
+
+    it('uma pessoa só, e mais de três', () => {
+      montar([joao], [comCarga(joao, 30)]);
+      expect(frase()).toBe('Comece por aqui: declare a capacidade de João Fernando: tem carga medida e nenhum teto.');
+      cleanup();
+      montar([joao, kauan, lis, joel], [comCarga(joao, 30), comCarga(kauan, 8), comCarga(lis, 4), comCarga(joel, 2)]);
+      expect(frase()).toBe('Comece por aqui: declare a capacidade de João Fernando, Kauan e mais 2 pessoas: têm carga medida e nenhum teto.');
+    });
+
+    it('sobrecarga vem antes de teto que falta', () => {
+      const ana = pessoa('Ana', { dias_projeto_mes: 20 });
+      montar([ana, kauan], [comCarga(ana, 35), comCarga(kauan, 8)]);
+      expect(frase()).toBe('Comece por aqui: alivie Ana: são 35 dias neste mês para 20 de capacidade, 75% acima.');
+      expect(subtitulo()).toBe('São 35 dias de projeto neste mês, para 20 de capacidade.');
+      expect(screen.getByRole('button', { name: 'Abrir iniciativas' })).toBeTruthy();
+    });
+
+    it('sem carga medida não há o que recomendar', () => {
+      montar([joao, kauan], [iniciativa(joao)]);
+      expect(screen.queryByRole('note')).toBeNull();
+      expect(subtitulo()).toBe('Sem esforço e datas que cubram este mês, a carga não pode ser medida.');
+    });
+  });
+
+  it('"Mostrar inativos" só existe quando há inativos', () => {
+    montar([joao, pessoa('Saiu', { ativo: false })], [iniciativa(joao)]);
+    expect(screen.queryByLabelText('Editar Saiu')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar inativos · 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ver' }));
+    expect(screen.getByLabelText('Editar Saiu')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ocultar inativos' })).toBeTruthy();
+    cleanup();
+    montar([joao], [iniciativa(joao)]);
+    expect(screen.queryByRole('button', { name: /inativos/ })).toBeNull();
+    expect(screen.getByRole('button', { name: '+ Nova pessoa' })).toBeTruthy();
   });
 
   // "0 acima da capacidade" sem teto declarado parecia tudo bem: não há régua.

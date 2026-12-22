@@ -87,6 +87,7 @@
 .concentracao-chave { width: var(--sp-3); height: var(--sp-3); border-radius: var(--r-xs); background: var(--c, var(--ink-3)); }
 .concentracao-legenda li[data-sem-dono] .concentracao-chave { background: transparent; border: 1px dashed var(--ink-3); }
 .concentracao-n { color: var(--ink-3); }
+.concentracao-nota { margin: 0; color: var(--ink-2); font-size: var(--fs-md); }
 
 .vagas-agora { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .vagas-agora-quadros { display: inline-flex; gap: var(--sp-1); }

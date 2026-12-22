@@ -4,6 +4,7 @@
 import type { BadgeKind, TierKind } from './calculations';
 import type { ChaveLacuna, EstadoAmeaca, EstadoTratamento } from './portfolioMetrics';
 import type { Tab } from '../types';
+import { plural } from './portfolioLabels';
 
 /**
  * Nome do objetivo temporário criado pela migração para acolher as iniciativas
@@ -91,11 +92,11 @@ export interface RotuloLacuna {
   /** Aba que resolve. */
   destino: Tab;
   /**
-   * O gesto que fecha o elo, como sujeito da frase do "Comece por aqui":
-   * "{resolver} fecha 40% do total." O texto do BOTÃO não mora aqui — é
-   * `rotuloAbrir`, que diz quantos itens o recorte traz.
+   * O gesto que fecha o elo, na voz do "Comece por aqui": começa com verbo e
+   * leva a contagem em `alvo`, o trecho em negrito. O texto do BOTÃO não mora
+   * aqui — é `rotuloAbrir`, que diz quantos itens o recorte traz.
    */
-  resolver: string;
+  comece: (n: number) => { antes: string; alvo: string; depois: string };
   /** Camada da cadeia, para agrupar a lista na ordem da jornada. */
   camada: 'objetivo' | 'iniciativa' | 'risco' | 'trabalho';
   /**
@@ -118,43 +119,75 @@ export const LACUNAS: Record<ChaveLacuna, RotuloLacuna> = {
   objetivo_sem_iniciativa: {
     titulo: 'Objetivo ativo sem iniciativa ativa',
     ajuda: 'Ninguém está trabalhando neles. É intenção, não plano.',
-    destino: 'objetivos', resolver: 'Criar uma iniciativa para cada objetivo', camada: 'objetivo', entidade: 'objetivo',
+    destino: 'objetivos', camada: 'objetivo', entidade: 'objetivo',
+    comece: n => ({
+      antes: 'crie iniciativa para ', alvo: plural(n, 'objetivo', 'objetivos'),
+      depois: `; hoje ninguém trabalha ${n === 1 ? 'nele' : 'neles'}.`,
+    }),
   },
   iniciativa_sem_objetivo: {
     titulo: 'Iniciativa sem objetivo',
     ajuda: 'Não deveriam existir — a regra recusa na gravação. Provavelmente o objetivo delas foi excluído.',
-    destino: 'iniciativas', resolver: 'Escolher o objetivo de cada iniciativa', camada: 'objetivo', entidade: 'iniciativa',
+    destino: 'iniciativas', camada: 'objetivo', entidade: 'iniciativa',
+    comece: n => ({
+      antes: 'escolha o objetivo de ', alvo: plural(n, 'iniciativa', 'iniciativas'),
+      depois: `; sem ele, não se sabe a que ${n === 1 ? 'ela serve' : 'elas servem'}.`,
+    }),
   },
   iniciativa_sem_marco: {
     titulo: 'Iniciativa ativa sem marco',
     ajuda: 'Sem entregável verificável, não há como saber se anda nem medir atraso.',
-    destino: 'iniciativas', resolver: 'Definir o primeiro marco de cada iniciativa', camada: 'iniciativa', entidade: 'iniciativa',
+    destino: 'iniciativas', camada: 'iniciativa', entidade: 'iniciativa',
+    comece: n => ({
+      antes: 'defina o primeiro marco de ', alvo: plural(n, 'iniciativa', 'iniciativas'),
+      depois: '; sem ele, não há como medir atraso.',
+    }),
   },
   iniciativa_parada: {
     titulo: 'Iniciativa parada',
     ajuda: 'Em execução, sem marco movimentado há mais de 30 dias. Ninguém cancela — só para de mexer.',
-    destino: 'iniciativas', resolver: 'Movimentar um marco de cada iniciativa', camada: 'iniciativa', entidade: 'iniciativa',
+    destino: 'iniciativas', camada: 'iniciativa', entidade: 'iniciativa',
+    comece: n => ({
+      antes: 'movimente um marco de ', alvo: plural(n, 'iniciativa parada', 'iniciativas paradas'),
+      depois: ' há mais de 30 dias.',
+    }),
   },
   risco_sem_tratamento: {
     titulo: 'Risco aberto sem tratamento',
     ajuda: 'Nenhuma ação viva vinculada, e a resposta não foi aceitar.',
-    destino: 'registro', resolver: 'Criar o plano de ação deles', camada: 'risco', entidade: 'risco',
+    destino: 'registro', camada: 'risco', entidade: 'risco',
+    comece: n => ({
+      antes: 'crie o plano de ação de ', alvo: plural(n, 'risco aberto', 'riscos abertos'),
+      depois: `; hoje ${n === 1 ? 'ele não' : 'nenhum'} tem tratamento.`,
+    }),
   },
   risco_sem_objetivo: {
     titulo: 'Risco que não sustenta objetivo nenhum',
     ajuda: 'É tratado, mas por mitigação autônoma — não dá para dizer que resultado de negócio ele protege. '
       + 'Promover a mitigação a iniciativa, ou vinculá-la a uma, fecha o elo.',
-    destino: 'registro', resolver: 'Ligar a mitigação deles a uma iniciativa', camada: 'risco', entidade: 'risco',
+    destino: 'registro', camada: 'risco', entidade: 'risco',
+    comece: n => ({
+      antes: 'ligue a mitigação de ', alvo: plural(n, 'risco', 'riscos'),
+      depois: ` a uma iniciativa; sem ela, não ${n === 1 ? 'sustenta' : 'sustentam'} objetivo nenhum.`,
+    }),
   },
   trabalho_sem_dono: {
     titulo: 'Tarefa ou ação aberta sem dono',
     ajuda: 'Ninguém responde por ela. Prazo sem dono não cobra nada.',
-    destino: 'tarefas', resolver: 'Atribuir donos', camada: 'trabalho', entidade: 'trabalho',
+    destino: 'tarefas', camada: 'trabalho', entidade: 'trabalho',
+    comece: n => ({
+      antes: 'dê um dono a ', alvo: plural(n, 'tarefa', 'tarefas'),
+      depois: `; sem dono, ninguém responde por ${n === 1 ? 'ela' : 'elas'}.`,
+    }),
   },
   trabalho_atrasado: {
     titulo: 'Tarefa ou ação atrasada',
     ajuda: 'Prazo vencido e trabalho ainda aberto. Rotina não entra — controle contínuo nunca atrasa.',
-    destino: 'tarefas', resolver: 'Concluir ou reprogramar as atrasadas', camada: 'trabalho', entidade: 'trabalho',
+    destino: 'tarefas', camada: 'trabalho', entidade: 'trabalho',
+    comece: n => ({
+      antes: 'conclua ou reprograme ', alvo: plural(n, 'tarefa', 'tarefas'),
+      depois: ' com o prazo vencido.',
+    }),
   },
 };
 

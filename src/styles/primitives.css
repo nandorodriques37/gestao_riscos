@@ -230,6 +230,12 @@
   border-color: var(--ink-3);
 }
 
+/* Largura da opção escolhida, não da mais comprida: "Agrupar por fila" tomava
+   o espaço de "Agrupar por responsável". */
+.select-justo {
+  field-sizing: content;
+}
+
 /* Ação dentro da linha de contagem ("Recolher todos"): texto azul, sem caixa,
    do tamanho da própria linha. */
 .filter-count-acao {
@@ -537,6 +543,49 @@ textarea:focus,
   margin-left: auto;
 }
 
+/* ---------- Ações ocasionais do cabeçalho (`<MenuAcoes>`) ----------
+   Uma ação é o próprio botão; duas ou mais, um menu. No celular, sempre "⋯"
+   (responsive.css). As formas ficam no DOM e a largura decide. */
+
+.menu-acoes {
+  position: relative;
+  display: inline-flex;
+}
+
+.menu-acoes:where([data-unica]) > .menu-acoes-gatilho,
+.menu-acoes-tres {
+  display: none;
+}
+
+.menu-acoes-painel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  min-width: 100%;
+  max-width: calc(100vw - 2 * var(--sp-3));
+  padding: var(--sp-2);
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-card);
+  background: var(--bg-surface);
+  box-shadow: var(--elev-2);
+}
+
+.menu-acoes-painel .move-menu-item {
+  min-height: var(--tap-min);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-md);
+}
+
+.menu-acoes-painel .move-menu-item:focus {
+  background: var(--bg-hover);
+  color: var(--ink-1);
+}
+
 /* ---------- Filtros dobráveis ----------
    Em tela larga não existem: o botão some e `.filtros-dobra` se dissolve na
    linha, deixando os controles exatamente onde sempre estiveram. Toda a
@@ -841,20 +890,29 @@ textarea:focus,
 }
 
 /* ---------- "Comece por aqui" (Insight) ----------
-   A conclusão da tela, uma por tela no máximo: fundo de alerta, seta, o número
-   que sustenta a frase em <b>. É a única chamada que usa o fundo laranja-claro
-   — é a decisão que a tela quer tomar, não um enfeite. */
+   A conclusão da aba, uma no máximo, sempre logo abaixo do cabeçalho: fundo de
+   alerta, seta, o número que sustenta a frase em <b> e o botão que resolve. É
+   a única chamada que usa o fundo laranja-claro — é a decisão que a tela quer
+   tomar, não um enfeite. As margens tiram 8px do vão da página: 16px em volta. */
 
 .insight {
+  position: relative;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4);
+  min-height: 52px;
+  margin-block: calc(-1 * var(--sp-2));
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
   border-radius: var(--r-lg);
   background: var(--alerta-fundo);
   color: var(--ink-1);
   font-size: var(--fs-lg);
   line-height: 1.45;
+}
+
+.insight-frase {
+  flex: 1;
+  min-width: 0;
 }
 
 .insight-seta {
@@ -864,17 +922,67 @@ textarea:focus,
   color: var(--alerta-texto);
 }
 
-.insight-rotulo {
-  font-weight: var(--fw-bold);
-}
-
 .insight b {
   font-weight: var(--fw-bold);
 }
 
+.insight-acao {
+  flex: none;
+  background: var(--bg-surface);
+}
+
+/* No celular a faixa inteira é o alvo: o botão vira link no fim da frase e a
+   área dele cobre a faixa. Um alvo grande no lugar de uma fileira a mais. */
 @media (max-width: 760px) {
   .insight {
+    display: block;
+    margin-block: 0;
+    padding: var(--sp-3) var(--sp-4) var(--sp-3) calc(var(--sp-4) + 28px);
     font-size: var(--fs-md);
+  }
+
+  .insight-seta {
+    position: absolute;
+    left: var(--sp-4);
+  }
+
+  .insight-frase {
+    display: inline;
+  }
+
+  .insight-acao,
+  .insight-acao:hover:not(:disabled) {
+    display: inline;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--brand-text);
+    font-size: inherit;
+    font-weight: var(--fw-bold);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .insight-acao::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--r-lg);
+  }
+
+  /* A seta diz que o link leva a algum lugar; o leitor de tela não a lê. */
+  .insight-acao::after {
+    content: ' →' / '';
+  }
+
+  .insight-acao:focus-visible {
+    outline: none;
+  }
+
+  .insight-acao:focus-visible::before {
+    outline: var(--focus-w) solid var(--focus);
+    outline-offset: var(--focus-offset);
   }
 }
 
@@ -1072,8 +1180,8 @@ button.faltam-dados-linha:hover .faltam-dados-seta { color: var(--ink-1); }
   color: var(--ink-3);
 }
 
-/* ---------- "Mais" da barra de filtros (Tarefas) ----------
-   Origem, tipo, densidade e CSV atrás de um botão, numa segunda fileira que só
+/* ---------- "Mais filtros" da barra de Tarefas ----------
+   Origem, tipo e densidade atrás de um botão, numa segunda fileira que só
    existe quando aberta. O selo conta os recortes que estão lá dentro. */
 .filtros-mais-toggle {
   display: inline-flex;

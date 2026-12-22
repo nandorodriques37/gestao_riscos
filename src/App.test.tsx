@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import App from './App';
 import { guardNavigation } from './lib/navigation';
 
@@ -21,6 +21,12 @@ const iniciativa = {
 };
 
 const json = (corpo: unknown) => new Response(JSON.stringify(corpo), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+// As telas carregam sob demanda. Sem isto, o tempo de carregar o módulo corre
+// dentro da espera de 1 s do `findBy`, e a suíte falha com a máquina ocupada.
+beforeAll(async () => {
+  await Promise.all([import('./components/RegistroTab/FilaRiscos'), import('./components/RegistroTab/RegistroTab')]);
+}, 30_000);
 
 beforeEach(() => {
   localStorage.clear();

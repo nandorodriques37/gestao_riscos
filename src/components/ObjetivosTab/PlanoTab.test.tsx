@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ContextType } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ObjetivosTab } from './ObjetivosTab';
+import { RecorteContext } from '../common/recorte';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import type { Iniciativa, Kr, Medicao, Objetivo } from '../../types';
 
@@ -34,11 +36,11 @@ const iniciativas = [
   { id: 'i4', objetivo_id: 'b', kr_id: null, nome: 'Renegociar fretes', status: 'em_execucao', impacto_rs: null, version: 5 },
 ] as Iniciativa[];
 
-function montar() {
+function montar(troca: Partial<UsePortfolio['portfolio']> = {}, recorte: ContextType<typeof RecorteContext> = null) {
   const pf = {
     portfolio: {
       objetivos, iniciativas, krs, medicoes, acoes_risco: [], marcos: [],
-      pessoas: [{ id: 'p', nome: 'Ana' }],
+      pessoas: [{ id: 'p', nome: 'Ana' }], ...troca,
     },
     loading: false, saving: false, error: null, clearError: vi.fn(),
     createEntidade: vi.fn(async () => true),
@@ -49,22 +51,75 @@ function montar() {
   } as unknown as UsePortfolio;
   const onAbrirIniciativa = vi.fn();
   render(
-    <ObjetivosTab
-      riscos={[]} pf={pf}
-      onIrPara={vi.fn()} onAbrirIniciativa={onAbrirIniciativa} onAbrirRisco={vi.fn()} onCriarIniciativa={vi.fn()}
-    />,
+    <RecorteContext.Provider value={recorte}>
+      <ObjetivosTab
+        riscos={[]} pf={pf} idsDoRecorte={recorte ? new Set(['b']) : null}
+        onIrPara={vi.fn()} onAbrirIniciativa={onAbrirIniciativa} onAbrirRisco={vi.fn()} onCriarIniciativa={vi.fn()}
+      />
+    </RecorteContext.Provider>,
   );
   return { pf, onAbrirIniciativa };
 }
 
-it('o título conta os KRs pela confiança, e o KR mais atrás vira o "Comece por aqui"', () => {
+it('o título conta os KRs pela confiança, na mesma conta da faixa', () => {
   montar();
   expect(screen.getByText('Direção · Plano')).toBeTruthy();
-  expect(screen.getByText('1 de 2 KRs fora do ritmo; 1 ainda sem número')).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: '1 de 2 KRs fora do ritmo; 1 ainda sem número' })).toBeTruthy();
   const faixa = screen.getByRole('region', { name: 'Confiança dos 2 KRs' });
   expect(within(faixa).getByRole('img').getAttribute('aria-label')).toBe('Em risco: 1, Meta vaga: 1');
-  const nota = within(faixa).getByRole('note');
-  expect(nota.textContent).toContain('Ruptura (Disponibilidade) está em 7,5 %; o ritmo pedia 4,1 % hoje.');
+});
+
+it('"Comece por aqui" abre no KR mais atrás: com leitura recente, leva a quem o move', () => {
+  montar();
+  const nota = screen.getByRole('note');
+  expect(document.querySelector('.page-bar')!.nextElementSibling).toBe(nota);
+  expect(nota.textContent).toContain('reveja quem move Ruptura: está em 7,5 e o ritmo já pede 4,1 %.');
+  expect(screen.queryByRole('region', { name: 'Detalhe de Disponibilidade' })).toBeNull();
+  fireEvent.click(within(nota).getByRole('button', { name: 'Abrir o objetivo' }));
+  expect(screen.getByRole('region', { name: 'Detalhe de Disponibilidade' })).toBeTruthy();
+});
+
+it('com a leitura vencida, "Comece por aqui" pede a leitura antes de julgar o ritmo', async () => {
+  montar({ medicoes: [{ ...medicoes[0], data: '2026-09-26' }] });
+  const nota = screen.getByRole('note');
+  expect(nota.textContent).toContain('meça Ruptura: a última leitura é de 26/09 e deu 7,5; o ritmo já pede 4,1 %.');
+  fireEvent.click(within(nota).getByRole('button', { name: 'Registrar leitura' }));
+  expect(await screen.findByRole('dialog', { name: /KR 1/ })).toBeTruthy();
+});
+
+it('sem KR em risco, "Comece por aqui" leva à pauta da revisão', () => {
+  montar({ medicoes: [{ ...medicoes[0], valor: 4 }] });
+  const nota = screen.getByRole('note');
+  expect(nota.textContent).toContain('a começar por 1 meta vaga.');
+  fireEvent.click(within(nota).getByRole('button', { name: 'Abrir a revisão' }));
+  expect(screen.getByRole('region', { name: 'Revisão do plano' })).toBeTruthy();
+});
+
+it('a troca de vista fica no cabeçalho; a Revisão tem título próprio e abre direto na pauta', () => {
+  montar();
+  const cabecalho = document.querySelector('.page-bar') as HTMLElement;
+  const vistas = within(cabecalho).getByRole('group', { name: 'Vista do plano' });
+  fireEvent.click(within(vistas).getByRole('button', { name: 'Revisão · 4' }));
+  expect(screen.getByRole('heading', { level: 1, name: 'A revisão achou 4 pontos no plano; 1 é meta vaga' })).toBeTruthy();
+  // Confiança, KPIs e a faixa são da Árvore: aqui a pauta vem logo abaixo do cabeçalho.
+  expect(screen.queryByRole('region', { name: 'Confiança dos 2 KRs' })).toBeNull();
+  expect(document.querySelector('.kpi-strip')).toBeNull();
+  expect(screen.queryByRole('note')).toBeNull();
+  expect(cabecalho.nextElementSibling).toBe(screen.getByRole('region', { name: 'Revisão do plano' }));
+});
+
+it('chegar com recorte abre a Árvore, onde ele vale; ir à Revisão solta o recorte', () => {
+  sessionStorage.setItem('riskMatrix.session.plano.vista', JSON.stringify('revisao'));
+  const limpar = vi.fn();
+  montar({}, { texto: 'Objetivo ativo sem iniciativa ativa: 1', limpar });
+  expect(screen.queryByRole('region', { name: 'Revisão do plano' })).toBeNull();
+  expect(screen.getAllByRole('button', { name: /^Detalhe de / })).toHaveLength(1);
+  // O aviso do recorte toma o lugar da faixa.
+  expect(document.querySelector('.page-bar')!.nextElementSibling!.textContent).toContain('Objetivo ativo sem iniciativa ativa: 1');
+  expect(screen.queryByRole('note')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: /^Revisão/ }));
+  expect(limpar).toHaveBeenCalled();
 });
 
 it('a linha recolhida mostra o KR 1 com a confiança escrita', () => {

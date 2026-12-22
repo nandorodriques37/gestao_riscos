@@ -1,5 +1,5 @@
 import { useSessionState } from '../../hooks/useSessionState';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Iniciativa, Kr, Marco, StoredRiskRecord } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { computePrioriz, round2 } from '../../lib/calculations';
@@ -19,11 +19,13 @@ import { MarcoQuadrado } from './MarcoQuadrado';
 import { MarcoModal } from './MarcoModal';
 import './iniciativas.css';
 import { OBJETIVO_BALDE, julgar } from '../../lib/portfolioUi';
+import { CabecalhoAba } from '../common/CabecalhoAba';
 import { EmptyState } from '../common/EmptyState';
 import { Kpi, KpiRow } from '../common/Kpi';
 import { FaltamDados } from '../common/FaltamDados';
 import { FaixaGrupo, type CorFaixa } from '../common/FaixaGrupo';
 import { Insight } from '../common/Insight';
+import { RecorteContext } from '../common/recorte';
 import { faltamDadosDasIniciativas } from '../../lib/faltamDados';
 import { useConfirmacao } from '../common/Confirmacao';
 import { IniciativaDetalhe } from './IniciativaDetalhe';
@@ -143,12 +145,13 @@ export function IniciativasTab({
   function limparFiltros() { setBusca(''); setSituacao('todas'); setObjetivoFiltro(''); setDonoFiltro(''); setVisao(''); }
   const [criando, setCriando] = useState(false);
   const [editando, setEditando] = useState<Iniciativa | null>(null);
-  const [replanejando, setReplanejando] = useState(false);
+  /** As iniciativas do lote aberto; null = modal fechado. */
+  const [replanejando, setReplanejando] = useState<Iniciativa[] | null>(null);
   const [escolhendoKr, setEscolhendoKr] = useState<Iniciativa | null>(null);
   /** Marco que abriu o modal pelo "definir data →" da linha. */
   const [marcoSemData, setMarcoSemData] = useState<Marco | null>(null);
   const [confirmar, dialogoConfirmacao] = useConfirmacao();
-
+  const recorte = useContext(RecorteContext);
 
   const objetivoPorId = useMemo(() => new Map(objetivos.map(o => [o.id, o])), [objetivos]);
   const krPorId = useMemo(() => new Map(krs.map(k => [k.id, k])), [krs]);
@@ -290,16 +293,61 @@ export function IniciativasTab({
     });
   }, [filtradas, agrupamento, objetivoPorId, pessoaPorId, ordem, proximos]);
 
+  const vencidas = useMemo(() => iniciativas.filter(i => fimVencido(i, hojeStr)), [iniciativas, hojeStr]);
   const sugestao = useMemo(
-    () => comecePorAqui({ iniciativas, marcos, atrasadas: saude.atrasadas, semMarco: saude.semMarco, hoje: hojeStr }),
-    [iniciativas, marcos, saude, hojeStr],
+    () => comecePorAqui({ iniciativas, vencidas, marcos, atrasadas: saude.atrasadas, semMarco: saude.semMarco, hoje: hojeStr }),
+    [iniciativas, vencidas, marcos, saude, hojeStr],
   );
 
   const atual = selecionada ? iniciativas.find(i => i.id === selecionada) ?? null : null;
 
-  // O lote é o que a lista mostra e venceu: replanejar o que não está à vista
-  // seria mexer no que ninguém olhou.
+  // O lote da barra é o que a LISTA mostra e venceu. Sem filtro ele é o mesmo da
+  // faixa do topo, e o botão fica só lá: uma ação, um lugar. Com um recorte a
+  // faixa cede ao aviso dele, e o botão volta.
   const doLote = useMemo(() => filtradas.filter(i => fimVencido(i, hojeStr)), [filtradas, hojeStr]);
+  const loteNaFaixa = !recorte && doLote.length === vencidas.length;
+
+  function comeceAqui(): ReactNode {
+    if (!sugestao) return null;
+    const nome = (i: Iniciativa) => <b>{i.nome || 'iniciativa sem nome'}</b>;
+    if (sugestao.kind === 'fim_vencido') {
+      const lista = sugestao.iniciativas;
+      const fim = fimDaIniciativa(lista[0]);
+      const dias = fim ? diasDesde(fim, hojeStr) : 0;
+      return (
+        <Insight acao={{ rotulo: lista.length === 1 ? 'Replanejar' : `Replanejar as ${lista.length}`, onClick: () => setReplanejando(lista) }}>
+          {lista.length === 1
+            ? <>replaneje {nome(lista[0])}: o fim {dias === 1 ? 'venceu ontem' : `venceu há ${dias} dias`}.</>
+            : <>replaneje as <b>{lista.length} iniciativas</b> com o fim vencido: um motivo só, com todas as datas na mesma grade.</>}
+        </Insight>
+      );
+    }
+    if (sugestao.kind === 'marco_vencido') {
+      return (
+        <Insight acao={{ rotulo: 'Abrir iniciativa', onClick: () => abrir(sugestao.iniciativa.id) }}>
+          entregue ou replaneje o marco “{sugestao.marco.nome || 'sem nome'}”, de {nome(sugestao.iniciativa)}: venceu há
+          {' '}<b>{plural(sugestao.dias, 'dia', 'dias')}</b>
+          {sugestao.n > 1 ? `, o mais antigo entre ${sugestao.n} iniciativas com marco vencido.` : '.'}
+        </Insight>
+      );
+    }
+    if (sugestao.kind === 'sem_marco') {
+      return (
+        <Insight acao={{ rotulo: 'Abrir iniciativa', onClick: () => abrir(sugestao.iniciativa.id) }}>
+          defina o primeiro marco de {nome(sugestao.iniciativa)}
+          {sugestao.n > 1
+            ? <>, a de maior prioridade entre <b>{sugestao.n} ativas sem marco</b>.</>
+            : ': sem ele não há como verificar a entrega.'}
+        </Insight>
+      );
+    }
+    return (
+      <Insight acao={{ rotulo: 'Definir data', onClick: () => setMarcoSemData(sugestao.marco) }}>
+        dê uma data ao marco “{sugestao.marco.nome || 'sem nome'}”, de {nome(sugestao.iniciativa)}: sem data não há como medir atraso
+        {sugestao.n > 1 ? <>, e são <b>{sugestao.n} marcos</b> assim.</> : '.'}
+      </Insight>
+    );
+  }
 
   // A seleção pertence à URL; voltar para a lista não seleciona outro item.
 
@@ -339,36 +387,33 @@ export function IniciativasTab({
         </div>
       )}
 
-      <div className="page-bar" hidden={!!selecionada}>
-        <div>
-          <span className="page-kicker">Direção · Iniciativas</span>
-          <div className="page-title">
-            {iniciativas.length === 0 ? 'Iniciativas' : atencao.size === 0 ? 'Nenhuma iniciativa pede atenção' : (
-              <>
-                <em>{plural(atencao.size, 'iniciativa', 'iniciativas')}</em>
-                {' '}{atencao.size === 1 ? 'pede' : 'pedem'} atenção
-                {paradas.length > 0 && `, ${paradas.length} ${paradas.length === 1 ? 'está parada' : 'estão paradas'}`}
-              </>
-            )}
-          </div>
-          <div className="page-subtitle">
-            {origem.deRisco.iniciativas} nasceram de risco · {origem.deOportunidade.iniciativas} de
-            oportunidade · {plural(iniciativas.filter(iniciativaAtiva).length, 'ativa', 'ativas')}
-          </div>
-        </div>
-        <div className="actions-row">
-          <button
-            className="btn btn-navy"
-            onClick={() => setCriando(true)}
-            disabled={objetivos.length === 0}
-            title={objetivos.length === 0
+      {!selecionada && (
+        <CabecalhoAba
+          aba="iniciativas"
+          titulo={iniciativas.length === 0 ? 'Iniciativas' : atencao.size === 0 ? 'Nenhuma iniciativa pede atenção' : (
+            <>
+              <em>{plural(atencao.size, 'iniciativa', 'iniciativas')}</em>
+              {' '}{atencao.size === 1 ? 'pede' : 'pedem'} atenção
+              {paradas.length > 0 && `, ${paradas.length} ${paradas.length === 1 ? 'está parada' : 'estão paradas'}`}
+            </>
+          )}
+          subtitulo={(
+            <>
+              {origem.deRisco.iniciativas} nasceram de risco · {origem.deOportunidade.iniciativas} de
+              oportunidade · {plural(iniciativas.filter(iniciativaAtiva).length, 'ativa', 'ativas')}
+            </>
+          )}
+          principal={{
+            rotulo: '+ Nova iniciativa',
+            onClick: () => setCriando(true),
+            desabilitado: objetivos.length === 0,
+            ajuda: objetivos.length === 0
               ? 'Cadastre um objetivo primeiro — iniciativa sem objetivo não é salva.'
-              : undefined}
-          >
-            + Nova iniciativa
-          </button>
-        </div>
-      </div>
+              : undefined,
+          }}
+          faixa={comeceAqui()}
+        />
+      )}
 
       {!selecionada && iniciativas.length > 0 && (
         <KpiRow colunas={4}>
@@ -460,14 +505,15 @@ export function IniciativasTab({
               <label className="ini-ordem">Ordenar por<select className="select-filter" value={ordem} onChange={e => setOrdem(e.target.value)}><option value="prioridade">Maior prioridade</option><option value="prazo">Próximo prazo</option><option value="nome">Nome</option></select></label>
               <span role="status">{filtradas.length} de {iniciativas.length} iniciativas</span>
               <button className="btn btn-ghost" onClick={limparFiltros}>Limpar filtros</button>
-              <button
-                className="btn btn-ghost ini-replanejar"
-                disabled={doLote.length === 0}
-                title={doLote.length === 0 ? 'Nenhuma iniciativa aberta com fim vencido nesta lista.' : 'Novo fim e novas datas de marco, com um motivo só.'}
-                onClick={() => setReplanejando(true)}
-              >
-                Replanejar em lote{doLote.length > 0 ? ` · ${doLote.length}` : ''}
-              </button>
+              {doLote.length > 0 && !loteNaFaixa && (
+                <button
+                  className="btn btn-ghost ini-replanejar"
+                  title="Novo fim e novas datas de marco, com um motivo só."
+                  onClick={() => setReplanejando(doLote)}
+                >
+                  Replanejar em lote · {doLote.length}
+                </button>
+              )}
             </div>
           </div>
           {grupos.length === 0 ? <div className="card"><EmptyState message="Nenhuma iniciativa com esses filtros" action={{ label: 'Limpar filtros', onClick: limparFiltros }} /></div> : grupos.map(g => {
@@ -554,34 +600,6 @@ export function IniciativasTab({
         </section>
       ))}
 
-      {!selecionada && iniciativas.length > 0 && sugestao && (
-        <Insight>
-          {sugestao.kind === 'atrasada' && <>
-            <b>{plural(sugestao.n, 'iniciativa com marco vencido', 'iniciativas com marco vencido')}</b>.
-            {' '}O mais antigo é de <b>{sugestao.iniciativa.nome || 'iniciativa sem nome'}</b>: o marco “{sugestao.marco.nome || 'sem nome'}” venceu há <b>{plural(sugestao.dias, 'dia', 'dias')}</b>.
-          </>}
-          {sugestao.kind === 'sem_marco' && <>
-            <b>{plural(sugestao.n, 'iniciativa ativa sem marco', 'iniciativas ativas sem marco')}</b>.
-            {' '}Comece por <b>{sugestao.iniciativa.nome || 'iniciativa sem nome'}</b>, a de maior prioridade, e diga como se verifica a entrega.
-          </>}
-          {sugestao.kind === 'sem_data' && <>
-            <b>{plural(sugestao.n, 'marco sem data', 'marcos sem data')}</b>: sem data não há como saber se atrasa.
-            {' '}Comece por “{sugestao.marco.nome || 'marco sem nome'}”, de <b>{sugestao.iniciativa.nome || 'iniciativa sem nome'}</b>.
-          </>}
-          {sugestao.kind === 'proximo' && <>
-            Nada vencido. O próximo marco é “{sugestao.marco.nome || 'sem nome'}”, de <b>{sugestao.iniciativa.nome || 'iniciativa sem nome'}</b>, em <b>{formatarData(sugestao.data)}</b>.
-          </>}
-          {' '}
-          <button
-            type="button"
-            className="link-ini"
-            onClick={() => (sugestao.kind === 'sem_data' ? setMarcoSemData(sugestao.marco) : abrir(sugestao.iniciativa.id))}
-          >
-            {sugestao.kind === 'sem_data' ? 'definir data →' : 'abrir →'}
-          </button>
-        </Insight>
-      )}
-
       {dialogoConfirmacao}
 
       {marcoSemData && (
@@ -598,12 +616,12 @@ export function IniciativasTab({
 
       {replanejando && (
         <ReplanejarModal
-          iniciativas={doLote}
+          iniciativas={replanejando}
           marcos={marcos}
           hoje={hojeStr}
           erro={error}
           onReplanejar={replanejar}
-          onClose={() => setReplanejando(false)}
+          onClose={() => setReplanejando(null)}
         />
       )}
 

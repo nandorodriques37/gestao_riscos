@@ -25,7 +25,9 @@ function acao(a: Partial<AcaoRisco>): AcaoRisco {
 }
 const ana: Pessoa = { id: 'p1', nome: 'Ana', papel: '', area: '', dias_projeto_mes: null, ativo: true, version: 1, updated_at: '' };
 
-const cabecalho = (titulo: ReactNode) => <div data-testid="cab">{titulo}</div>;
+const cabecalho = (titulo: ReactNode, subtitulo: string, faixa?: ReactNode) => (
+  <><div data-testid="cab">{titulo}</div><p data-testid="sub">{subtitulo}</p>{faixa}</>
+);
 
 function montar(records: StoredRiskRecord[], acoes: AcaoRisco[], extra: Partial<Parameters<typeof FilaRiscos>[0]> = {}) {
   const onAtualizarRisco = vi.fn(async (_id: string, _patch: object) => true);
@@ -121,19 +123,76 @@ describe('FilaRiscos', () => {
     expect(screen.queryByText(/^Declarado mitigado/)).toBeNull();
   });
 
-  it('"Fechar os N críticos" lista quais antes de gravar, um por vez', async () => {
+  it('a faixa fecha os críticos prontos: lista quais antes de gravar, um por vez', async () => {
     const a = risco({ risco: 'Crítico A', probab: 5, impact: 5 });
     const b = risco({ risco: 'Crítico B', probab: 5, impact: 4 });
     const c = risco({ risco: 'Baixo C', probab: 1, impact: 1 });
     const { onAtualizarRisco } = montar([a, b, c], [a, b, c].map(r => acao({ risco_id: r.id, status: 'concluida' })));
-    fireEvent.click(screen.getByRole('button', { name: /Fechar os 2 críticos/ }));
-    const d = await screen.findByRole('dialog');
+    expect(screen.getByTestId('sub').textContent).toBe('O plano de ação terminou; falta dizer se a ameaça caiu de fato.');
+    const faixa = screen.getByRole('note');
+    expect(faixa.textContent).toContain('Comece por aqui: feche os 2 riscos críticos de S&OP com ação concluída.');
+    // Uma ação, um lugar: o grupo não repete o botão da faixa.
+    expect(screen.getAllByRole('button', { name: /^Fechar/ })).toEqual([within(faixa).getByRole('button', { name: 'Fechar os 2' })]);
+
+    fireEvent.click(within(faixa).getByRole('button', { name: 'Fechar os 2' }));
+    const d = await screen.findByRole('dialog', { name: 'Fechar 2 riscos críticos como mitigados?' });
+    // A consequência traz parágrafo e lista: dentro de um <p> a marcação é inválida.
+    expect(d.querySelector('p p, p ul')).toBeNull();
     expect(within(d).getByText('Crítico A')).toBeTruthy();
     expect(within(d).getByText('Crítico B')).toBeTruthy();
     expect(within(d).queryByText('Baixo C')).toBeNull();
     fireEvent.click(within(d).getByRole('button', { name: /Declarar 2 mitigados/ }));
     await waitFor(() => expect(onAtualizarRisco).toHaveBeenCalledTimes(2));
     expect(onAtualizarRisco.mock.calls.map(c => c[0])).toEqual([a.id, b.id]);
+  });
+
+  it('prontos sem nenhum crítico: a faixa fecha todos, e o diálogo não os chama de críticos', async () => {
+    const a = risco({ risco: 'Médio A', probab: 2, impact: 3 });
+    const b = risco({ risco: 'Sem nota B', probab: null, impact: null });
+    const { onAtualizarRisco } = montar([a, b], [a, b].map(r => acao({ risco_id: r.id, status: 'concluida' })));
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar os 2' }));
+    const d = await screen.findByRole('dialog', { name: 'Fechar 2 riscos como mitigados?' });
+    fireEvent.click(within(d).getByRole('button', { name: /Declarar 2 mitigados/ }));
+    await waitFor(() => expect(onAtualizarRisco).toHaveBeenCalledTimes(2));
+  });
+
+  it('um só pronto: a faixa abre o mesmo diálogo da linha', async () => {
+    const a = risco({ risco: 'Único A' });
+    const { onAtualizarRisco } = montar([a], [acao({ risco_id: a.id, status: 'concluida' })]);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar o risco' }));
+    const d = await screen.findByRole('dialog', { name: 'Declarar "Único A" como mitigado?' });
+    fireEvent.click(within(d).getByRole('button', { name: 'Declarar mitigado' }));
+    await waitFor(() => expect(onAtualizarRisco).toHaveBeenCalledWith(a.id, { situacao: 'mitigado', data_situacao: '2026-12-12' }));
+  });
+
+  it('"Criar plano de ação" fica na faixa ou no grupo, nunca nos dois', () => {
+    const sem = risco({ risco: 'Sem ação' });
+    const pronto = risco({ risco: 'Pronto' });
+    const { onAbrirRisco } = montar([sem], []);
+    const faixa = screen.getByRole('note');
+    expect(screen.getAllByRole('button', { name: /Criar plano de ação/ })).toEqual([within(faixa).getByRole('button', { name: 'Criar plano de ação' })]);
+    fireEvent.click(within(faixa).getByRole('button', { name: 'Criar plano de ação' }));
+    expect(onAbrirRisco).toHaveBeenCalledWith(sem.id, 'tratamento');
+    cleanup();
+
+    // Com risco pronto para fechar, a faixa é dele e o grupo guarda o seu botão.
+    montar([sem, pronto], [acao({ risco_id: pronto.id, status: 'concluida' })]);
+    expect(within(screen.getByRole('note')).getByRole('button').textContent).toBe('Fechar o risco');
+    expect(within(screen.getByRole('region', { name: 'Sem tratamento' })).getByRole('button', { name: /Criar plano de ação/ })).toBeTruthy();
+  });
+
+  it('sem nada esperando decisão, não há faixa', () => {
+    const a = risco();
+    montar([a], [acao({ risco_id: a.id })]);
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.getByTestId('sub').textContent).toBe('Cada risco mapeado no estado em que pede decisão: fechar, tratar ou acompanhar.');
+  });
+
+  it('sem risco nenhum, o convite usa o mesmo verbo do cabeçalho', () => {
+    const onAddRow = vi.fn();
+    montar([], [], { onAddRow });
+    fireEvent.click(screen.getByRole('button', { name: '+ Novo risco' }));
+    expect(onAddRow).toHaveBeenCalledTimes(1);
   });
 
   it('Faltam dados conta só os mapeados', () => {

@@ -8,7 +8,7 @@ const semData = (id: string, iniciativa_id: string) => ({
 } as Marco);
 
 const sugerir = (iniciativas: Iniciativa[], marcos: Marco[]) => (
-  comecePorAqui({ iniciativas, marcos, atrasadas: [], semMarco: [], hoje: '2026-12-21' })
+  comecePorAqui({ vencidas: [], iniciativas, marcos, atrasadas: [], semMarco: [], hoje: '2026-12-21' })
 );
 
 describe('comecePorAqui', () => {

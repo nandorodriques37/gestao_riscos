@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { ConcentracaoIniciativas } from '../../lib/portfolioMetrics';
 
 /** Quantas fatias nomeadas a barra mostra; o resto vira "Outras N pessoas". */
@@ -10,7 +11,11 @@ interface Fatia { chave: string; rotulo: string; n: number; posicao: number; sem
  * nome e o número ESCRITOS na legenda — a identidade nunca viaja só pela cor.
  * Estrutura e dados; o tom de cada segmento vem por `data-posicao` e é do CSS.
  */
-export function ConcentracaoBarra({ conc }: { conc: ConcentracaoIniciativas }) {
+export function ConcentracaoBarra({ conc, nota }: {
+  conc: ConcentracaoIniciativas;
+  /** O que a barra quer dizer, em uma frase. */
+  nota?: ReactNode;
+}) {
   if (conc.total === 0) return null;
   const nomeadas = conc.porDono.slice(0, FATIAS_NOMEADAS);
   const resto = conc.porDono.slice(FATIAS_NOMEADAS);
@@ -45,6 +50,7 @@ export function ConcentracaoBarra({ conc }: { conc: ConcentracaoIniciativas }) {
           </li>
         ))}
       </ul>
+      {nota && <p className="concentracao-nota">{nota}</p>}
     </section>
   );
 }

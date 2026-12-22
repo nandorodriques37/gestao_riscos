@@ -910,6 +910,10 @@ select.modal-input {
   color: var(--ink-2);
 }
 
+.confirmacao-texto > p {
+  margin: 0;
+}
+
 .confirmacao-texto b,
 .confirmacao-texto strong {
   color: var(--ink-1);

@@ -9,6 +9,7 @@ import { QuadrantMatrix } from './QuadrantMatrix';
 import { RankedList } from './RankedList';
 import { ResourceSummary } from './ResourceSummary';
 import { TierColorLegend } from '../GraficosTab/TierColorLegend';
+import { CabecalhoAba } from '../common/CabecalhoAba';
 import { Insight } from '../common/Insight';
 import { FaltamDados } from '../common/FaltamDados';
 import { faltamDadosDaPriorizacao } from '../../lib/faltamDados';
@@ -128,25 +129,35 @@ export function PriorizacaoTab({
 
   return (
     <div className="tab-page-lg">
-      {/* Esta tela era a única, junto da Análise, que começava direto num
-          filtro — sem dizer o que era nem o que estava rankeando. */}
-      <div className="page-bar">
-        <div>
-          <div className="page-title">
-            {abertos.length === 0 ? 'Priorização' : ganhosRapidos === 0
-              ? `Nenhuma ${unidade} aberta é ganho rápido`
-              : ganhosRapidos === 1
-                ? `1 ${unidade} aberta rende mais com menos esforço`
-                : `${ganhosRapidos} ${substantivo} abertas rendem mais com menos esforço`}
-          </div>
-          <div className="page-subtitle">
-            {fonteEfetiva === 'iniciativas'
-              ? 'O que fazer primeiro no portfólio: impacto ÷ esforço + gravidade, '
-                + 'com a matriz de quadrantes e o ranking'
-              : 'Leitura anterior: os mesmos três campos ainda preenchidos no registro de risco'}
-          </div>
-        </div>
-      </div>
+      <CabecalhoAba
+        aba="priorizacao"
+        titulo={abertos.length === 0 ? 'Priorização' : ganhosRapidos === 0
+          ? `Nenhuma ${unidade} aberta é ganho rápido`
+          : ganhosRapidos === 1
+            ? `1 ${unidade} aberta rende mais com menos esforço`
+            : `${ganhosRapidos} ${substantivo} abertas rendem mais com menos esforço`}
+        subtitulo={fonteEfetiva === 'iniciativas'
+          ? 'Impacto ÷ esforço + gravidade, da maior nota para a menor'
+          : 'Leitura anterior: os três campos ainda no registro de risco'}
+        vistas={podeEscolher ? {
+          rotulo: 'Origem do ranking',
+          valor: fonteEfetiva,
+          opcoes: [
+            { id: 'iniciativas', rotulo: 'Iniciativas', n: dasIniciativas.length },
+            {
+              id: 'riscos', rotulo: 'Riscos', n: dosRiscos.length,
+              ajuda: 'Leitura anterior: os mesmos três campos ainda preenchidos no registro de risco.',
+            },
+          ],
+          onMudar: setFonte,
+        } : undefined}
+        faixa={lider?.iniciativaId && (
+          <Insight acao={{ rotulo: 'Abrir iniciativa', onClick: () => onAbrirIniciativa(lider.iniciativaId!) }}>
+            priorize <b>{lider.item.rotulo}</b>: nota <b>{formatarNumero(lider.prioriz, 2)}</b>, a maior entre as abertas,
+            {' '}com esforço {formatarNota(lider.item.esforco)}.
+          </Insight>
+        )}
+      />
 
       <div className="prio-filter-row">
         <span className="prio-filter-label">Filtrar por status:</span>
@@ -159,25 +170,6 @@ export function PriorizacaoTab({
             {s}
           </button>
         ))}
-        {podeEscolher && (
-          <div className="view-toggle" role="group" aria-label="Origem do ranking">
-            <button
-              className={fonteEfetiva === 'iniciativas' ? 'active' : ''}
-              onClick={() => setFonte('iniciativas')}
-              aria-pressed={fonteEfetiva === 'iniciativas'}
-            >
-              Iniciativas · {dasIniciativas.length}
-            </button>
-            <button
-              className={fonteEfetiva === 'riscos' ? 'active' : ''}
-              onClick={() => setFonte('riscos')}
-              aria-pressed={fonteEfetiva === 'riscos'}
-              title="Leitura anterior: os mesmos três campos ainda preenchidos no registro de risco."
-            >
-              Riscos · {dosRiscos.length}
-            </button>
-          </div>
-        )}
         <span className="prio-filter-count">
           {prioVisibleCount} de {prioTotalCount} {substantivo}
         </span>
@@ -197,7 +189,7 @@ export function PriorizacaoTab({
                 className="btn btn-outline-navy"
                 onClick={() => onAbrirIniciativa(iniciativaSelecionada)}
               >
-                Abrir iniciativa
+                Abrir a selecionada
               </button>
             )}
             <TierColorLegend labels={['Crítica', 'Alta', 'Média', 'Baixa']} redondo />
@@ -225,12 +217,6 @@ export function PriorizacaoTab({
           />
         </div>
       </div>
-
-      {lider && (
-        <Insight>
-          <b>{lider.item.rotulo}</b>, com prioridade <b>{formatarNumero(lider.prioriz, 2)}</b> e esforço {formatarNota(lider.item.esforco)}.
-        </Insight>
-      )}
 
       {fonteEfetiva === 'iniciativas' && (
         <FaltamDados

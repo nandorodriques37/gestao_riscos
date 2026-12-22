@@ -177,7 +177,7 @@ export function formatarNumero(v: number | null | undefined, casas = 0): string 
   return v.toFixed(casas).replace('.', ',');
 }
 
-/** Nota ou média de nota: vírgula e só as casas que ela tem, até duas. 2.5 → '2,5'; 4 → '4'. */
+/** Nota, média de nota ou número no meio de uma frase: vírgula e só as casas que ele tem, até duas. 2.5 → '2,5'; 4 → '4'. */
 export function formatarNota(v: number | null | undefined): string {
   return v == null ? '—' : String(Number(v.toFixed(2))).replace('.', ',');
 }

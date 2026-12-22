@@ -102,6 +102,16 @@ export function grupoDe(id: Tab): string | undefined {
   return gruposCom(true).find(g => g.itens.some(s => s.id === id))?.titulo;
 }
 
+/**
+ * O rótulo pequeno sobre o título da aba ("Direção · Plano"). Grupo de um
+ * destino só não se repete: "Risco · Riscos" diria a mesma palavra duas vezes.
+ */
+export function kickerDe(id: Tab): string {
+  const grupo = gruposCom(true).find(g => g.itens.some(s => s.id === id))!;
+  const { label } = grupo.itens.find(s => s.id === id)!;
+  return grupo.itens.length === 1 ? label : `${grupo.titulo} · ${label}`;
+}
+
 /** Os grupos, com a Triagem anexada quando a migração ainda tem trabalho. */
 export function gruposCom(mostrarTriagem: boolean): Grupo[] {
   return mostrarTriagem

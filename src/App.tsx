@@ -19,11 +19,12 @@ const TriagemTab = lazy(() => import('./components/TriagemTab/TriagemTab').then(
 // O editor (TipTap) só desce com a aba: nenhuma outra tela paga por ele.
 const AnotacoesTab = lazy(() => import('./components/AnotacoesTab/AnotacoesTab').then(m => ({ default: m.AnotacoesTab })));
 import { EditModal } from './components/EditModal/EditModal';
-import { ModoRiscoToggle } from './components/common/ModoRiscoToggle';
+import { CabecalhoAba, type Vista } from './components/common/CabecalhoAba';
 import { PromoverAcaoModal } from './components/RegistroTab/PromoverAcaoModal';
 import { PaletaComando, type AberturaPorTipo, type ItemPaleta } from './components/common/PaletaComando';
 import { useConfirmacao } from './components/common/Confirmacao';
 import { NomeModal } from './components/common/NomeModal';
+import { RecorteContext } from './components/common/recorte';
 import { gruposCom } from './components/NavRail/secoes';
 import { nomeRisco, plural } from './lib/portfolioLabels';
 import { prontosParaFechar, cadeiaQuebrada } from './lib/portfolioMetrics';
@@ -52,6 +53,17 @@ const POLL_INTERVAL = 15000;
 const UNDO_TIMEOUT = 8000;
 const MODO_RISCO_KEY = 'riskMatrix.modoRisco.v1';
 
+/**
+ * As quatro leituras do mesmo registro de risco. Não são destinos de menu:
+ * "Rastro" e "Análise" no trilho sugeririam registros diferentes.
+ */
+const VISTAS_RISCO: readonly Vista<ModoRisco>[] = [
+  { id: 'fila', rotulo: 'Fila', ajuda: 'A decisão: cada risco no seu estado, com a ação que falta.' },
+  { id: 'tabela', rotulo: 'Tabela', ajuda: 'O cadastro: uma linha por risco, editável.' },
+  { id: 'rastro', rotulo: 'Rastro', ajuda: 'O tratamento: o que foi feito e o que já pode ser fechado.' },
+  { id: 'analise', rotulo: 'Análise', ajuda: 'A distribuição: heatmap, criticidade, área, rotina e recurso.' },
+];
+
 function App() {
   const { route, navigate, perguntar, emEspera } = useAppNavigation();
   const tab = route.tab;
@@ -60,9 +72,9 @@ function App() {
   const setEditingId = (id: string | null) => navigate({ ...route, risco: id });
   const setIniciativaSel = (id: string | null) => navigate({ ...route, iniciativa: id });
   const [railExpandido, setRailExpandido] = useState(readRailExpandido);
-  // As três leituras do registro de risco. Não é destino de menu — e é
-  // persistida como as outras preferências de aba: quem trabalha no rastro ou
-  // na análise não quer voltar para a tabela a cada recarga.
+  // A leitura do registro de risco (`VISTAS_RISCO`), persistida como as outras
+  // preferências de aba: quem trabalha no rastro ou na análise não quer voltar
+  // para a tabela a cada recarga.
   const [modoRisco, setModoRisco] = useState<ModoRisco>(
     () => readEnumPref(MODO_RISCO_KEY, MODOS_RISCO, 'fila'),
   );
@@ -103,7 +115,7 @@ function App() {
 
   const {
     records, loading, error,
-    hasPendingWrites, saveStatus, saveRecord, acceptRecord, addRecord, deleteRecordById,
+    hasPendingWrites, saveStatus, saveRecord, acceptRecord, addRecord, deleteRecordById, discardIfBlank,
     refresh, clearError,
   } = useRecords();
 
@@ -278,7 +290,7 @@ function App() {
   }
 
   // Riscos com tratamento entregue esperando confirmação. Fica no App porque
-  // alimenta o contador do alternador de modo, que aparece nas duas leituras.
+  // alimenta o contador do Rastro, que aparece nos quatro modos.
   const prontos = useMemo(
     () => prontosParaFechar(records, pf.portfolio.acoes_risco, pf.portfolio.iniciativas),
     [records, pf.portfolio.acoes_risco, pf.portfolio.iniciativas],
@@ -358,12 +370,31 @@ function App() {
     if (ok) scheduleUndo(rec);
   }
 
+  // A linha criada por "+ Novo risco" enquanto o formulário dela está aberto.
+  // Fechou sem salvar nada, ela sai do registro. O efeito olha a rota, e não o
+  // botão de fechar: Esc, clique fora, Voltar do navegador e troca de aba valem
+  // igual. Quem confere se a linha está mesmo em branco é o servidor.
+  const riscoRecemCriado = useRef<string | null>(null);
+  useEffect(() => {
+    const id = riscoRecemCriado.current;
+    if (!id || editingId === id) return;
+    riscoRecemCriado.current = null;
+    void discardIfBlank(id);
+  }, [editingId, discardIfBlank]);
+
+  /** O segundo clique de um clique duplo criaria outra linha, que ninguém apagaria. */
+  const criandoRisco = useRef(false);
   async function handleAddRow() {
+    if (criandoRisco.current) return;
+    criandoRisco.current = true;
     try {
       const created = await addRecord();
+      riscoRecemCriado.current = created.id;
       setEditingId(created.id);
     } catch {
       // erro já sinalizado pelo hook (banner)
+    } finally {
+      criandoRisco.current = false;
     }
   }
 
@@ -383,12 +414,17 @@ function App() {
     const id = editingId;
     const rec = records.find(r => r.id === id);
     if (!rec || !(await confirmar(pedidoExcluirRisco(rec)))) return;
+    riscoRecemCriado.current = null;
     setEditingId(null);
     const ok = await deleteRecordById(id);
     if (ok && rec) scheduleUndo(rec);
   }
 
   const recorteVisivel = recorteNaTela(route, modoRisco);
+  // Quem escreve o aviso é o cabeçalho da aba, no lugar da faixa "Comece por aqui".
+  const recorteDaAba = recorteVisivel
+    ? { texto: rotuloDoRecorte(recorteVisivel, idsDoRecorte?.size ?? 0), limpar: () => navigate({ ...route, recorte: null }, true) }
+    : null;
   const editingRecord = editingId != null ? records.find(r => r.id === editingId) ?? null : null;
   const showLoading = loading && records.length === 0;
   // Abas que não leem o registro de risco: o aviso de erro e o esqueleto de
@@ -396,22 +432,26 @@ function App() {
   const semRegistro = tab === 'tarefas' || tab === 'anotacoes';
 
   /**
-   * Cabeçalho das leituras do risco que não trazem o seu. A tabela monta o
-   * dela (tem os botões de exportar e adicionar); o rastro e a análise
-   * recebem este, para as três terem a mesma barra e o mesmo alternador —
-   * antes a análise era uma aba que começava direto num filtro, sem título.
+   * O cabeçalho dos quatro modos de Riscos, um só: cada leitura manda o título
+   * e o subtítulo que calcula (a Fila, também a faixa) e os controles ficam no
+   * mesmo lugar ao trocar de modo.
    */
-  function cabecalhoRisco(titulo: ReactNode, subtitulo: string) {
+  function cabecalhoRisco(titulo: ReactNode, subtitulo: string, faixa?: ReactNode) {
     return (
-      <div className="page-bar">
-        <div>
-          <div className="page-title">{titulo}</div>
-          <div className="page-subtitle">{subtitulo}</div>
-        </div>
-        <div className="actions-row">
-          <ModoRiscoToggle modo={modoRisco} onChange={setModoRisco} pendentes={prontos.length} />
-        </div>
-      </div>
+      <CabecalhoAba
+        aba="registro"
+        titulo={titulo}
+        subtitulo={subtitulo}
+        vistas={{
+          rotulo: 'Modo de leitura dos riscos',
+          valor: modoRisco,
+          opcoes: VISTAS_RISCO.map(v => (v.id === 'rastro' ? { ...v, n: prontos.length } : v)),
+          onMudar: setModoRisco,
+        }}
+        ocasionais={{ acoes: [{ rotulo: '↓ CSV', ajuda: 'Exporta o registro inteiro de riscos', onClick: () => downloadRecordsCSV(records) }] }}
+        principal={{ rotulo: '+ Novo risco', onClick: () => { void handleAddRow(); } }}
+        faixa={faixa}
+      />
     );
   }
 
@@ -462,7 +502,6 @@ function App() {
       />
 
       <div className="app-conteudo">
-      {recorteVisivel && <div className="context-banner" role="status"><span>{rotuloDoRecorte(recorteVisivel, idsDoRecorte?.size ?? 0)}</span><button className="btn btn-ghost" onClick={() => navigate({ ...route, recorte: null }, true)}>Limpar recorte</button></div>}
       {!semRegistro && error && (
         <div className="error-banner">
           <span>{error}</span>
@@ -481,6 +520,7 @@ function App() {
           </div>
         </div>
       ) : (
+        <RecorteContext.Provider value={recorteDaAba}>
         <Suspense fallback={<div className="app-loading" role="status">Carregando seção…</div>}>
           {tab === 'painel' && (
             <PainelTab
@@ -537,12 +577,9 @@ function App() {
               onOpenEdit={handleOpenEdit}
               onDeleteRow={handleDeleteRow}
               onAddRow={handleAddRow}
-              onExportCSV={() => downloadRecordsCSV(records)}
               areaOptions={AREAS}
               categoriaOptions={CATEGORIAS}
-              modoToggle={
-                <ModoRiscoToggle modo={modoRisco} onChange={setModoRisco} pendentes={prontos.length} />
-              }
+              cabecalho={cabecalhoRisco}
             />
           )}
 
@@ -598,6 +635,7 @@ function App() {
             />
           )}
         </Suspense>
+        </RecorteContext.Provider>
       )}
       </div>
 
@@ -607,7 +645,12 @@ function App() {
           record={editingRecord}
           abaInicial={abaDoRisco}
           saveStatus={saveStatus[editingRecord.id]}
-          onCommit={async pedido => { const salvo = await pf.salvarRisco(pedido); if (salvo) acceptRecord(salvo.record); return salvo; }}
+          onCommit={async pedido => {
+            const salvo = await pf.salvarRisco(pedido);
+            // Salvou, é risco de verdade: fechar não descarta mais nada.
+            if (salvo) { riscoRecemCriado.current = null; acceptRecord(salvo.record); }
+            return salvo;
+          }}
           error={pf.error} objetivos={pf.portfolio.objetivos}
           onClose={handleCloseModal}
           onDelete={handleDeleteFromModal}

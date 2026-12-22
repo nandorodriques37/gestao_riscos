@@ -35,7 +35,8 @@ interface FilaRiscosProps {
   /** Leva à tabela, onde cada campo vazio se preenche. */
   onVerRegistro: () => void;
   onAddRow: () => void;
-  cabecalho: (titulo: ReactNode, subtitulo: string) => ReactNode;
+  /** O cabeçalho dos quatro modos, que o `App` monta; daqui vão os textos e a faixa. */
+  cabecalho: (titulo: ReactNode, subtitulo: string, faixa?: ReactNode) => ReactNode;
   /** Só para o teste fixar o dia. */
   hoje?: string;
 }
@@ -78,7 +79,6 @@ export function FilaRiscos({
   const { grupos } = fila;
   const prontos = grupos.pronto_fechar;
   const criticosProntos = criticosDoGrupo(prontos);
-  const criticosSem = criticosDoGrupo(grupos.sem_tratamento);
   const semNotaNoSem = grupos.sem_tratamento.filter(t => computeScore(t.risco) == null).length;
   const dica = dicaDaFila(fila);
 
@@ -108,11 +108,12 @@ export function FilaRiscos({
     setAviso(salvou ? `Declarado mitigado: ${nomeRisco(t.risco)}.` : mensagemDeFalha(t.risco.id));
   }
 
-  async function fecharCriticos() {
+  /** Fecha os riscos de que a faixa fala, depois de mostrar quais são. */
+  async function fecharTodos(lista: RiscoComTratamento[]) {
     setAviso(null);
-    const lista = criticosProntos;
+    const soCriticos = criticosDoGrupo(lista).length === lista.length;
     const ok = await confirmar({
-      titulo: `Fechar ${plural(lista.length, 'risco crítico', 'riscos críticos')} como mitigados?`,
+      titulo: `Fechar ${lista.length} riscos ${soCriticos ? 'críticos ' : ''}como mitigados?`,
       consequencia: (
         <>
           <p>Todos têm o tratamento entregue. Cada um passa a contar como mitigado em {ano}, com a data de hoje:</p>
@@ -121,7 +122,7 @@ export function FilaRiscos({
           </ul>
         </>
       ),
-      rotuloConfirmar: `Declarar ${lista.length === 1 ? 'mitigado' : `${lista.length} mitigados`}`,
+      rotuloConfirmar: `Declarar ${lista.length} mitigados`,
       perigo: false,
     });
     if (!ok) return;
@@ -147,27 +148,32 @@ export function FilaRiscos({
     setTodos(prev => new Set(prev).add(g));
   }
 
+  /** O que a faixa do topo recomenda, com o botão que age sobre os mesmos riscos. */
+  function faixaDoTopo(): ReactNode {
+    if (!dica) return undefined;
+    const { faz, riscos, antes, alvo, depois, botao } = dica;
+    const onClick = faz === 'tratar' ? () => onAbrirRisco(riscos[0].risco.id, 'tratamento')
+      : () => { void (riscos.length === 1 ? declarar(riscos[0]) : fecharTodos(riscos)); };
+    return (
+      <Insight acao={{ rotulo: botao, onClick, desabilitada: ocupado }}>
+        {antes}<b>{alvo}</b>{depois}
+      </Insight>
+    );
+  }
+
+  /** Só o que a faixa não está oferecendo: uma ação, um lugar. */
   function acaoDoGrupo(g: GrupoFila): ReactNode {
-    if (g === 'pronto_fechar' && criticosProntos.length > 0) {
-      return (
-        <button type="button" className="btn btn-ghost fila-lote" disabled={ocupado} onClick={() => { void fecharCriticos(); }}>
-          Fechar {criticosProntos.length === 1 ? 'o crítico' : `os ${criticosProntos.length} críticos`} →
-        </button>
-      );
-    }
-    if (g === 'sem_tratamento' && grupos.sem_tratamento.length > 0) {
-      const alvo = (criticosSem[0] ?? grupos.sem_tratamento[0]).risco;
-      return (
-        <button
-          type="button" className="btn btn-ghost fila-lote"
-          title={`Abre o plano de ação de "${nomeRisco(alvo)}", o mais crítico do grupo`}
-          onClick={() => onAbrirRisco(alvo.id, 'tratamento')}
-        >
-          Criar plano de ação →
-        </button>
-      );
-    }
-    return null;
+    if (g !== 'sem_tratamento' || dica?.faz === 'tratar') return null;
+    const alvo = grupos.sem_tratamento[0].risco;
+    return (
+      <button
+        type="button" className="btn btn-ghost fila-lote"
+        title={`Abre o plano de ação de "${nomeRisco(alvo)}", o mais crítico do grupo`}
+        onClick={() => onAbrirRisco(alvo.id, 'tratamento')}
+      >
+        Criar plano de ação →
+      </button>
+    );
   }
 
   function linha(t: RiscoComTratamento, g: GrupoFila) {
@@ -223,8 +229,9 @@ export function FilaRiscos({
       {cabecalho(
         vazio ? 'Fila de decisão dos riscos' : tituloFila,
         prontos.length > 0
-          ? `O plano de ação deles terminou, mas o risco continua aberto.${criticosProntos.length > 0 ? ` ${plural(criticosProntos.length, 'é crítico', 'são críticos')}.` : ''} Fechar é uma decisão de quem acompanha: a ameaça caiu de fato?`
+          ? 'O plano de ação terminou; falta dizer se a ameaça caiu de fato.'
           : 'Cada risco mapeado no estado em que pede decisão: fechar, tratar ou acompanhar.',
+        faixaDoTopo(),
       )}
 
       {vazio ? (
@@ -232,7 +239,7 @@ export function FilaRiscos({
           contexto="Fila de decisão"
           message="Nenhum risco mapeado"
           hint="A fila nasce dos riscos com descrição. Cadastre o primeiro e ele aparece no grupo que pede decisão."
-          action={{ label: '+ Adicionar risco', onClick: onAddRow }}
+          action={{ label: '+ Novo risco', onClick: onAddRow }}
         />
       ) : (
         <>
@@ -304,7 +311,6 @@ export function FilaRiscos({
                   {plural(fila.encerrados, 'risco obsoleto ou descartado fica', 'riscos obsoletos ou descartados ficam')} fora da fila — não pedem decisão.
                 </p>
               )}
-              {dica && <Insight><b>{dica}</b></Insight>}
             </div>
 
             <FaltamDados

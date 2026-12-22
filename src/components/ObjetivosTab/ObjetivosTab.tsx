@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Iniciativa, Kr, Objetivo, StoredRiskRecord, Tab } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { useSessionState } from '../../hooks/useSessionState';
@@ -6,13 +6,15 @@ import {
   CRITERIOS_OBJETIVOS, aplicarOrdemVisivel, moverPara, moverUm, ordenarObjetivos,
   type CriterioObjetivos,
 } from '../../lib/ordemObjetivos';
-import { formatarMoeda, formatarMoedaCheia, formatarPct, plural } from '../../lib/portfolioLabels';
+import { formatarData, formatarMoeda, formatarMoedaCheia, formatarPct, plural } from '../../lib/portfolioLabels';
 import { CONFIANCAS_KR, contarConfianca, revisaoDoPlano, ritmosDoPlano, type PinoRevisao } from '../../lib/planoKr';
-import { PINOS, REGRA_CONFIANCA, ROTULO_CONFIANCA, tituloDoPlano } from '../../lib/planoUi';
+import { REGRA_CONFIANCA, ROTULO_CONFIANCA, contarPinos, tituloDaRevisao, tituloDoPlano } from '../../lib/planoUi';
+import { CabecalhoAba } from '../common/CabecalhoAba';
 import { EmptyState } from '../common/EmptyState';
 import { FaltamDados } from '../common/FaltamDados';
 import { Kpi, KpiRow, type KpiProps } from '../common/Kpi';
 import { Insight } from '../common/Insight';
+import { RecorteContext } from '../common/recorte';
 import { Composicao, type Fatia } from '../common/Composicao';
 import { useConfirmacao } from '../common/Confirmacao';
 import { ObjetivoModal } from './ObjetivoModal';
@@ -44,10 +46,11 @@ const CRITERIOS_VALIDOS = new Set<string>(CRITERIOS_OBJETIVOS.map(c => c.id));
 /**
  * A aba Plano (antes Objetivos): objetivo → KR → iniciativa.
  *
- * Duas vistas sobre os mesmos dados. A Árvore é a lista de objetivos, em que
- * cada um abre nos seus KRs, com o ritmo de cada KR e quem o move. A Revisão é
- * a pauta: os pinos de `revisaoDoPlano`, por tipo, com o verbo de quem
- * resolve. A faixa de confiança e o título contam os KRs pela mesma regra.
+ * Duas vistas sobre os mesmos dados, trocadas no cabeçalho. A Árvore é a lista
+ * de objetivos, em que cada um abre nos seus KRs, com o ritmo de cada KR e quem
+ * o move; a faixa de confiança e o título contam os KRs pela mesma regra. A
+ * Revisão é só a pauta: os pinos de `revisaoDoPlano`, por tipo, com o verbo de
+ * quem resolve — os números da Árvore não voltam ali.
  *
  * A lista virou gráfico.
  *
@@ -76,6 +79,7 @@ export function ObjetivosTab({
   const [criando, setCriando] = useState(false);
   const [mostrarEncerrados, setMostrarEncerrados] = useState(false);
   const [confirmar, dialogoConfirmacao] = useConfirmacao();
+  const recorte = useContext(RecorteContext);
 
   const [criterioSalvo, setCriterio] = useSessionState<CriterioObjetivos>('objetivos.criterio', 'manual');
   const criterio: CriterioObjetivos = CRITERIOS_VALIDOS.has(criterioSalvo) ? criterioSalvo : 'manual';
@@ -116,12 +120,14 @@ export function ObjetivosTab({
     }
     const ids = chaveRecorte.split('|').filter(id => !abertosPeloRecorte.current.has(id));
     if (ids.length === 0) return;
+    // O recorte só existe na Árvore: a pauta da Revisão não é filtrada.
+    if (abertosPeloRecorte.current.size === 0) setVista('arvore');
     for (const id of ids) abertosPeloRecorte.current.add(id);
     setAbertos(prev => {
       const novos = ids.filter(id => !prev.includes(id));
       return novos.length > 0 ? [...prev, ...novos] : prev;
     });
-  }, [chaveRecorte, setAbertos]);
+  }, [chaveRecorte, setAbertos, setVista]);
 
   const linhas = useMemo(
     () => montarLinhas({ objetivos, iniciativas, medicoes, krs, acoes: acoes_risco, riscos, pessoas }),
@@ -202,6 +208,12 @@ export function ObjetivosTab({
     setAbertos(prev => (tudoAberto
       ? prev.filter(id => !idsVisiveis.includes(id))
       : [...new Set([...prev, ...idsVisiveis])]));
+  }
+
+  /** Ir para a Revisão solta o recorte: a pauta é inteira, e o aviso mentiria. */
+  function trocarVista(v: VistaPlano) {
+    if (v === 'revisao') recorte?.limpar();
+    setVista(v);
   }
 
   /* ---------------- Ordem ---------------- */
@@ -494,25 +506,46 @@ export function ObjetivosTab({
     chave: c, serie: `conf_${c}`, label: ROTULO_CONFIANCA[c], valor: confianca[c],
   }));
   const titulo = tituloDoPlano(confianca, ativosNoPortfolio);
+  const naRevisao = vista === 'revisao' && todasVisiveis.length > 0;
+  const tituloRevisao = tituloDaRevisao(pinos);
 
-  // O KR mais atrás do ritmo — é por ele que a reunião começa.
+  /*
+   * "Comece por aqui": o KR mais atrás do ritmo. Com a leitura vencida o ritmo
+   * é um palpite sobre um número velho — primeiro se mede; com leitura em dia o
+   * atraso é fato, e a pergunta passa a ser quem move o KR. Sem KR em risco, a
+   * pauta da Revisão.
+   */
   const krMaisAtras = [...naVista]
     .flatMap(l => l.krs.map(k => ({ l, k })))
     .filter(({ k }) => k.ritmo.confianca === 'risco')
     .sort((a, b) => (a.k.ritmo.pct ?? 0) - (a.k.ritmo.esperado ?? 0) - ((b.k.ritmo.pct ?? 0) - (b.k.ritmo.esperado ?? 0)))[0];
   const primeiroTipo = pinos[0]?.tipo;
-  const insight: ReactNode = krMaisAtras && krMaisAtras.k.ritmo.atual != null && krMaisAtras.k.ritmo.valorEsperado != null ? (
-    <>
-      {krMaisAtras.k.kr.titulo} ({krMaisAtras.l.nome}) está em
-      {' '}<b>{numeroIndicador(krMaisAtras.k.ritmo.atual)}{krMaisAtras.k.sufixo}</b>; o ritmo pedia
-      {' '}<b>{numeroIndicador(Math.round(krMaisAtras.k.ritmo.valorEsperado * 10) / 10)}{krMaisAtras.k.sufixo}</b> hoje.
-    </>
-  ) : primeiroTipo ? (
-    <>
-      <b>{plural(pinos.length, 'pino', 'pinos')}</b> na revisão. A pauta abre por {PINOS[primeiroTipo].rotulo.toLowerCase()}:
-      {' '}<b>{pinos.filter(p => p.tipo === primeiroTipo).length}</b>.
-    </>
-  ) : null;
+
+  function comeceAqui(): ReactNode {
+    if (krMaisAtras && krMaisAtras.k.ritmo.atual != null && krMaisAtras.k.ritmo.valorEsperado != null) {
+      const { l, k } = krMaisAtras;
+      const nome = <b>{k.kr.titulo}</b>;
+      // A unidade vai uma vez só, na segunda cifra: nas duas, a frase não cabia numa linha.
+      const atual = <b>{numeroIndicador(k.ritmo.atual)}</b>;
+      const pedido = <b>{numeroIndicador(Math.round(k.ritmo.valorEsperado! * 10) / 10)}{k.sufixo}</b>;
+      return k.ritmo.leituraVencida ? (
+        <Insight acao={{ rotulo: 'Registrar leitura', onClick: () => setMedindo({ objetivo: l.objetivo, kr: k.kr }) }}>
+          meça {nome}: a última leitura é de {formatarData(k.ritmo.data).slice(0, 5)} e deu {atual}; o ritmo já pede {pedido}.
+        </Insight>
+      ) : (
+        <Insight acao={{ rotulo: 'Abrir o objetivo', onClick: () => abrirEIr(l.objetivo.id) }}>
+          reveja quem move {nome}: está em {atual} e o ritmo já pede {pedido}.
+        </Insight>
+      );
+    }
+    if (!primeiroTipo) return null;
+    return (
+      <Insight acao={{ rotulo: 'Abrir a revisão', onClick: () => trocarVista('revisao') }}>
+        feche os pontos da revisão, a começar por
+        {' '}<b>{contarPinos(primeiroTipo, pinos.filter(p => p.tipo === primeiroTipo).length)}</b>.
+      </Insight>
+    );
+  }
 
   /* ---------------- Composição do impacto ---------------- */
 
@@ -570,27 +603,33 @@ export function ObjetivosTab({
 
       {dialogoConfirmacao}
 
-      <div className="page-bar">
-        <div>
-          <span className="page-kicker">Direção · Plano</span>
-          <div className="page-title">{titulo ?? 'Plano'}</div>
-          <div className="page-subtitle">
-            {plural(ativosNoPortfolio, 'objetivo ativo', 'objetivos ativos')} ·
-            {' '}{plural(atingidos, 'atingido', 'atingidos')} ·
-            {' '}objetivo → KR → iniciativa: o número andou, quem o move e o que falta fechar
-          </div>
-        </div>
-        <div className="actions-row">
-          {encerrados > 0 && (
-            <button className="btn btn-ghost" onClick={() => setMostrarEncerrados(v => !v)}>
-              {mostrarEncerrados ? 'Ocultar abandonados' : `Mostrar abandonados · ${encerrados}`}
-            </button>
-          )}
-          <button className="btn btn-navy" onClick={() => setCriando(true)}>+ Novo objetivo</button>
-        </div>
-      </div>
+      <CabecalhoAba
+        aba="objetivos"
+        titulo={naRevisao
+          ? <>{tituloRevisao.antes}{tituloRevisao.alarme && <em>{tituloRevisao.alarme}</em>}{tituloRevisao.depois}</>
+          : titulo ?? 'Plano'}
+        subtitulo={naRevisao
+          ? 'Regras fixas, recalculadas a cada mudança. Cada ponto leva a quem preenche.'
+          : `${plural(ativosNoPortfolio, 'objetivo ativo', 'objetivos ativos')}, `
+            + `${atingidos === 0 ? 'nenhum atingido' : plural(atingidos, 'atingido', 'atingidos')}. `
+            + 'Cada linha diz se o número andou e quem o move.'}
+        vistas={todasVisiveis.length > 0 ? {
+          rotulo: 'Vista do plano',
+          valor: vista,
+          opcoes: [{ id: 'arvore', rotulo: 'Árvore' }, { id: 'revisao', rotulo: 'Revisão', n: pinos.length }],
+          onMudar: trocarVista,
+        } : undefined}
+        ocasionais={{
+          acoes: encerrados > 0 && !naRevisao ? [{
+            rotulo: mostrarEncerrados ? 'Ocultar abandonados' : `Mostrar abandonados · ${encerrados}`,
+            onClick: () => setMostrarEncerrados(v => !v),
+          }] : [],
+        }}
+        principal={{ rotulo: '+ Novo objetivo', onClick: () => setCriando(true) }}
+        faixa={naRevisao ? undefined : comeceAqui()}
+      />
 
-      {ativosNoPortfolio > 0 && (
+      {!naRevisao && ativosNoPortfolio > 0 && (
         <section className="card plano-confianca" aria-labelledby="plano-confianca-titulo">
           <div className="section-title" id="plano-confianca-titulo">
             Confiança {totalKrs === 1 ? 'do KR' : `dos ${totalKrs} KRs`}
@@ -600,11 +639,10 @@ export function ObjetivosTab({
             fatias={fatiasConfianca}
             vazio="Nenhum objetivo ativo tem KR ainda. Defina o primeiro pelo detalhe do objetivo ou pela Revisão."
           />
-          {insight && <Insight>{insight}</Insight>}
         </section>
       )}
 
-      {objetivos.length > 0 && (
+      {!naRevisao && objetivos.length > 0 && (
         <KpiRow colunas={3}>
           <Kpi label="Impacto entregue" acento="baixo" {...kpiEntregue} />
           <Kpi label="Em jogo" acento="brand" {...kpiEmJogo} />
@@ -612,7 +650,7 @@ export function ObjetivosTab({
         </KpiRow>
       )}
 
-      {objetivos.length > 0 && (
+      {!naRevisao && objetivos.length > 0 && (
         <FaltamDados
           titulo="Para os números fecharem"
           itens={[
@@ -653,26 +691,7 @@ export function ObjetivosTab({
         </div>
       ) : (
         <>
-          <div className="plano-vistas view-toggle" role="group" aria-label="Vista do plano">
-            <button
-              type="button"
-              className={vista === 'arvore' ? 'active' : ''}
-              aria-pressed={vista === 'arvore'}
-              onClick={() => setVista('arvore')}
-            >
-              Árvore
-            </button>
-            <button
-              type="button"
-              className={vista === 'revisao' ? 'active' : ''}
-              aria-pressed={vista === 'revisao'}
-              onClick={() => setVista('revisao')}
-            >
-              Revisão{pinos.length > 0 && <span className="plano-vistas-n tabular"> · {pinos.length}</span>}
-            </button>
-          </div>
-
-          {vista === 'revisao' ? (
+          {naRevisao ? (
             <RevisaoPlano
               pinos={pinos}
               objetivos={objetivos}

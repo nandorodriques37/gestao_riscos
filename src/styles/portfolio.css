@@ -8,31 +8,19 @@
 
 /* ---------- Bento: tamanho do tile = prioridade do dado ---------- */
 
-/* Painel: a coluna principal e, à direita, a chamada "Comece por aqui" e o
-   painel "Faltam dados". Em tela estreita empilha: a chamada vem primeiro, o
-   que falta preencher por último. */
+/* Painel: a coluna principal e, à direita, o que falta preencher. Em tela
+   estreita empilha, com "Faltam dados" por último. */
 .painel-grade {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
-  grid-template-areas:
-    'principal insight'
-    'principal faltam'
-    'principal .';
-  grid-template-rows: auto auto 1fr;
   gap: var(--sp-4) var(--sp-5);
   align-items: start;
 }
 
-.painel-principal { grid-area: principal; display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
-.painel-insight { grid-area: insight; }
-.painel-faltam { grid-area: faltam; }
+.painel-principal { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
 
 @media (max-width: 1280px) {
-  .painel-grade {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'insight' 'principal' 'faltam';
-    grid-template-rows: none;
-  }
+  .painel-grade { grid-template-columns: minmax(0, 1fr); }
 }
 
 .bento {
@@ -1932,11 +1920,6 @@ button.objetivo-nome:hover {
   max-width: 80ch;
 }
 
-/* O espaçamento entre blocos da aba vem do gap dela. */
-.pessoas-aviso {
-  margin-top: 0;
-}
-
 /* Inativo continua legível, só recua: ele ainda é o dono histórico de coisas. */
 .tabela-simples tr[data-inativo] {
   opacity: 0.6;
@@ -2327,17 +2310,6 @@ button.objetivo-nome:hover {
   font-size: var(--fs-xs);
   color: var(--ink-3);
   white-space: nowrap;
-}
-
-.form-aviso-com-acao {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  flex-wrap: wrap;
-}
-
-.form-aviso-com-acao .btn {
-  margin-left: auto;
 }
 
 /* Linha que abre a ficha: o "Editar" ao fim da linha continua, mas a linha
@@ -3163,14 +3135,6 @@ button.objetivo-nome:hover {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-}
-
-.plano-vistas {
-  align-self: flex-start;
-}
-
-.plano-vistas-n {
-  color: inherit;
 }
 
 /* A barra do KR: trilha de 8px, preenchimento até onde o número chegou e o

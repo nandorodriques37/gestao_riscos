@@ -4,6 +4,7 @@
 import type { BadgeKind } from './calculations';
 import type { ConfiancaKr, FaltaNoKr, MotivoPino, PinoRevisao, TipoPino } from './planoKr';
 import { DIAS_LEITURA_VENCIDA, PONTOS_ATENCAO } from './planoKr';
+import { plural } from './portfolioLabels';
 
 export const ROTULO_CONFIANCA: Record<ConfiancaKr, string> = {
   ritmo: 'No ritmo',
@@ -136,4 +137,40 @@ export function tituloDoPlano(
   if (n.atencao > 0) return `${n.atencao} ${deKrs} ${n.atencao === 1 ? 'pede' : 'pedem'} atenção`;
   if (semNumero > 0) return `${semNumero} ${deKrs} ainda sem número`;
   return total === 1 ? 'O KR está no ritmo' : `Os ${total} KRs estão no ritmo`;
+}
+
+/** O que cada tipo de pino É, para contar dentro de uma frase. */
+const NOME_DO_PINO: Record<TipoPino, readonly [um: string, varios: string]> = {
+  meta_vaga: ['meta vaga', 'metas vagas'],
+  lacuna: ['lacuna', 'lacunas'],
+  vinculo_fraco: ['vínculo fraco', 'vínculos fracos'],
+  leitura: ['leitura a fazer', 'leituras a fazer'],
+  datas: ['data a rever', 'datas a rever'],
+  dono: ['objetivo sem dono', 'objetivos sem dono'],
+};
+
+/** "4 metas vagas", "1 vínculo fraco". */
+export function contarPinos(tipo: TipoPino, n: number): string {
+  return plural(n, ...NOME_DO_PINO[tipo]);
+}
+
+/**
+ * O título da vista Revisão: quantos pontos a regra achou e por qual tipo a
+ * pauta abre. Em três partes porque a do meio vai em alarme. Conta a mesma
+ * lista que a tela mostra, na mesma ordem.
+ */
+export function tituloDaRevisao(
+  pinos: readonly Pick<PinoRevisao, 'tipo'>[],
+): { antes: string; alarme: string; depois: string } {
+  const primeiro = pinos[0]?.tipo;
+  if (!primeiro) return { antes: 'A revisão não achou nada a corrigir no plano', alarme: '', depois: '' };
+  const n = pinos.filter(p => p.tipo === primeiro).length;
+  const [um, varios] = NOME_DO_PINO[primeiro];
+  return {
+    antes: 'A revisão achou ',
+    alarme: plural(pinos.length, 'ponto', 'pontos'),
+    depois: ` no plano${n === pinos.length
+      ? `: ${contarPinos(primeiro, n)}`
+      : `; ${n === 1 ? `1 é ${um}` : `${n} são ${varios}`}`}`,
+  };
 }

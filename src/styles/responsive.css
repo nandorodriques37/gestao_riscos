@@ -20,7 +20,7 @@
 
   .tab-page,
   .tab-page-lg {
-    padding: var(--sp-5) var(--sp-5) var(--sp-7);
+    padding: var(--sp-4) var(--sp-5) var(--sp-7);
   }
 
   .kpi-grid-4 {
@@ -161,7 +161,7 @@
   .tab-page,
   .tab-page-lg,
   .app-loading {
-    padding: var(--sp-4) var(--sp-3) var(--sp-5);
+    padding: var(--sp-3) var(--sp-3) var(--sp-5);
     padding-inline: max(var(--sp-3), env(safe-area-inset-left));
     gap: var(--sp-4);
   }
@@ -171,23 +171,96 @@
     padding-bottom: calc(var(--nav-bottom-h) + env(safe-area-inset-bottom));
   }
 
-  /* Botões de ação ganham a linha inteira em vez de espremer o título — a aba
-     Tarefas tem três, e a 375px eles empurravam "Tarefas e ações" para duas
-     linhas de uma palavra. */
-  .page-bar .actions-row {
-    width: 100%;
+  /* O cabeçalho no celular: rótulo e botões dividem a primeira linha, depois
+     o título e a troca de vista na largura toda. Empilhados como no desktop,
+     os botões gastavam uma fileira só deles antes do primeiro dado. O
+     subtítulo sai para o conteúdo começar antes; fica só onde explica a
+     própria aba (Anotações e Triagem). */
+  .page-bar {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--sp-2);
   }
 
-  /* Duas linhas de subtítulo, no máximo. O da aba Tarefas explicava a fórmula
-     em quatro linhas — 90px de prosa antes do primeiro dado. Os
-     subtítulos curtos ("62 registros · clique em uma linha para editar") não
-     mudam; o texto inteiro continua no DOM para o leitor de tela. */
+  .page-linha,
+  .page-acoes {
+    display: contents;
+  }
+
+  .page-kicker {
+    grid-row: 1;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0;
+  }
+
+  .page-botoes {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .page-title {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin-top: var(--sp-1);
+  }
+
+  .page-vistas {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    margin-top: var(--sp-3);
+  }
+
+  .page-vistas button {
+    flex: 1;
+    padding: 0 var(--sp-1);
+  }
+
   .page-subtitle {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
+    display: none;
+    grid-column: 1 / -1;
+    min-height: 0;
+    margin-top: var(--sp-2);
+    padding: 0;
+    font-size: var(--fs-md);
+  }
+
+  .page-subtitle[data-fica] {
+    display: block;
+  }
+
+  .menu-acoes {
+    position: static;
+  }
+
+  .menu-acoes-direto,
+  .menu-acoes-rotulo,
+  .menu-acoes-gatilho > .seta-menu {
+    display: none;
+  }
+
+  .menu-acoes > .menu-acoes-gatilho {
+    display: inline-flex;
+    width: max(var(--control-h), var(--tap-min));
+    padding: 0;
+  }
+
+  .menu-acoes-tres {
+    display: inline;
+    font-size: var(--fs-card);
+  }
+
+  /* Preso à borda da página, e não ao "⋯": o item mais longo tem 290px. */
+  .menu-acoes-painel {
+    top: calc(var(--control-h) + 6px);
+    min-width: 200px;
+  }
+
+  .context-banner {
+    margin-block: 0;
   }
 
   /* O aviso de desfazer é fixo na base: sem isto ele nasce atrás da barra. */

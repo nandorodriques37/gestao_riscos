@@ -1,5 +1,5 @@
 import { useSessionState } from '../../hooks/useSessionState';
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { normalizarBusca } from '../../lib/trechoBusca';
 import type { Density, Pessoa, StoredRiskRecord, StoredTask, Task, TaskStatus, TaskSortKey } from '../../types';
 import type { UseTasks } from '../../hooks/useTasks';
@@ -13,12 +13,13 @@ import { agruparListaPorFila, compararNaFaixa, compararPorFila } from '../../lib
 import { EscolherAgoraModal } from './EscolherAgoraModal';
 import { montarSemana, tituloDaSemana } from '../../lib/minhaSemana';
 import { CriarEmLinhaContext, type CriarEmLinha, type PresetRapido } from './criarEmLinha';
-import { AlternarVista } from './TarefasFilterBar';
 import type { GrupoLista } from './GrupoCabecalho';
 import { EscolherAgoraContext } from './escolherAgora';
 import { CheckinContext, type Checkin } from './checkin';
 import { CheckinPrazoModal } from './CheckinPrazoModal';
-import { checkinVencido, pendentesDoCheckin, registrarCheckin, ultimoCheckin } from '../../lib/checkinPrazo';
+import { FaixaCheckin } from './FaixaCheckin';
+import { ContagemTarefas } from './ContagemTarefas';
+import { pendentesDoCheckin, registrarCheckin, ultimoCheckin } from '../../lib/checkinPrazo';
 import { LIMITE_AGORA, contagemNoAgora, ehFila, podeIrParaAgora, type Fila } from '../../lib/filaTarefas';
 import { SemAgoraContext } from './semAgora';
 import { SelecaoContext, type Selecao } from './selecao';
@@ -29,7 +30,7 @@ import { agoraNoLote, alternarNaSelecao, alternarVarias, resumoDoLote } from '..
 import type { AcaoDoLote } from '../../lib/tasksApi';
 import { normTaskStatus } from '../../lib/taskCalculations';
 import { TAREFA_EM_BRANCO } from '../../lib/tarefaNova';
-import { tituloDeTarefas } from '../../lib/tarefasTitulo';
+import { apoioDeTarefas, tituloDeTarefas } from '../../lib/tarefasTitulo';
 import { baixarCSV, downloadTasksCSV } from '../../lib/taskCsv';
 import { linhasDaPlanilha, planilhaParaCSV, type FiltrosPlanilha, type OrdemPlanilha } from '../../lib/planilhaTarefas';
 import { TarefasPlanilha } from './TarefasPlanilha';
@@ -39,6 +40,8 @@ import {
   writeDensity, writePref,
   type KanbanGroupBy, type ListGroupBy, type TaskView,
 } from '../../lib/uiPrefs';
+import { CabecalhoAba, type Vista } from '../common/CabecalhoAba';
+import { RecorteContext } from '../common/recorte';
 import { Kpi, KpiRow } from '../common/Kpi';
 import { useConfirmacao } from '../common/Confirmacao';
 import { plural } from '../../lib/portfolioLabels';
@@ -80,6 +83,14 @@ function lerVistaEscolhida(): TaskView | null {
     return null;
   }
 }
+
+const VISTAS: readonly Vista<TaskView>[] = [
+  { id: 'semana', rotulo: 'Semana', ajuda: 'Só o que é seu: Agora, atrasadas e o que vence em 7 dias' },
+  { id: 'lista', rotulo: 'Lista', ajuda: 'Tabela com todas as colunas' },
+  { id: 'kanban', rotulo: 'Quadro', ajuda: 'Quadro com colunas arrastáveis' },
+  { id: 'planilha', rotulo: 'Planilha', ajuda: 'Uma linha por tarefa, todas as colunas, edição na célula' },
+];
+
 const GROUP_BY_KEY = 'riskMatrix.tasks.groupBy.v1';
 // v2: o padrão da Lista passou a ser agrupar por fila. Chave nova para quem
 // tinha "Sem grupo" gravado não herdar um padrão que nunca escolheu.
@@ -176,6 +187,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     refresh, flushPending, clearError, aplicarEmLote, converterObservacoes,
   } = tarefas;
 
+  const recorte = useContext(RecorteContext);
   const editingId = selecionada;
   const setEditingId = onSelecionar;
   const [search, setSearch] = useSessionState('tarefas.busca', '');
@@ -212,7 +224,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   // linhas concluídas entre as abertas e o fim da página.
   const [gruposFechados, setGruposFechados] = useSessionState<string[]>('tarefas.gruposFechados', ['encerradas']);
   // Rascunho de tarefa nova: o modal abre em branco e só cria a linha ao
-  // confirmar. O "+ Adicionar" de uma coluna do quadro pré-preenche o que a
+  // confirmar. O "+ Nova tarefa" de uma coluna do quadro pré-preenche o que a
   // coluna significa (fila, status ou dono).
   const [criando, setCriando] = useState<NovaTarefa | null>(null);
   // "Concluída · Desfazer": o clique errado no círculo voltava a exigir achar a
@@ -312,7 +324,15 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   // escolha gravada de Semana cai na Lista.
   const view: TaskView = vistaEscolhida === 'semana' && !autorId ? 'lista'
     : vistaEscolhida ?? (autorId ? 'semana' : 'lista');
-  const setView = (v: TaskView) => { setVistaEscolhida(v); writePref(VIEW_KEY, v); };
+  // Um recorte vale na Lista, no Quadro e na Planilha. A Semana só mostra o que
+  // é de quem usa o app, e o aviso mentiria sobre ela: quem abriria nela cai na
+  // Lista (sem mexer na preferência gravada), e ir para ela solta o recorte.
+  if (idsDoRecorte && view === 'semana') setVistaEscolhida('lista');
+  const setView = (v: TaskView) => {
+    if (v === 'semana') recorte?.limpar();
+    setVistaEscolhida(v);
+    writePref(VIEW_KEY, v);
+  };
   const semana = useMemo(() => (autorId ? montarSemana(rows, autorId) : []), [rows, autorId]);
   // Ficha mesclada ou excluída sai do recorte: filtrar por ela esvaziaria a
   // tela sem nada à vista que explique.
@@ -551,7 +571,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   // Check-in de prazo: a lista congela ao abrir — o polling não troca a
   // tarefa da vez no meio do roteiro.
   const [checkin, setCheckin] = useState<{ donoId: string; linhas: EnrichedTaskRow[] } | null>(null);
-  const contexoCheckin: Checkin = {
+  const contextoCheckin: Checkin = {
     pendentes: donoId => pendentesDoCheckin(rows, donoId).length,
     abrir: donoId => setCheckin({ donoId, linhas: pendentesDoCheckin(rows, donoId) }),
   };
@@ -866,6 +886,9 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   useLayoutEffect(() => {
     const pagina = paginaRef.current;
     const barra = pagina?.querySelector<HTMLElement>('.filter-row');
+    // A Semana não tem barra: sem zerar, o cabeçalho fixo da tabela guardaria
+    // o vão da barra da Lista.
+    if (pagina && !barra) pagina.style.removeProperty('--filtros-h');
     if (!pagina || !barra || typeof ResizeObserver === 'undefined') return;
     const medir = () => pagina.style.setProperty('--filtros-h', `${barra.offsetHeight}px`);
     medir();
@@ -876,9 +899,24 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
 
 
   const emSemana = view === 'semana' && autorId != null;
-  const meuCheckin = autorId ? pendentesDoCheckin(rows, autorId).length : 0;
   const semanaRows = useMemo(() => semana.flatMap(g => g.linhas), [semana]);
   const tituloDaVista = emSemana ? tituloDaSemana(semana) : titulo;
+  const apoio = useMemo(() => apoioDeTarefas(rows), [rows]);
+  const contagem = (
+    <ContagemTarefas
+      visiveis={view === 'planilha' ? linhasPlanilha.length : visibleRows.length}
+      total={rows.length}
+      grupos={view === 'lista' ? grupos : null}
+      fechados={gruposFechados}
+      onFechados={setGruposFechados}
+    />
+  );
+
+  /** Exporta as linhas que a vista mostra; a Planilha, com as colunas dela. */
+  function exportarCsv() {
+    if (view === 'planilha') baixarCSV(planilhaParaCSV(linhasPlanilha), 'planilha-de-tarefas.csv');
+    else downloadTasksCSV(emSemana ? semanaRows : visibleRows);
+  }
 
   const emptyMessage = rows.length === 0
     ? 'Nenhuma tarefa cadastrada'
@@ -886,14 +924,14 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
       ? 'Nenhuma tarefa com esses filtros'
       : undefined;
   const emptyHint = rows.length === 0
-    ? 'Tarefa livre e mitigação de risco moram aqui. Use "+ Adicionar tarefa" para começar.'
+    ? 'Tarefa livre e mitigação de risco moram aqui. Use "+ Nova tarefa" para começar.'
     : `A busca e os recortes não encontram nada entre as ${plural(rows.length, 'tarefa', 'tarefas')}. Limpe um deles para ver o resto.`;
 
   return (
     <SemAgoraContext.Provider value={motivoSemAgora}>
     <EscolherAgoraContext.Provider value={setEscolhendoAgora}>
     <CriarEmLinhaContext.Provider value={criarEmLinha}>
-    <CheckinContext.Provider value={contexoCheckin}>
+    <CheckinContext.Provider value={contextoCheckin}>
     <SelecaoContext.Provider value={selecao}>
     <div className="tab-page tarefas-page" ref={paginaRef} data-selecionando={selecaoAtiva || undefined}>
 
@@ -901,41 +939,42 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
         <div className="app-loading">Carregando tarefas…</div>
       ) : (
         <>
-          <div className="page-bar">
-            <div>
-              <div className="page-title">
-                {tituloDaVista.destaque ? <em>{tituloDaVista.texto}</em> : tituloDaVista.texto}
-              </div>
-            </div>
-            {/* O subtítulo repetia o KPI Abertas ("58 abertas · 28 de risco e
-                30 livres") e o CSV foi para "Mais" na barra de filtros: o
-                cabeçalho é o título e a ação principal. */}
-            <div className="actions-row">
-              <button className="btn btn-navy" onClick={() => handleAddRow()}>+ Adicionar tarefa</button>
-            </div>
-          </div>
+          <CabecalhoAba
+            aba="tarefas"
+            titulo={<>{tituloDaVista.antes}{tituloDaVista.alarme && <em>{tituloDaVista.alarme}</em>}{tituloDaVista.depois}</>}
+            subtitulo={emSemana ? 'Só as suas: Agora, atrasadas, próximos 7 dias e quem aguarda.' : apoio}
+            vistas={{
+              rotulo: 'Modo de visualização',
+              valor: view,
+              // "Semana" só para quem tem ficha: sem ela não há "minhas".
+              opcoes: VISTAS.filter(v => v.id !== 'semana' || autorId != null),
+              onMudar: setView,
+            }}
+            ocasionais={pendentesDaConversao > 0
+              ? {
+                rotulo: 'Mais',
+                acoes: [
+                  { rotulo: '↓ Exportar CSV', ajuda: 'Exporta as linhas que estão na tela', onClick: exportarCsv },
+                  // Some quando não há o que converter: é uma faxina, não um recurso.
+                  { rotulo: `Preencher a partir das Observações · ${pendentesDaConversao}`, onClick: () => setPreviaObs(previaDaConversao(tasks)) },
+                ],
+              }
+              : { acoes: [{ rotulo: '↓ CSV', ajuda: 'Exporta as linhas que estão na tela', onClick: exportarCsv }] }}
+            principal={{ rotulo: '+ Nova tarefa', onClick: () => handleAddRow() }}
+            faixa={emSemana && (
+              <FaixaCheckin
+                pendentes={pendentesDoCheckin(rows, autorId)}
+                ultimo={ultimoCheckin(autorId)}
+                onAbrir={() => contextoCheckin.abrir(autorId)}
+              />
+            )}
+          />
 
           {/* Semana é foco: sem KPIs, sem a faixa da Triagem, sem filtros —
               só o que é de quem usa o app. */}
           {emSemana ? (
             <>
               {dialogoConfirmacao}
-              <div className="filter-row semana-barra">
-                <AlternarVista view={view} onViewChange={setView} semanaDisponivel />
-                {meuCheckin > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost semana-checkin"
-                    data-vencido={checkinVencido(ultimoCheckin(autorId)) || undefined}
-                    onClick={() => contexoCheckin.abrir(autorId)}
-                  >
-                    Check-in de prazo · <span className="tabular">{meuCheckin}</span>
-                  </button>
-                )}
-                <div className="filter-count">
-                  Agora, atrasadas, o que vence em 7 dias e o que alguém aguarda · só as suas
-                </div>
-              </div>
               <TarefasTable
                 rows={semanaRows}
                 colWidths={colWidths}
@@ -1013,11 +1052,9 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             onTipoFilterChange={setTipoFilter}
             tipoOptions={tipoFiltroOptions}
             view={view}
-            onViewChange={setView}
             groupBy={groupBy}
             onGroupByChange={setGroupBy}
-            visibleCount={view === 'planilha' ? linhasPlanilha.length : visibleRows.length}
-            totalCount={rows.length}
+            contagem={contagem}
             vinculoFilter={vinculoFilter}
             onVinculoFilterChange={setVinculoFilter}
             vinculadasCount={vinculadas}
@@ -1029,16 +1066,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             autorId={autorId}
             listGroupBy={listGroupBy}
             onListGroupByChange={setListGroupBy}
-            grupos={grupos}
-            gruposFechados={gruposFechados}
-            onGruposFechadosChange={setGruposFechados}
-            onExportarCsv={() => (view === 'planilha'
-              ? baixarCSV(planilhaParaCSV(linhasPlanilha), 'planilha-de-tarefas.csv')
-              : downloadTasksCSV(visibleRows))}
             selecionando={selecaoAtiva}
             onSelecionar={alternarModoLote}
-            conversaoPendente={pendentesDaConversao}
-            onConverterObs={() => setPreviaObs(previaDaConversao(tasks))}
           />
 
           {view === 'planilha' ? (
@@ -1099,6 +1128,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               onPrazo={handlePrazo}
               pessoas={pf.portfolio.pessoas}
               busca={buscaAdiada}
+              contagem={contagem}
             />
           )}
           </>

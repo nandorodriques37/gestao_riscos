@@ -24,7 +24,7 @@ interface RastroTabProps {
   onAbrirIniciativa: (id: string) => void;
   onPromoverAcao: (acao: AcaoRisco) => void;
   onIrPara: (tab: Tab) => void;
-  /** Barra de título montada pelo `App`; a aba passa o título que ela calcula. */
+  /** O cabeçalho dos quatro modos, que o `App` monta; daqui vão só os textos. */
   cabecalho: (titulo: React.ReactNode, subtitulo: string) => React.ReactNode;
 }
 
@@ -134,7 +134,7 @@ export function RastroTab({
             )}
           </>
         ),
-        'Cada risco seguido até o objetivo: risco → ação → iniciativa → objetivo',
+        'O caminho de cada risco: ação → iniciativa → objetivo',
       )}
 
       <KpiRow colunas={4}>
