@@ -5,7 +5,7 @@ Instruções persistentes para implementar e evoluir este projeto.
 ## O que é
 App web de página única para **direção e execução**, organizado pela cadeia
 **objetivo → iniciativa → risco → tarefa**. Oito destinos no trilho, em três
-grupos — Direção (Painel, Objetivos, Iniciativas, Priorização), Risco (Riscos) e
+grupos — Direção (Painel, Plano, Iniciativas, Priorização), Risco (Riscos) e
 Execução (Tarefas, Pessoas, Anotações) — mais a Triagem temporária da migração,
 que só entra no menu enquanto a fila tem item, há promoção pendente, a migração
 não começou ou `#tab=triagem` está aberto (`triagemNoMenu`, `lib/triagem.ts`).
@@ -13,7 +13,7 @@ Com a fila zerada ela vira a faixa `FaixaTriagem` no topo de Tarefas. Riscos
 abre na **Fila de decisão** (`RegistroTab/FilaRiscos.tsx`: pronto para fechar,
 sem tratamento, em tratamento, mitigado, aceito).
 
-O **Painel** abre com uma faixa de cinco números sob o título (valor em jogo,
+O **Painel** abre com a faixa "Comece por aqui" e cinco números (valor em jogo,
 marcos no prazo, quem está mais carregado, iniciativas paradas, exposição ainda
 aberta), depois mostra **onde a cadeia quebra** — todo elo solto (objetivo sem
 iniciativa, iniciativa sem marco, risco sem tratamento, risco que não sustenta
@@ -152,7 +152,9 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   continua `objetivos`; o rótulo no trilho é "Plano". Título por
   `tituloDoPlano` e faixa "Confiança dos N KRs" (`Composicao`, séries
   `conf_*` — `risco` já era a série da camada) contam pela MESMA
-  `contarConfianca(ritmosDoPlano(...))`. Duas vistas (`plano.vista`):
+  `contarConfianca(ritmosDoPlano(...))`. Duas vistas (`plano.vista`), trocadas
+  no cabeçalho ("Revisão · N"); confiança, KPIs e "Faltam dados" são só da
+  Árvore, e a Revisão tem título próprio (`tituloDaRevisao`):
   **Árvore** — a lista de objetivos de antes; a linha mostra o KR 1
   (`KrBarra` + pílula; sem KR, "Definir KR") e o detalhe abre com
   `KrsDoObjetivo` (régua, ritmo, o que move, leitura, vínculo) acima de
@@ -178,8 +180,9 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   de `validarIniciativa`); a primeira data e regravar a mesma não pedem. A
   regra 2 (aprovada ou além exige marco) só vale na criação e quando o status
   MUDA — senão travava o replanejamento de iniciativa antiga sem marco.
-  **Replanejar em lote** (`ReplanejarModal`, botão com as iniciativas de fim
-  vencido do recorte): um motivo para o lote, novo fim por iniciativa (ou
+  **Replanejar em lote** (`ReplanejarModal`, aberto pela faixa "Comece por
+  aqui" com todas as de fim vencido; a barra só repete o botão quando um filtro
+  ou recorte muda o lote): um motivo para o lote, novo fim por iniciativa (ou
   "Mesmo fim para as marcadas"), nova data por marco pendente; campo em branco
   não muda. O modal **congela lista e versões ao abrir** (as props vêm do
   polling: lidas no envio, a edição de outra pessoa passaria sem 409); depois
@@ -303,13 +306,17 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     antes). Criando, "Criar e adicionar outra" grava e recomeça com o mesmo
     tipo, fila, prazo, status e dono; a base do diff volta ao rascunho de
     partida, senão o que ficou igual à tarefa recém-criada não iria no envio.
-  - **Cabeçalho da aba e rolagem (Fase 2, Lote B):** título + "+ Adicionar
-    tarefa" (o subtítulo repetia o KPI Abertas). Os quatro KPIs são
+  - **Cabeçalho da aba e rolagem (Fase 2, Lote B):** o subtítulo é
+    `apoioDeTarefas` (a mais antiga em atraso e de quem é), nunca o número que o
+    KPI Abertas já mostra. Os quatro KPIs são
     `<KpiRow linha>` — cifra, rótulo e apoio numa linha, exceção só desta aba.
-    Filtros numa fileira: busca, situação, pessoas, agrupar (select), Lista ·
-    Quadro e **"Mais"** (origem, tipo, densidade, CSV), com selo dos recortes
-    escondidos e aberto de saída quando um deles vem da sessão. **Uma rolagem
-    só:** `.tarefas-table-wrap` sem `max-height`; a ≥1101px é `overflow: clip`
+    A barra só filtra, numa fileira: busca, situação, pessoas, agrupar (select),
+    Selecionar e **"Mais filtros"** (origem, tipo, densidade), com selo dos
+    recortes escondidos e aberto de saída quando um deles vem da sessão. Vistas,
+    CSV e "+ Nova tarefa" são do cabeçalho; o CSV sai com as linhas da vista. A
+    contagem ("50 de 233 · Recolher todos", `ContagemTarefas`) mora no cabeçalho
+    da coluna Tarefa e, onde ela não existe (celular, Quadro, Planilha), na
+    barra. **Uma rolagem só:** `.tarefas-table-wrap` sem `max-height`; a ≥1101px é `overflow: clip`
     (clip não vira contêiner de rolagem, então o sticky mede a página) e o
     cabeçalho das colunas fixa sob a barra de filtros, o do grupo sob ele. A
     altura da barra é medida (`--filtros-h`, `ResizeObserver` em
@@ -349,7 +356,7 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     aviso o snackbar dura 10 s.
   - **Agrupar por frente** (Lista e Quadro): frente é o `tipo`, casado por
     `chaveDoNome` (`lib/agrupamentoFrente.ts`), nome pela grafia da maioria,
-    "Sem frente" no fim. Arrastar no Quadro grava `tipo`; "+ Adicionar" da
+    "Sem frente" no fim. Arrastar no Quadro grava `tipo`; "+ Nova tarefa" da
     coluna nasce com ele. Agrupada por frente, a sobrelinha do tipo some.
   - **Escolher 3** (`EscolherAgoraModal`, aberto por `EscolherAgoraContext`):
     só no cabeçalho de pessoa ACIMA do limite. Pré-marca as 3 primeiras de
@@ -388,10 +395,10 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     dono, as atrasadas (da mais velha) e as sem prazo, fora rotina, uma por
     vez: Concluir · +1 semana · +2 semanas (contadas de HOJE) · Passar para ·
     Manter. Sem motivo. A lista congela ao abrir; recusa do servidor fica na
-    tarefa da vez, com a mensagem dele. Entra pelo botão da Semana e pelo
-    cabeçalho da pessoa na Lista (`CheckinContext`). O último check-in fica no
-    navegador (`riskMatrix.tasks.checkin.v1`); passados 7 dias, o botão da
-    Semana fica em alerta.
+    tarefa da vez, com a mensagem dele. Entra pela faixa da Semana
+    (`FaixaCheckin`) e pelo cabeçalho da pessoa na Lista (`CheckinContext`). O
+    último check-in fica no navegador (`riskMatrix.tasks.checkin.v1`); antes de
+    7 dias a faixa diz quando foi e o que sobrou, em vez de pedir de novo.
 - **Fase 3 de Tarefas, Lote D (12/2026) — seleção múltipla:**
   - "Selecionar" na barra da **Lista** (não no Quadro nem na Semana) liga o
     modo: a frente da linha e do cartão vira caixa de marcar (`MarcarTarefa`),
@@ -430,8 +437,8 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     Não tem criação em linha.
   - **Conversão das Observações:** o parser é um só, `lib/camposDaObs.ts`
     (trechos "Quem aguarda: …" e "Origem: …" separados por `;` ou linha), lido
-    pela prévia e pelo servidor. "Mais → Preencher a partir das Observações"
-    abre `ConverterObsModal`, que congela a prévia ao abrir; o envio vai por
+    pela prévia e pelo servidor. "Mais → Preencher a partir das Observações",
+    no cabeçalho (o menu some quando não há o que converter), abre `ConverterObsModal`, que congela a prévia ao abrir; o envio vai por
     `POST /api/tasks/converter-obs` (`converterObservacoes`, em
     `api/_tasksLote.ts`): transação idempotente, `for update`, versão mudada
     desde a prévia → 409 e nada grava. O servidor **recalcula** sobre a linha
@@ -482,7 +489,7 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   servidor vai para o aviso fixo na base (`role="alert"`, "Tentar novamente"
   reenvia a gravação que falhou) e a linha recusada pisca (`data-recusada`).
   Concluir pela linha oferece "Desfazer"; reabrir devolve o status de antes.
-  "+ Adicionar" da coluna do quadro nasce nela (fila, status ou dono). O Quadro
+  "+ Nova tarefa" da coluna do quadro nasce nela (fila, status ou dono). O Quadro
   por fila não mistura encerradas nas faixas: elas vão para a coluna
   "Encerradas", só leitura. No modal, o erro é o DESTA tarefa; a recusa do
   Agora aparece junto do campo Fila e só o conflito oferece "Recarregar".
@@ -573,7 +580,7 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
 - **"Comece por aqui" só recomenda o que está aberto** (Priorização mandava
   começar por iniciativa concluída). A concluída segue no ranking, com a palavra;
   no empate de prioridade vem antes quem custa menos (`compararPrioridade`). No
-  Painel a frase é `LACUNAS[].resolver` + a parte do total.
+  Painel a frase é `LACUNAS[].comece(n)` + a parte do total.
 - **Data do marco é `dataPlanoMarco`** (`lib/marcos.ts`): a atual ou, sem
   replanejamento, a original. Toda conta passa por ela — "Faltam dados" olhava só
   a atual e dizia 3 de 90 com os 90 datados.
@@ -597,6 +604,45 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
   tokens nos dois temas, `--ink-4` fora de texto, KPI e faixa de grupo desenhados
   num lugar só, escala de criticidade só em criticidade. Par novo de tinta e
   fundo entra lá.
+
+### Lote 2 da revisão de design (12/2026): um topo só para todas as abas
+- **Nenhuma aba monta o cabeçalho à mão.** É `<CabecalhoAba>`
+  (`common/CabecalhoAba.tsx`): kicker (`kickerDe`), título, e, na linha do
+  subtítulo, troca de vista → ação ocasional → botão principal, nesta ordem. Cada
+  peça fica na mesma altura em toda aba e toda vista; antes a troca de vista
+  aparecia em sete alturas. Riscos tem um cabeçalho só para os quatro modos,
+  montado no `App` (`cabecalhoRisco`): cada modo manda título e subtítulo.
+- **Título** afirma o achado, e só o trecho em alarme vai em `<em>`. **Subtítulo**
+  é UMA linha a 1280px, com um fato que o título ainda não disse; some no
+  celular, salvo com `subtituloNoCelular` (Anotações e Triagem, onde explica a
+  própria aba). O botão principal é sempre "+ Novo…" ou "+ Nova…".
+- **`<MenuAcoes>`** guarda o que se faz de vez em quando (CSV, backup, imprimir,
+  converter): uma ação é o próprio botão, duas ou mais são menu, e no celular é
+  sempre "⋯". As formas ficam no DOM e o CSS decide.
+- **Abaixo do cabeçalho cabe UMA coisa** (52px): o aviso do recorte
+  (`RecorteContext`, que o `App` alimenta) ou a faixa "Comece por aqui".
+- **Faixa "Comece por aqui"** (`<Insight acao>`): uma por aba e só na vista que
+  a abre — Painel, Árvore, Iniciativas, Priorização, Fila, Semana e Pessoas;
+  Tabela, Rastro, Análise, Revisão, Lista, Quadro, Planilha, Anotações e Triagem
+  não têm. Começa com verbo, leva em `<b>` o número que a sustenta e termina no
+  botão que resolve; **sem nada a recomendar, não há faixa** (nunca um elogio).
+  A ação dela sai do resto da tela. No celular a faixa inteira é o alvo do toque,
+  então a frase não leva outro link. O assunto sai de `LACUNAS[].comece`
+  (Painel), `comecePorAqui` (Iniciativas), `dicaDaFila` (Fila), `FaixaCheckin`
+  (Semana) e, no resto, da própria aba. O botão age sobre os MESMOS itens de que
+  a frase fala, e fechar vários riscos mostra a lista antes.
+- **Recorte só vale onde filtra:** no Plano abre a Árvore, em Tarefas a Lista
+  (sem mexer na vista gravada), em Riscos a Tabela. Ir para a Revisão ou para a
+  Semana solta o recorte.
+- **"+ Novo risco" fechado em branco não deixa linha:** o `App` pede
+  `DELETE /api/records/:id?se_vazia=1` para a linha que ele acabou de criar, e
+  quem decide é o banco, no próprio `DELETE` (`deleteRecordIfBlank`: versão 1,
+  todo campo no valor de nascença, nenhuma tarefa ligada). Sem rede, ou recarregando
+  com o formulário aberto, a linha em branco fica.
+- **`useConfirmacao` aceita blocos** em `consequencia` (parágrafo, lista).
+- **Contrato** (`contrato.test.ts`): só `CabecalhoAba.tsx` escreve `page-*`; o
+  desenho dele mora em `layout.css` e `responsive.css`, o da faixa em
+  `primitives.css`.
 
 ### Identidade Pague Menos (redesign de 10/2026 — superada pelo Atlas onde divergir)
 A tese: o app é um **registro de governança** — guarda decisões, cobra donos e
@@ -690,11 +736,9 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
 - **Faixa de KPI = cartões separados**, barra lateral de 6px na cor do estado,
   valor → rótulo → apoio → `status`. `<Kpi status={{ rotulo, kind }}>` escreve
   o juízo em pílula ("Fora do prazo"): a barra colorida sozinha não diz nada.
-- **Faixa de insight** (`common/Insight.tsx`, `.insight`): uma frase calculada
-  que fecha o visual dominante da tela — o que fazer primeiro, com o número. No
-  Painel fecha o Sankey; na Priorização, a matriz ("Comece por aqui: X,
-  com prioridade 6,25 e esforço 2").
-  Uma por tela, no máximo; texto fixo nunca. O quadrante de alto impacto e
+- **Faixa de insight** (`common/Insight.tsx`, `.insight`): uma frase calculada,
+  o que fazer primeiro, com o número. O lugar e as regras são os do Lote 2 (acima).
+  Texto fixo nunca. O quadrante de alto impacto e
   baixo esforço continua se chamando **Ganho rápido** (não "Fazer agora") e é o
   único em azul na matriz.
 - **Juízo do KPI é um só:** `julgar(kind, rotulo)` (`lib/portfolioUi.ts`) devolve
@@ -714,7 +758,7 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   do plano antigo esperam destino". Cada um sai de uma regra que já existe
   (`riscosSemTratamento`, `saudeTrabalho`, `cargaPorPessoa`, a fila da Triagem) —
   o título e o KPI nunca contam a mesma coisa por duas contas.
-- **Triagem usa `.page-bar` e `<KpiRow>`** como as outras abas; os KPIs continuam
+- **Triagem usa `<CabecalhoAba>` e `<KpiRow>`** como as outras abas; os KPIs continuam
   clicando para filtrar (`.kpi-strip button.kpi-card`, em `triagem.css`).
 - **Visões salvas de Iniciativas** mostram a contagem (`Fim vencido 19`); filtro e
   contagem usam a MESMA regra (`naVisao`). As visões são as do Lote 4.
@@ -789,7 +833,7 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   o quinto KPI para uma segunda linha com um buraco ao lado. A barra empilhada
   tem 28px (`--viz-bar-h`) e escreve o valor dentro do segmento que tem
   largura para ele; a legenda continua, porque é ela que identifica. Cabeçalho
-  é sempre `.page-bar` + `.page-title`, e toda aba tem um. O título **afirma o
+  é sempre `<CabecalhoAba>`, e toda aba tem um. O título **afirma o
   achado com número**, calculado dos dados (`cadeiaQuebrada`, `saudeObjetivos`…),
   com texto fixo de reserva no estado vazio.
 - Sem ícones externos: glifos Unicode (↓ + × ▲ ▼ ‹ ›) ou desenho em CSS/SVG inline
@@ -892,8 +936,9 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
 - **Chrome acima do conteúdo é o inimigo:** faixa de KPI deita (rótulo e número
   na mesma linha, via `:has()` — só o tile sem barra/subtítulo), filtros
   secundários se dobram atrás de "Filtros" (`common/FiltrosDobraveis`, com selo
-  de quantos recortes estão ativos), subtítulo de página corta em 2 linhas. Sem
-  isso o primeiro cartão da aba Tarefas nascia a 850px.
+  de quantos recortes estão ativos), o subtítulo da página sai e o botão principal
+  divide a primeira linha com o kicker (`responsive.css`). Sem isso o primeiro
+  cartão da aba Tarefas nascia a 850px.
 - **Iniciativas é lista → detalhe** a ≤760px. A escolha automática da primeira
   iniciativa é gated por `matchMedia`: sem isso o botão "‹ Todas" vira no-op,
   porque zerar a seleção redispara o efeito. Anotações também ("‹ Páginas"),
