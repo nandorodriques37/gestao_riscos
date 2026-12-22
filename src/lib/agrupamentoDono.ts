@@ -14,9 +14,9 @@ import { chaveDoNome } from './nomes';
 export const SEM_DONO = '__sem_dono__';
 
 /**
- * O que o cabeçalho de um grupo da Lista precisa saber — a mesma forma para o
- * grupo por pessoa (`GrupoDono`) e para o grupo por fila (`GrupoFila`), para
- * `GrupoCabecalho` e as duas tabelas lerem os dois do mesmo jeito.
+ * O que a faixa de um grupo da Lista precisa saber — a mesma forma para o grupo
+ * por pessoa (`GrupoDono`), por fila, por frente e a seção da Semana, para
+ * `GrupoTarefas` ler todos do mesmo jeito.
  */
 export interface ResumoGrupo {
   id: string;

@@ -76,10 +76,10 @@
 /* Cartão: o nome, os números com a palavra ao lado e a carga embaixo. */
 @container rol (max-width: 699px) {
   .concentracao-legenda li:not([data-posicao='0']) { display: inline-flex; }
-  .pessoas-rol.card { padding: 0 var(--sp-3) var(--sp-2); }
+  .pessoas-rol.card { padding: 0; }
   .pessoas-rol .rol-colunas { display: none; }
-  .pessoas-rol .rol-linha { grid-template: 'nome nome nome' 'ini tar agora' 'limite limite limite' 'carga carga carga' / auto auto minmax(0, 1fr); align-items: baseline; gap: var(--sp-1) var(--sp-3); min-height: 0; padding: var(--sp-3) var(--sp-1); }
-  .pessoas-rol .rol-mais { padding-inline: var(--sp-1); }
+  .pessoas-rol .rol-linha { grid-template: 'nome nome nome' 'ini tar agora' 'limite limite limite' 'carga carga carga' / auto auto minmax(0, 1fr); align-items: baseline; gap: var(--sp-1) var(--sp-3); min-height: 0; padding: var(--sp-3); }
+  .pessoas-rol .rol-mais { padding-inline: var(--sp-3); }
   .pessoa-nome { grid-area: nome; }
   .pessoa-iniciativas { display: contents; }
   .pessoa-iniciativas > :first-child { grid-area: ini; }

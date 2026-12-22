@@ -1941,9 +1941,12 @@ button.objetivo-nome:hover {
 @media (max-width: 760px) {
   .form-grid-2,
   .form-grid-3,
-  .stat-grid,
   .fato-par {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -2577,7 +2580,19 @@ button.objetivo-nome:hover {
    que a linha leva a algum lugar: a barra e o verbo não cabem. */
 @media (max-width: 760px) {
   .card.quebra {
-    padding: var(--sp-2);
+    padding: 0;
+    overflow: clip;
+  }
+
+  .card.quebra > .faixa-grupo {
+    min-height: 44px;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    box-shadow: inset 4px 0 0 var(--faixa-cor);
+  }
+
+  .quebra-lista {
+    margin: 0 var(--sp-3);
   }
 
   /* "6 tipos" repete o título da tela e tomava o lugar do nome da faixa. */
@@ -2590,7 +2605,7 @@ button.objetivo-nome:hover {
     grid-template-areas: 'n camada seta' 'n titulo seta';
     gap: 0 var(--sp-3);
     min-height: 60px;
-    padding: var(--sp-2);
+    padding: var(--sp-2) 0;
   }
 
   .quebra-camada {

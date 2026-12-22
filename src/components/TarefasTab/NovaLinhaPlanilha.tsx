@@ -35,7 +35,7 @@ export function NovaLinhaPlanilha({ pessoas, autorId, frentes, onCriar }: {
 
   if (!aberto) {
     return (
-      <button type="button" className="nova-em-linha-abrir planilha-nova-abrir" onClick={() => setAberto(true)}>
+      <button type="button" className="link-ini" onClick={() => setAberto(true)}>
         + Nova tarefa
       </button>
     );

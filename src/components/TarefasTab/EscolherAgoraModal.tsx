@@ -62,7 +62,7 @@ export function EscolherAgoraModal({ pessoa, linhas, onConfirmar, onClose }: Esc
       error={erro}
       rodape={(
         <div className="modal-footer-actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>
+          <button type="button" className="btn btn-ghost modal-cancelar" onClick={onClose}>Cancelar</button>
           <button
             type="button"
             className="btn modal-btn-save"

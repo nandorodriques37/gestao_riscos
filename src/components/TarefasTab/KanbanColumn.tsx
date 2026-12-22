@@ -5,43 +5,40 @@ interface KanbanColumnProps {
   id: string;
   label: string;
   count: number;
-  /** Linha de apoio sob o nome (atrasadas, risco crítico, vagas do Agora). */
-  sub?: string;
-  /** Coluna "Sem dono": o nome sai em coral, é elo partido. */
+  /** Sob o nome: o que atrasa e as vagas do Agora. */
+  apoio?: ReactNode;
+  /** Coluna "Sem dono": o nome sai em alerta, é elo partido. */
   semDono?: boolean;
   /** Texto da coluna vazia, que também é a promessa do que o drop vai fazer. */
   emptyHint: string;
-  onAdd?: () => void;
+  onAdd: () => void;
   /** Coluna só de leitura (Encerradas): não recebe drop nem criação. */
   soLeitura?: boolean;
   children: ReactNode;
 }
 
 /**
- * Coluna do quadro, no padrão de três zonas do Trello: cabeçalho e rodapé fixos,
- * corpo rolável no meio. O corpo inteiro é a zona de drop — uma coluna vazia
- * continua sendo alvo válido, com altura mínima para poder ser acertada.
+ * Coluna do quadro: cabeçalho fixo, com a criação dentro dele, e corpo rolável. O
+ * corpo inteiro é a zona de drop — uma coluna vazia continua sendo alvo válido,
+ * com altura mínima para poder ser acertada.
  */
-export function KanbanColumn({ id, label, count, sub, semDono, emptyHint, onAdd, soLeitura, children }: KanbanColumnProps) {
+export function KanbanColumn({ id, label, count, apoio, semDono, emptyHint, onAdd, soLeitura, children }: KanbanColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id, disabled: soLeitura });
 
   return (
     <section className="kanban-column" data-so-leitura={soLeitura || undefined} aria-label={`${label}: ${count} tarefa${count === 1 ? '' : 's'}`}>
-      <header className="kanban-column-header">
-        <span className="kanban-column-label" data-sem-dono={semDono || undefined}>{label}</span>
+      <header className="kanban-column-header links-curtos">
+        <span className="kanban-column-label" data-sem-dono={semDono || undefined} title={label}>{label}</span>
         <span className="kanban-column-count">{count}</span>
-        {sub && <span className="kanban-column-sub">{sub}</span>}
+        {!soLeitura && (
+          <button type="button" className="link-ini kc-nova" onClick={onAdd} aria-label={`Nova tarefa em ${label}`}>+ Nova</button>
+        )}
+        <div className="kanban-column-sub">{apoio}</div>
       </header>
 
       <div className="kanban-column-body" ref={setNodeRef} data-over={isOver || undefined}>
         {count === 0 ? <p className="kanban-column-empty">{emptyHint}</p> : children}
       </div>
-
-      {onAdd && !soLeitura && (
-        <footer className="kanban-column-footer">
-          <button className="kanban-add-btn" onClick={onAdd}>+ Nova tarefa</button>
-        </footer>
-      )}
     </section>
   );
 }

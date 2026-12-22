@@ -3,15 +3,9 @@
    A página, a barra, o cabeçalho das colunas e as linhas são o rol
    (`styles/rol.css`), o mesmo de Riscos e Pessoas. Aqui, o que é só daqui. */
 
-/* A segunda fileira da barra: a contagem, a legenda dos marcos e como ler. */
-.ini-barra-2, .ini-controles { display: flex; align-items: center; min-width: 0; }
-.ini-barra-2 { flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); }
-.ini-conta { font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--ink-1); white-space: nowrap; }
+/* Na segunda fileira da barra, a legenda dos marcos. */
 .ini-legenda { display: flex; gap: var(--sp-4); font-size: var(--fs-sm); color: var(--ink-3); white-space: nowrap; }
 .ini-legenda > span { display: inline-flex; align-items: center; gap: var(--sp-2); }
-.ini-controles { gap: var(--sp-3); margin-left: auto; }
-.ini-controles label { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-3); }
-.ini-controles .select-filter { field-sizing: content; }
 .ini-lista { --rol-cols: minmax(0, 1fr) 116px 144px 196px 118px 76px; }
 /* Agrupada por responsável, a faixa do grupo já diz quem é. */
 .ini-lista[data-sem-dono] { --rol-cols: minmax(0, 1fr) 144px 196px 118px 76px; }
@@ -72,20 +66,28 @@
 .ini-next strong { display: block; margin: var(--sp-2) 0; font-size: var(--fs-lg); overflow-wrap: anywhere; }
 .ini-next small { color: var(--ink-3); }
 .ini-next > .btn { align-self: center; }
-.ini-page-detail .ini-hero-titulo { font-size: var(--fs-2xl); font-weight: var(--fw-heavy); color: var(--brand-text); line-height: 1.2; max-width: 65ch; overflow-wrap: anywhere; }
+.ini-page-detail .ini-hero-titulo { font-size: var(--fs-2xl); font-weight: var(--fw-heavy); color: var(--ink-1); line-height: 1.2; max-width: 65ch; overflow-wrap: anywhere; }
+.ini-descricao { max-width: 70ch; }
 .ini-page-detail .section-header-row { flex-wrap: wrap; }
 .ini-page-detail .section-header-row > div:first-child { flex: 1 1 320px; }
 .iniciativas-page button:focus-visible, .iniciativas-page select:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-offset); }
+/* Celular: a barra do topo já diz onde se está e leva Editar e + Marco; aqui
+   ficam a volta, numa linha, e o nome da iniciativa. */
 @media (max-width: 760px) {
   .ini-next { grid-template-columns: 1fr; }
-  .ini-back-bar { gap: var(--sp-2); }
+  .ini-back-bar { margin: 0; }
+  .ini-back-bar h1, .ini-voltar-onde { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ini-back-bar .btn { position: relative; min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--brand-text); }
+  .ini-back-bar .btn::after { content: ''; position: absolute; inset: -6px 0; }
+  .ini-page-detail .ini-hero-titulo { margin-top: var(--sp-1); font-size: var(--fs-xl); line-height: 1.25; }
+  .ini-descricao > .bento-sub:not([data-aberta]) { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  .ini-descricao > .link-ini { padding: 0; font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--brand-text); }
 }
 
 /* ---------- As outras larguras da lista ---------- */
 @container rol (max-width: 1040px) {
   .ini-lista { --rol-cols: minmax(0, 1fr) 104px 140px 168px 112px 78px; }
   .ini-lista[data-sem-dono] { --rol-cols: minmax(0, 1fr) 140px 168px 112px 78px; }
-  .ini-barra-2 { column-gap: var(--sp-4); }
 }
 
 /* Duas fileiras: a coluna do nome espremia a palavra por linha. Sem cabeçalho,
@@ -104,17 +106,11 @@
   .ini-fim-rotulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
-/* Celular: nome e nota, situação e dono, marcos e fim. Agrupar e Ordem moram
-   dentro de "Filtros"; replanejar o lote, não. */
+/* Celular: nome e nota, situação e dono, marcos e fim. */
 @container rol (max-width: 559px) {
-  .ini-barra-2 { display: contents; }
-  .ini-legenda, .rol-barra:not([data-filtros]) .ini-controles { display: none; }
-  .ini-conta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .ini-controles { display: grid; grid-template-columns: 1fr 1fr; margin-left: 0; }
-  .ini-controles label { display: grid; gap: var(--sp-1); }
-  .ini-controles .select-filter { width: 100%; }
+  .ini-legenda { display: none; }
 
-  .ini-linha { position: relative; grid-template: 'nome nome nota' 'estado dono dono' 'marcos fim fim' / minmax(0, 1fr) auto auto; gap: var(--sp-1) var(--sp-2); min-height: 0; padding: var(--sp-3) var(--sp-1); align-items: center; }
+  .ini-linha { position: relative; grid-template: 'nome nome nota' 'estado dono dono' 'marcos fim fim' / minmax(0, 1fr) auto auto; gap: var(--sp-1) var(--sp-2); min-height: 0; padding: var(--sp-3); align-items: center; }
   .ini-nota { align-self: start; }
   .ini-apoio { display: block; }
   .ini-apoio > * { display: inline; white-space: normal; }

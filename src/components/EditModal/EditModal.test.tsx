@@ -99,3 +99,17 @@ it('chama o registro de risco, como o resto do app, e o botão cheio é o que sa
   expect(screen.getByRole('button', { name: 'Salvar e fechar' }).className).toContain('modal-btn-save');
   expect(screen.getByRole('button', { name: 'Salvar' }).className).not.toContain('modal-btn-save');
 });
+it.each([
+  ['Resumo', ['Área', 'Rotina', 'Categoria', 'Risco', 'Resposta', 'Probabilidade (0-5)', 'Impacto (0-5)',
+    'Exposição (R$)', 'Situação', 'Causa raiz']],
+  ['Tratamento', ['Responsável', 'Prazo', 'Status', 'Resultado Esperado', 'Esforço (0-5)', 'Impacto (0-5)', 'Gravidade (0-5)',
+    'Recurso', 'Responsável', 'Status', 'Observação']],
+])('em %s, o nome escrito em cima do campo é o rótulo dele', (aba, nomes) => {
+  const item = { id: 'a', descricao: 'Conferir estoque', responsavel: '', prazo: '', status: 'A fazer' as const };
+  render(<EditModal {...props()} record={{ ...record, acoes_itens: [item] }} />);
+  fireEvent.click(screen.getByRole('button', { name: aba }));
+  const campos = [...screen.getByRole('dialog').querySelectorAll<HTMLInputElement>('input, select, textarea')]
+    // A descrição da ação não tem nome escrito em cima: ela é o cartão "Ação 1".
+    .filter(c => !c.closest('[hidden]') && !c.matches('.acao-descricao'));
+  expect(campos.map(c => c.labels?.[0]?.textContent)).toEqual(nomes);
+});

@@ -100,7 +100,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Quadro({ onAbrirRisco, autor, ids }: { onAbrirRisco?: (id: string) => void; autor?: string; ids?: Set<string> | null }) {
+function Aba({ onAbrirRisco, autor, ids }: { onAbrirRisco?: (id: string) => void; autor?: string; ids?: Set<string> | null }) {
   const tarefas = useTasks();
   const [selecionada, setSelecionada] = useState<string | null>(null);
   return (
@@ -113,29 +113,39 @@ function Quadro({ onAbrirRisco, autor, ids }: { onAbrirRisco?: (id: string) => v
       onAbrirRisco={onAbrirRisco}
       autor={autor}
       idsDoRecorte={ids}
+      recorte={ids ? 'tarefa_sem_dono' : null}
     />
   );
 }
 
 const titulo = () => screen.getByRole('heading', { level: 1 }).textContent;
 const tituloE = (texto: string) => waitFor(() => expect(titulo()).toBe(texto));
-const tabela = () => within(screen.getByRole('table'));
+/** A lista: a mesma no computador e no celular. */
+const lista = () => within(screen.getByRole('region', { name: 'Tarefas' }));
+const nome = (titulo: string) => ({ name: `Editar tarefa: ${titulo}` });
+const naLista = (titulo: string) => lista().queryByRole('button', nome(titulo));
+const pilulas = () => within(screen.getByRole('group', { name: 'Recorte das tarefas' }));
+/** O que não é urgente nasce recolhido. */
+const abrirDepois = () => fireEvent.click(lista().getByRole('button', { name: 'Depois', expanded: false }));
+const agrupar = (por: string) => fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: por } });
 
 async function abrir(onAbrirRisco?: (id: string) => void) {
-  render(<Quadro onAbrirRisco={onAbrirRisco} />);
-  await screen.findByText('Plano de excessos', { selector: '.clamp-2' });
+  render(<Aba onAbrirRisco={onAbrirRisco} />);
+  await screen.findByRole('button', nome('Plano de excessos'));
+}
+
+/** Pelo ⋯ da linha, que por fila é o caminho: a coluna Fila sai. */
+function mover(titulo: string, fila: string) {
+  fireEvent.click(lista().getByRole('button', { name: `Mover tarefa: ${titulo}` }));
+  fireEvent.click(screen.getByRole('menuitem', { name: fila }));
 }
 
 describe('troca de fila pela linha', () => {
   it('grava a fila no servidor e a tarefa passa de seção', async () => {
     await abrir();
-    const seletor = tabela().getByRole('combobox', { name: 'Fila de: Plano de excessos' }) as HTMLSelectElement;
-    expect(seletor.value).toBe('proximo');
-    fireEvent.change(seletor, { target: { value: 'agora' } });
-
-    await waitFor(() => expect(
-      (tabela().getByRole('combobox', { name: 'Fila de: Plano de excessos' }) as HTMLSelectElement).value,
-    ).toBe('agora'));
+    expect(lista().getByRole('group', { name: 'Próximo' }).contains(naLista('Plano de excessos'))).toBe(true);
+    mover('Plano de excessos', 'Agora');
+    await waitFor(() => expect(lista().getByRole('group', { name: 'Agora' }).contains(naLista('Plano de excessos'))).toBe(true));
     const patch = chamadas.find(c => c.metodo === 'PATCH');
     expect(patch?.corpo).toMatchObject({ fila: 'agora' });
     expect(servidor.find(t => t.id === 'a')?.fila).toBe('agora');
@@ -144,12 +154,14 @@ describe('troca de fila pela linha', () => {
   it('com o Agora cheio o servidor recusa (422): a escolha é desfeita e a mensagem dele aparece', async () => {
     recusarFila = true;
     await abrir();
-    const seletor = tabela().getByRole('combobox', { name: 'Fila de: Plano de excessos' }) as HTMLSelectElement;
-    fireEvent.change(seletor, { target: { value: 'agora' } });
+    // Agrupada por pessoa, a fila é um seletor na própria linha.
+    agrupar('responsavel');
+    const seletor = () => lista().getByRole('combobox', { name: 'Fila de: Plano de excessos' }) as HTMLSelectElement;
+    fireEvent.change(seletor(), { target: { value: 'agora' } });
 
     // O aviso fixo na base (role=alert) traz o texto do servidor, sem tradução.
     expect((await screen.findByRole('alert')).textContent).toContain(CHEIO);
-    expect((tabela().getByRole('combobox', { name: 'Fila de: Plano de excessos' }) as HTMLSelectElement).value).toBe('proximo');
+    expect(seletor().value).toBe('proximo');
     // E não tentou de novo: 422 não se resolve repetindo.
     await new Promise(r => setTimeout(r, 50));
     expect(chamadas.filter(c => c.metodo === 'PATCH')).toHaveLength(1);
@@ -157,9 +169,10 @@ describe('troca de fila pela linha', () => {
 
   it('"Declarar dono" grava dono_id pela própria linha', async () => {
     await abrir();
-    fireEvent.change(tabela().getByRole('combobox', { name: 'Declarar dono de: Mitigar ruptura' }), { target: { value: 'p2' } });
+    abrirDepois();
+    fireEvent.change(lista().getByRole('combobox', { name: 'Declarar dono de: Mitigar ruptura' }), { target: { value: 'p2' } });
     await waitFor(() => expect(servidor.find(t => t.id === 'b')?.dono_id).toBe('p2'));
-    await waitFor(() => expect(tabela().queryByRole('combobox', { name: /Declarar dono de: Mitigar/ })).toBeNull());
+    await waitFor(() => expect(lista().queryByRole('combobox', { name: /Declarar dono de: Mitigar/ })).toBeNull());
   });
 });
 
@@ -170,19 +183,19 @@ describe('fila: o que se evita e o que se desfaz', () => {
       ...['x1', 'x2', 'x3', 'x4'].map(id => tarefa({ id, tarefa: `Agora ${id}`, dono_id: 'p1', fila: 'agora', prazo: '2099-01-01' })),
     ];
     await abrir();
-    const seletor = tabela().getByRole('combobox', { name: 'Fila de: Plano de excessos' });
+    agrupar('responsavel');
+    const seletor = lista().getByRole('combobox', { name: 'Fila de: Plano de excessos' });
     const agora = within(seletor).getByRole('option', { name: /Agora/ }) as HTMLOptionElement;
     expect(agora.disabled).toBe(true);
     expect(agora.textContent).toBe('Agora — cheio, 4 de 3');
-    // E o cabeçalho do grupo mostra o número real, não "cheio".
-    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
-    expect((await screen.findAllByLabelText('Agora acima do limite: 4 de 3')).length).toBeGreaterThan(0);
+    // E a faixa do grupo mostra o número real, não "cheio".
+    expect(lista().getByLabelText('Agora acima do limite: 4 de 3')).toBeTruthy();
   });
 
   it('"Tentar novamente" reenvia a troca de fila que falhou', async () => {
     recusarFila = true;
     await abrir();
-    fireEvent.change(tabela().getByRole('combobox', { name: 'Fila de: Plano de excessos' }), { target: { value: 'agora' } });
+    mover('Plano de excessos', 'Agora');
     const alerta = await screen.findByRole('alert');
     recusarFila = false;
     fireEvent.click(within(alerta).getByRole('button', { name: 'Tentar novamente' }));
@@ -193,19 +206,19 @@ describe('fila: o que se evita e o que se desfaz', () => {
   it('concluir oferece desfazer, e desfazer devolve o status de antes', async () => {
     servidor = servidor.map(t => (t.id === 'a' ? { ...t, status: 'Em andamento' } : t));
     await abrir();
-    fireEvent.click(tabela().getByRole('button', { name: 'Concluir tarefa: Plano de excessos' }));
+    fireEvent.click(lista().getByRole('button', { name: 'Concluir tarefa: Plano de excessos' }));
     const aviso = (await screen.findByText('Concluída', { selector: 'strong' })).closest('.undo-snackbar') as HTMLElement;
     await waitFor(() => expect(servidor.find(t => t.id === 'a')?.status).toBe('Concluída'));
     fireEvent.click(within(aviso).getByRole('button', { name: 'Desfazer' }));
     await waitFor(() => expect(servidor.find(t => t.id === 'a')?.status).toBe('Em andamento'));
   });
 
-  it('"+ Nova tarefa" de uma coluna do quadro nasce naquela fila', async () => {
+  it('"+ Nova" de uma coluna do quadro nasce naquela fila', async () => {
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
     await abrir();
     fireEvent.click(screen.getByRole('button', { name: 'Quadro' }));
     const proximo = await screen.findByRole('region', { name: /^Próximo:/ });
-    fireEvent.click(within(proximo).getByRole('button', { name: '+ Nova tarefa' }));
+    fireEvent.click(within(proximo).getByRole('button', { name: 'Nova tarefa em Próximo' }));
     const modal = await screen.findByRole('dialog', { name: 'Nova tarefa' });
     expect((within(modal).getByLabelText('Fila') as HTMLSelectElement).value).toBe('proximo');
   });
@@ -219,14 +232,22 @@ describe('o que a aba afirma', () => {
     expect(document.querySelector('.page-title em')!.textContent).toBe('1 mitigação de risco crítico');
   });
 
-  it('quatro números: Abertas, Atrasadas, Sem dono e Sem prazo — e nada de GUT', async () => {
+  it('os números são as pílulas da barra, e a GUT não volta', async () => {
     await abrir();
-    for (const rotulo of ['Abertas', 'Atrasadas', 'Sem dono', 'Sem prazo']) {
-      expect(screen.getAllByText(rotulo).length).toBeGreaterThan(0);
-    }
+    expect(pilulas().getAllByRole('button').map(b => b.textContent))
+      .toEqual(['Abertas2', 'Atrasadas0', 'Sem dono1', 'Sem prazo1', 'Encerradas0', 'Todas2']);
     expect(screen.queryByText(/GUT/)).toBeNull();
-    expect(screen.queryByRole('button', { name: /Guia GUT/ })).toBeNull();
-    expect(screen.getByText('1 em risco crítico')).toBeTruthy();
+  });
+
+  it('"Depois" abre recolhido, e a faixa diz o que ele esconde', async () => {
+    await abrir();
+    expect(naLista('Mitigar ruptura')).toBeNull();
+    const faixa = lista().getByRole('group', { name: 'Depois' });
+    expect(faixa.textContent).toContain('1 em risco crítico');
+    expect(faixa.textContent).toContain('1 sem dono');
+    expect(faixa.textContent).toContain('1 sem prazo');
+    abrirDepois();
+    expect(naLista('Mitigar ruptura')).toBeTruthy();
   });
 
   it('a Lista abre agrupada por fila, e o agrupamento mora na chave v2', async () => {
@@ -265,15 +286,14 @@ describe('cabeçalho da aba', () => {
     expect(document.querySelector('.page-subtitle')!.textContent).toBe('A única atrasada venceu há 10 dias e é de Hugo Braga.');
   });
 
-  it('na Lista, a contagem e "Recolher todos" moram no cabeçalho da coluna Tarefa', async () => {
+  it('na Lista, a contagem e "Recolher todos" moram na barra', async () => {
     await abrir();
-    const coluna = tabela().getByRole('columnheader', { name: /^Tarefa/ });
-    expect(coluna.getAttribute('abbr')).toBe('Tarefa');
-    expect(within(coluna).getByText(/^2 de 2/)).toBeTruthy();
-    fireEvent.click(within(coluna).getByRole('button', { name: 'Recolher todos' }));
-    expect(tabela().queryByText('Plano de excessos')).toBeNull();
-    fireEvent.click(within(coluna).getByRole('button', { name: 'Abrir todos' }));
-    expect(tabela().getByText('Plano de excessos')).toBeTruthy();
+    expect(screen.getByText('2 de 2')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Recolher todos' }));
+    expect(naLista('Plano de excessos')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir todos' }));
+    expect(naLista('Plano de excessos')).toBeTruthy();
+    expect(naLista('Mitigar ruptura')).toBeTruthy();
   });
 });
 
@@ -282,27 +302,40 @@ describe('recorte que chega de um atalho', () => {
     const [ids, setIds] = useState<Set<string> | null>(new Set(['b']));
     return (
       <RecorteContext.Provider value={ids ? { texto: 'Trabalho sem dono: 1 item', limpar: () => { limpar(); setIds(null); } } : null}>
-        <Quadro autor="João Fernando" ids={ids} />
+        <Aba autor="João Fernando" ids={ids} />
       </RecorteContext.Provider>
     );
   }
 
   it('a Semana não aplica recorte: quem abriria nela cai na Lista recortada, e limpar não troca de vista', async () => {
     render(<Recortada limpar={() => {}} />);
-    await screen.findByText('Mitigar ruptura', { selector: '.clamp-2' });
+    await screen.findByRole('button', nome('Mitigar ruptura'));
     expect(screen.getByRole('button', { name: 'Lista', pressed: true })).toBeTruthy();
-    expect(tabela().queryByText('Plano de excessos')).toBeNull();
+    expect(naLista('Plano de excessos')).toBeNull();
     // A preferência gravada não muda por causa de um atalho.
     expect(localStorage.getItem('riskMatrix.tasks.view.v2')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Limpar recorte' }));
-    expect(await tabela().findByText('Plano de excessos')).toBeTruthy();
+    expect(await screen.findByRole('button', nome('Plano de excessos'))).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Lista', pressed: true })).toBeTruthy();
+  });
+
+  it('chega inteiro, sem o filtro que ficou na aba; o que se filtrar depois vale por cima', async () => {
+    sessionStorage.setItem('riskMatrix.session.tarefas.busca', '"excessos"');
+    sessionStorage.setItem('riskMatrix.session.tarefas.pilula', '"atrasadas"');
+    render(<Recortada limpar={() => {}} />);
+    await screen.findByRole('button', nome('Mitigar ruptura'));
+    expect(pilulas().getByRole('button', { name: /^Todas/, pressed: true }).textContent).toBe('Todas1');
+    fireEvent.click(pilulas().getByRole('button', { name: /^Encerradas/ }));
+    expect(screen.getByText('Nenhuma tarefa com esses filtros')).toBeTruthy();
+    // Sair do recorte devolve a pílula que estava antes dele.
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar recorte' }));
+    expect(pilulas().getByRole('button', { name: /^Atrasadas/, pressed: true })).toBeTruthy();
   });
 
   it('ir para a Semana solta o recorte', async () => {
     const limpar = vi.fn();
     render(<Recortada limpar={limpar} />);
-    await screen.findByText('Mitigar ruptura', { selector: '.clamp-2' });
+    await screen.findByRole('button', nome('Mitigar ruptura'));
     fireEvent.click(screen.getByRole('button', { name: 'Semana' }));
     expect(limpar).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(titulo()).toMatch(/^Sua semana/));
@@ -320,24 +353,73 @@ describe('recortes da aba', () => {
 
   it('abre só nas abertas, com a situação gravada na chave nova', async () => {
     await abrir();
-    expect(screen.getByRole('button', { name: 'Abertas', pressed: true })).toBeTruthy();
-    expect(tabela().queryByText('Relatório entregue')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Todas', pressed: false, description: 'Abertas e encerradas' }));
+    expect(pilulas().getByRole('button', { name: /^Abertas/, pressed: true })).toBeTruthy();
+    expect(lista().queryByRole('group', { name: 'Encerradas' })).toBeNull();
+    fireEvent.click(pilulas().getByRole('button', { name: /^Todas/, description: 'Abertas e encerradas' }));
     // Encerradas abre recolhido: o grupo existe, as linhas não aparecem.
-    expect(await tabela().findByRole('button', { name: /Encerradas/, expanded: false })).toBeTruthy();
-    expect(tabela().queryByText('Relatório entregue')).toBeNull();
+    expect(lista().getByRole('button', { name: 'Encerradas', expanded: false })).toBeTruthy();
+    expect(naLista('Relatório entregue')).toBeNull();
     expect(localStorage.getItem('riskMatrix.tasks.situacao.v1')).toBe('"todas"');
   });
 
-  it('o KPI recorta a lista às linhas que conta, e clicar de novo limpa', async () => {
+  it('a pílula recorta às linhas que conta, e clicar de novo volta às abertas', async () => {
     await abrir();
-    const kpi = screen.getByRole('button', { name: /Atrasadas/, pressed: false });
-    fireEvent.click(kpi);
-    expect(kpi.getAttribute('aria-pressed')).toBe('true');
-    expect(tabela().getByText('Conferir prazo vencido')).toBeTruthy();
-    expect(tabela().queryByText('Plano de excessos')).toBeNull();
-    fireEvent.click(kpi);
-    expect(tabela().getByText('Plano de excessos')).toBeTruthy();
+    const atrasadas = pilulas().getByRole('button', { name: /^Atrasadas/ });
+    expect(atrasadas.textContent).toBe('Atrasadas1');
+    fireEvent.click(atrasadas);
+    // Recortada, nada fica recolhido: "Depois" esconderia o que a pílula achou.
+    expect(naLista('Conferir prazo vencido')).toBeTruthy();
+    expect(naLista('Plano de excessos')).toBeNull();
+    expect(lista().queryByRole('button', { name: 'Depois' })).toBeNull();
+    fireEvent.click(atrasadas);
+    expect(naLista('Plano de excessos')).toBeTruthy();
+    expect(pilulas().getByRole('button', { name: /^Abertas/, pressed: true })).toBeTruthy();
+  });
+
+  it('"Encerradas" mostra as linhas, não um grupo recolhido', async () => {
+    await abrir();
+    fireEvent.click(pilulas().getByRole('button', { name: /^Encerradas/ }));
+    expect(naLista('Relatório entregue')).toBeTruthy();
+  });
+
+  it('"Minhas" é de quem usa o app; sem a ficha, a pílula deixada na sessão volta às abertas', async () => {
+    sessionStorage.setItem('riskMatrix.session.tarefas.pilula', '"minhas"');
+    localStorage.setItem('riskMatrix.tasks.view.v2', '"lista"');
+    render(<Aba autor="João Fernando" />);
+    await screen.findByRole('button', nome('Plano de excessos'));
+    expect(pilulas().getByRole('button', { name: /^Minhas/, pressed: true }).textContent).toBe('Minhas2');
+    expect(naLista('Mitigar ruptura')).toBeNull();
+    cleanup();
+    await abrir();
+    expect(pilulas().getByRole('button', { name: /^Abertas/, pressed: true })).toBeTruthy();
+  });
+
+  it('a busca acha dentro do que estava recolhido, e "Limpar" devolve a lista', async () => {
+    await abrir();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar tarefas' }), { target: { value: 'ruptura' } });
+    expect(await screen.findByRole('button', nome('Mitigar ruptura'))).toBeTruthy();
+    // As outras pílulas passam a contar o que a busca deixou.
+    expect(pilulas().getByRole('button', { name: /^Abertas/ }).textContent).toBe('Abertas1');
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
+    expect(await screen.findByRole('button', nome('Plano de excessos'))).toBeTruthy();
+    expect(naLista('Mitigar ruptura')).toBeNull();
+  });
+
+  it('Prazo ordena crescente, decrescente e volta à ordem de trabalho', async () => {
+    await abrir();
+    agrupar('nenhum');
+    const ordem = () => lista().getAllByRole('button', { name: /^Editar tarefa/ }).map(b => b.textContent);
+    const prazo = () => lista().getByRole('button', { name: 'Ordenar por prazo' });
+    const deTrabalho = ordem();
+    expect(deTrabalho).toEqual(['Plano de excessos', 'Conferir prazo vencido', 'Mitigar ruptura']);
+    fireEvent.click(prazo());
+    expect(ordem()).toEqual(['Conferir prazo vencido', 'Plano de excessos', 'Mitigar ruptura']);
+    fireEvent.click(prazo());
+    expect(ordem()).toEqual(['Plano de excessos', 'Conferir prazo vencido', 'Mitigar ruptura']);
+    expect(prazo().getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(prazo());
+    expect(ordem()).toEqual(deTrabalho);
+    expect(prazo().getAttribute('aria-pressed')).toBe('false');
   });
 });
 
@@ -432,7 +514,8 @@ describe('criação por rascunho', () => {
 describe('modal da mitigação', () => {
   async function abrirMitigacao(onAbrirRisco?: (id: string) => void) {
     await abrir(onAbrirRisco);
-    fireEvent.click(tabela().getByRole('button', { name: 'Editar tarefa: Mitigar ruptura' }));
+    abrirDepois();
+    fireEvent.click(lista().getByRole('button', { name: 'Editar tarefa: Mitigar ruptura' }));
     return screen.findByRole('dialog', { name: 'Mitigação' });
   }
 
@@ -452,36 +535,30 @@ describe('modal da mitigação', () => {
   });
 });
 
-describe('cartão do celular', () => {
-  const cartoes = () => within(document.querySelector('.tarefa-card-list') as HTMLElement);
-
-  it('estado é o glifo do botão, sem pílula de status; o título abre a tarefa', async () => {
+describe('formulário da tarefa', () => {
+  it('chama de Frente o que a lista chama, e avisa que nada foi criado ainda', async () => {
     await abrir();
-    const concluir = cartoes().getByRole('button', { name: 'Concluir tarefa: Plano de excessos' });
-    expect(concluir.getAttribute('data-estado')).toBe('a_fazer');
-    expect(document.querySelector('.tarefa-card [data-badge="neutro"], .tarefa-card [data-badge="ok"]')).toBeNull();
-    // O cartão não é botão: tem select e botões dentro.
-    expect(document.querySelector('.tarefa-card[role="button"]')).toBeNull();
-
-    fireEvent.click(cartoes().getByRole('button', { name: 'Editar tarefa: Plano de excessos' }));
-    const modal = await screen.findByRole('dialog', { name: 'Editar tarefa' });
-    // Um botão cheio só, e é o que termina: salva e fecha.
-    expect(within(modal).getByRole('button', { name: 'Salvar e fechar' }).className).toContain('modal-btn-save');
-    expect(within(modal).getByRole('button', { name: 'Salvar' }).className).not.toContain('modal-btn-save');
+    fireEvent.click(screen.getByRole('button', { name: '+ Nova tarefa' }));
+    const modal = await screen.findByRole('dialog', { name: 'Nova tarefa' });
+    expect(within(modal).getByLabelText('Frente')).toBeTruthy();
+    expect(within(modal).queryByLabelText('Tipo')).toBeNull();
+    expect(within(modal).getByText('Só é criada quando você confirmar')).toBeTruthy();
   });
 
-  it('a mitigação mostra o risco na terceira linha', async () => {
+  it('o nome abre a edição, com um botão cheio só: o que salva e fecha', async () => {
     await abrir();
-    const cartao = document.querySelector('.tarefa-card[data-tarefa-id="b"]') as HTMLElement;
-    expect(cartao.querySelector('.tarefa-card-risco .vinculo-chip')).not.toBeNull();
-    expect(within(cartao).getByRole('combobox', { name: 'Declarar dono de: Mitigar ruptura' })).toBeTruthy();
+    fireEvent.click(lista().getByRole('button', nome('Plano de excessos')));
+    const modal = await screen.findByRole('dialog', { name: 'Editar tarefa' });
+    expect(within(modal).getByRole('button', { name: 'Salvar e fechar' }).className).toContain('modal-btn-save');
+    expect(within(modal).getByRole('button', { name: 'Salvar' }).className).not.toContain('modal-btn-save');
   });
 });
 
 describe('Fase 3 — aviso, frente e Escolher 3', () => {
   it('concluir a última mitigação aberta avisa que o risco fica pronto para fechar', async () => {
     await abrir();
-    fireEvent.click(tabela().getByRole('button', { name: /^Concluir .*Mitigar ruptura$/ }));
+    abrirDepois();
+    fireEvent.click(lista().getByRole('button', { name: /^Concluir .*Mitigar ruptura$/ }));
     expect(await screen.findByText('Era a última aberta: “Ruptura” fica pronto para fechar na aba Riscos.')).toBeTruthy();
   });
 
@@ -493,11 +570,11 @@ describe('Fase 3 — aviso, frente e Escolher 3', () => {
       tarefa({ id: 'c3', tarefa: 'Cotação C', tipo: 'Compras', dono_id: 'p2', prazo: '2099-01-01' }),
     ];
     await abrir();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'frente' } });
-    // Um grupo só, com a grafia da maioria; na tabela e nos cartões do celular.
-    const grupos = await screen.findAllByRole('button', { name: /compras/i, expanded: true });
-    expect(grupos.map(b => b.textContent)).toEqual(['▾Compras', '▾Compras']);
-    expect(screen.getAllByText('Sem frente').length).toBeGreaterThan(0);
+    agrupar('frente');
+    // Um grupo só, com a grafia da maioria.
+    const grupos = lista().getAllByRole('button', { name: /compras/i, expanded: true });
+    expect(grupos.map(b => b.textContent)).toEqual(['▾Compras']);
+    expect(lista().getByRole('group', { name: 'Sem frente' })).toBeTruthy();
   });
 
   it('acima do limite, "Escolher 3" mantém três no Agora e passa o resto para Próximo', async () => {
@@ -506,9 +583,8 @@ describe('Fase 3 — aviso, frente e Escolher 3', () => {
       ...['x1', 'x2', 'x3', 'x4', 'x5'].map(id => tarefa({ id, tarefa: `Agora ${id}`, dono_id: 'p1', fila: 'agora', prazo: '2099-01-01' })),
     ];
     await abrir();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
-    const [botao] = await screen.findAllByRole('button', { name: 'Escolher as 3 tarefas do Agora de João Fernando' });
-    fireEvent.click(botao);
+    // Por fila, a faixa do Agora diz quem passou; o nome leva à escolha.
+    fireEvent.click(lista().getByRole('button', { name: 'Escolher as 3 tarefas do Agora de João, que tem 5' }));
     const modal = await screen.findByRole('dialog', { name: 'Agora de João Fernando' });
     const caixas = within(modal).getAllByRole('checkbox') as HTMLInputElement[];
     expect(caixas).toHaveLength(5);
@@ -528,8 +604,9 @@ describe('Fase 3 — aviso, frente e Escolher 3', () => {
       ...['x1', 'x2', 'x3'].map(id => tarefa({ id, tarefa: `Agora ${id}`, dono_id: 'p1', fila: 'agora', prazo: '2099-01-01' })),
     ];
     await abrir();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
-    await screen.findAllByLabelText('Agora cheio: 3 de 3');
+    expect(screen.queryByRole('button', { name: /^Escolher as 3/ })).toBeNull();
+    agrupar('responsavel');
+    expect(lista().getByLabelText('Agora cheio: 3 de 3')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Escolher as 3/ })).toBeNull();
   });
 });
@@ -551,19 +628,41 @@ describe('Minha semana', () => {
     ];
   });
 
-  it('é o padrão de quem tem ficha: só o que é dela, em três seções, sem KPIs', async () => {
-    render(<Quadro autor="joao fernando" />);
+  it('é o padrão de quem tem ficha: só o que é dela, em seções, sem barra de recorte', async () => {
+    render(<Aba autor="joao fernando" />);
     await tituloE('Sua semana: 3 tarefas, 1 atrasada');
     expect(document.querySelector('.page-title em')!.textContent).toBe('1 atrasada');
-    const tab = tabela();
+    const tab = lista();
     for (const secao of ['Agora', 'Atrasadas', 'Vence em 7 dias']) {
       expect(tab.getByRole('button', { name: secao, expanded: true })).toBeTruthy();
     }
     expect(tab.queryByText('Do Hugo')).toBeNull();
     // Próximo com prazo longe não é da semana.
     expect(tab.queryByText('Plano de excessos')).toBeNull();
-    expect(screen.queryByText('Sem prazo')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Recorte das tarefas' })).toBeNull();
     expect((screen.getByRole('button', { name: 'Semana' })).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('"Sem prazo" fecha a semana, fora da conta: abre sozinha se for curta, e depois vale o clique', async () => {
+    const semData = (n: number) => Array.from({ length: n }, (_, i) => tarefa({ id: `z${i}`, tarefa: `Sem data ${i}`, dono_id: 'p1' }));
+    servidor = [...servidor, ...semData(5)];
+    render(<Aba autor="João Fernando" />);
+    await tituloE('Sua semana: 3 tarefas, 1 atrasada');
+    expect(lista().getAllByRole('group').at(-1)!.getAttribute('aria-label')).toBe('Sem prazo');
+    expect(naLista('Sem data 0')).toBeTruthy();
+    // Nasce sem data só o que já existe: por ali não se cria.
+    expect(lista().queryByRole('button', { name: 'Nova tarefa em Sem prazo' })).toBeNull();
+    cleanup();
+    servidor = [...servidor, tarefa({ id: 'z5', tarefa: 'Sem data 5', dono_id: 'p1' })];
+    render(<Aba autor="João Fernando" />);
+    await tituloE('Sua semana: 3 tarefas, 1 atrasada');
+    expect(naLista('Sem data 0')).toBeNull();
+    fireEvent.click(lista().getByRole('button', { name: 'Sem prazo', expanded: false }));
+    expect(naLista('Sem data 0')).toBeTruthy();
+    cleanup();
+    render(<Aba autor="João Fernando" />);
+    await tituloE('Sua semana: 3 tarefas, 1 atrasada');
+    expect(naLista('Sem data 0')).toBeTruthy();
   });
 
   it('sem ficha não há Semana: abre na Lista e nem oferece', async () => {
@@ -574,18 +673,18 @@ describe('Minha semana', () => {
   it('quem tinha escolhido Quadro na v1 continua no Quadro', async () => {
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
     localStorage.setItem('riskMatrix.tasks.view.v1', '"kanban"');
-    render(<Quadro autor="João Fernando" />);
+    render(<Aba autor="João Fernando" />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Quadro' }).getAttribute('aria-pressed')).toBe('true'));
   });
 
   it('"lista" na v1 não conta como escolha: quem tem ficha abre na Semana', async () => {
     localStorage.setItem('riskMatrix.tasks.view.v1', '"lista"');
-    render(<Quadro autor="João Fernando" />);
+    render(<Aba autor="João Fernando" />);
     await tituloE('Sua semana: 3 tarefas, 1 atrasada');
   });
 
   it('Planilha: a escolha fica gravada e a grade abre com as tarefas', async () => {
-    render(<Quadro autor="João Fernando" />);
+    render(<Aba autor="João Fernando" />);
     await tituloE('Sua semana: 3 tarefas, 1 atrasada');
     fireEvent.click(screen.getByRole('button', { name: 'Planilha' }));
     expect(localStorage.getItem('riskMatrix.tasks.view.v2')).toBe('"planilha"');
@@ -596,22 +695,22 @@ describe('Minha semana', () => {
   });
 
   it('quem escolhe Lista fica na Lista', async () => {
-    render(<Quadro autor="João Fernando" />);
+    render(<Aba autor="João Fernando" />);
     await tituloE('Sua semana: 3 tarefas, 1 atrasada');
     fireEvent.click(screen.getByRole('button', { name: 'Lista' }));
     expect(localStorage.getItem('riskMatrix.tasks.view.v2')).toBe('"lista"');
     cleanup();
-    render(<Quadro autor="João Fernando" />);
-    await screen.findByText('Plano de excessos', { selector: '.clamp-2' });
+    render(<Aba autor="João Fernando" />);
+    await screen.findByRole('button', nome('Plano de excessos'));
     expect(screen.getByRole('button', { name: 'Lista' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('cria no Agora da semana com o dono e a fila da seção', async () => {
     servidor = servidor.filter(t => t.id !== 's1');
-    render(<Quadro autor="João Fernando" />);
+    render(<Aba autor="João Fernando" />);
     await waitFor(() => expect(titulo()).toMatch(/^Sua semana/));
-    fireEvent.click(tabela().getByRole('button', { name: 'Nova tarefa em Agora' }));
-    const form = tabela().getByRole('form', { name: 'Nova tarefa em Agora' });
+    fireEvent.click(lista().getByRole('button', { name: 'Nova tarefa em Agora' }));
+    const form = lista().getByRole('form', { name: 'Nova tarefa em Agora' });
     fireEvent.change(within(form).getByLabelText('Título da nova tarefa'), { target: { value: 'Ligar para o fornecedor' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Hoje' }));
     fireEvent.submit(form);
@@ -625,8 +724,8 @@ describe('Minha semana', () => {
 describe('criação em linha', () => {
   it('no grupo da fila: título, prazo por atalho, dono escolhido e Enter', async () => {
     await abrir();
-    fireEvent.click(tabela().getByRole('button', { name: 'Nova tarefa em Próximo' }));
-    const form = tabela().getByRole('form', { name: 'Nova tarefa em Próximo' });
+    fireEvent.click(lista().getByRole('button', { name: 'Nova tarefa em Próximo' }));
+    const form = lista().getByRole('form', { name: 'Nova tarefa em Próximo' });
     fireEvent.change(within(form).getByLabelText('Título da nova tarefa'), { target: { value: 'Revisar parâmetros' } });
     fireEvent.click(within(form).getByRole('button', { name: '+7 dias' }));
     fireEvent.change(within(form).getByRole('combobox', { name: 'Dono' }), { target: { value: 'p2' } });
@@ -641,8 +740,8 @@ describe('criação em linha', () => {
 
   it('sem prazo não cria: diz o que falta', async () => {
     await abrir();
-    fireEvent.click(tabela().getByRole('button', { name: 'Nova tarefa em Próximo' }));
-    const form = tabela().getByRole('form', { name: 'Nova tarefa em Próximo' });
+    fireEvent.click(lista().getByRole('button', { name: 'Nova tarefa em Próximo' }));
+    const form = lista().getByRole('form', { name: 'Nova tarefa em Próximo' });
     fireEvent.change(within(form).getByLabelText('Título da nova tarefa'), { target: { value: 'Sem data' } });
     fireEvent.submit(form);
     expect(within(form).getByRole('alert').textContent).toBe('Escolha o prazo.');
@@ -651,8 +750,8 @@ describe('criação em linha', () => {
 
   it('o grupo Sem dono não oferece criação', async () => {
     await abrir();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
-    await screen.findAllByRole('button', { name: 'Nova tarefa em João Fernando' });
+    agrupar('responsavel');
+    expect(lista().getByRole('button', { name: 'Nova tarefa em João Fernando' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Nova tarefa em Sem dono' })).toBeNull();
   });
 });
@@ -664,9 +763,9 @@ describe('check-in de prazo e tempo parado', () => {
       tarefa({ id: 's2', tarefa: 'Relatório vencido', dono_id: 'p1', fila: 'depois', prazo: diasDaqui(-5) }),
       tarefa({ id: 's5', tarefa: 'Sem data ainda', dono_id: 'p1', fila: 'proximo', prazo: null }),
     ];
-    render(<Quadro autor="João Fernando" />);
+    render(<Aba autor="João Fernando" />);
     const faixa = await screen.findByRole('note');
-    expect(faixa.textContent).toContain('1 tarefa atrasada e 1 sem data');
+    expect(faixa.textContent).toContain('1 tarefa atrasada e 1 sem prazo');
     fireEvent.click(within(faixa).getByRole('button', { name: 'Fazer o check-in' }));
     const modal = await screen.findByRole('dialog', { name: 'Check-in de João Fernando' });
     expect(within(modal).getByText('Relatório vencido')).toBeTruthy();
@@ -682,21 +781,21 @@ describe('check-in de prazo e tempo parado', () => {
   it('na Lista por responsável, o grupo da pessoa oferece o check-in com a contagem', async () => {
     servidor = [...servidor, tarefa({ id: 's5', tarefa: 'Sem data', dono_id: 'p2', prazo: null })];
     await abrir();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Agrupar a lista' }), { target: { value: 'responsavel' } });
-    expect((await screen.findAllByRole('button', { name: 'Check-in de prazo de Hugo Braga: 1 tarefa' })).length).toBeGreaterThan(0);
+    agrupar('responsavel');
+    expect(lista().getByRole('button', { name: 'Check-in de prazo de Hugo Braga: 1 tarefa' })).toBeTruthy();
   });
 
   it('parada no Agora há mais de uma semana mostra há quantos dias', async () => {
     const velho = new Date(Date.now() - 12 * 86_400_000).toISOString();
     servidor = [...servidor, tarefa({ id: 'pa', tarefa: 'Parada', dono_id: 'p1', fila: 'agora', prazo: '2099-01-01', fila_desde: velho })];
     await abrir();
-    expect(tabela().getByText('há 12 dias no Agora')).toBeTruthy();
+    expect(lista().getByText('há 12 dias no Agora')).toBeTruthy();
   });
 });
 
 describe('seleção múltipla', () => {
   const marcar = (titulo: string, shiftKey = false) =>
-    fireEvent.click(tabela().getByRole('checkbox', { name: `Marcar tarefa: ${titulo}` }), { shiftKey });
+    fireEvent.click(lista().getByRole('checkbox', { name: `Marcar tarefa: ${titulo}` }), { shiftKey });
 
   async function selecionando() {
     servidor = [
@@ -704,6 +803,7 @@ describe('seleção múltipla', () => {
       tarefa({ id: 'c', tarefa: 'Inventário', dono_id: 'p2', fila: 'depois', prazo: '2099-01-01' }),
     ];
     await abrir();
+    abrirDepois();
     fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }));
     return screen.getByRole('region', { name: 'Ações nas tarefas marcadas' });
   }
@@ -721,7 +821,7 @@ describe('seleção múltipla', () => {
     expect(servidor.find(t => t.id === 'a')?.fila).toBe('depois');
     expect(chamadas.some(c => c.metodo === 'PATCH')).toBe(false);
     // Depois do lote, nada fica marcado.
-    expect((tabela().getByRole('checkbox', { name: 'Marcar tarefa: Inventário' }) as HTMLInputElement).checked).toBe(false);
+    expect((lista().getByRole('checkbox', { name: 'Marcar tarefa: Inventário' }) as HTMLInputElement).checked).toBe(false);
   });
 
   it('Agora sem dono vem desabilitado com o motivo', async () => {
@@ -739,7 +839,7 @@ describe('seleção múltipla', () => {
     fireEvent.change(within(barra).getByRole('combobox', { name: 'Mover as marcadas para a fila' }), { target: { value: 'agora' } });
     expect((await within(barra).findByRole('alert')).textContent).toContain('ficaria com 4 de 3');
     expect(servidor.find(t => t.id === 'c')?.fila).toBe('depois');
-    expect((tabela().getByRole('checkbox', { name: 'Marcar tarefa: Inventário' }) as HTMLInputElement).checked).toBe(true);
+    expect((lista().getByRole('checkbox', { name: 'Marcar tarefa: Inventário' }) as HTMLInputElement).checked).toBe(true);
   });
 
   it('concluir pede confirmação e avisa quando há mitigação', async () => {
@@ -754,15 +854,15 @@ describe('seleção múltipla', () => {
 
   it('Shift marca o intervalo, o clique na linha marca em vez de abrir, e Esc sai', async () => {
     await selecionando();
-    const ordem = tabela().getAllByRole('checkbox').map(c => c.getAttribute('aria-label'));
+    const ordem = lista().getAllByRole('checkbox').map(c => c.getAttribute('aria-label'));
     marcar(ordem[0]!.replace('Marcar tarefa: ', ''));
     marcar(ordem[2]!.replace('Marcar tarefa: ', ''), true);
-    expect(tabela().getAllByRole('checkbox').every(c => (c as HTMLInputElement).checked)).toBe(true);
-    fireEvent.click(tabela().getByText('Inventário', { selector: '.clamp-2' }).closest('tr')!.querySelector('td:nth-child(3)')!);
+    expect(lista().getAllByRole('checkbox').every(c => (c as HTMLInputElement).checked)).toBe(true);
+    fireEvent.click(naLista('Inventário')!.closest('.rol-linha')!.querySelector('.tf-prazo')!);
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Ações nas tarefas marcadas' })).toBeNull();
-    expect(tabela().queryAllByRole('checkbox')).toHaveLength(0);
+    expect(lista().queryAllByRole('checkbox')).toHaveLength(0);
   });
 });
 
@@ -770,7 +870,8 @@ describe('quem aguarda e origem', () => {
   it('a linha diz quem aguarda', async () => {
     servidor = [...servidor, tarefa({ id: 'w', tarefa: 'Planilha de volumes', dono_id: 'p1', prazo: '2099-01-01', quem_aguarda: 'Graziela' })];
     await abrir();
-    expect(tabela().getByTitle('Quem aguarda: Graziela')).toBeTruthy();
+    abrirDepois();
+    expect(lista().getByTitle('Quem aguarda: Graziela')).toBeTruthy();
   });
 
   it('Observações com rótulo: prévia por tarefa e preenchimento só depois de confirmar', async () => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { andarNoMenu, itensDoMenu } from './teclasDeMenu';
 
 export interface AcaoOcasional {
   rotulo: string;
@@ -28,11 +29,9 @@ export function MenuAcoes({ rotulo = 'Mais ações', acoes, ocupado }: AcoesOcas
   const gatilho = useRef<HTMLButtonElement>(null);
   const painel = useRef<HTMLDivElement>(null);
 
-  const itens = () => [...(painel.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])];
-
   useEffect(() => {
     if (!aberto) return;
-    itens()[0]?.focus();
+    itensDoMenu(painel.current)[0]?.focus();
     const fora = (e: PointerEvent) => { if (!caixa.current?.contains(e.target as Node)) setAberto(false); };
     document.addEventListener('pointerdown', fora);
     return () => document.removeEventListener('pointerdown', fora);
@@ -46,16 +45,7 @@ export function MenuAcoes({ rotulo = 'Mais ações', acoes, ocupado }: AcoesOcas
   function aoTeclar(e: KeyboardEvent) {
     if (e.key === 'Escape') { e.stopPropagation(); fechar(); return; }
     if (e.key === 'Tab') { setAberto(false); return; }
-    const lista = itens();
-    const atual = lista.indexOf(document.activeElement as HTMLButtonElement);
-    const destino = e.key === 'ArrowDown' ? (atual + 1) % lista.length
-      : e.key === 'ArrowUp' ? (atual - 1 + lista.length) % lista.length
-        : e.key === 'Home' ? 0
-          : e.key === 'End' ? lista.length - 1
-            : null;
-    if (destino === null) return;
-    e.preventDefault();
-    lista[destino]?.focus();
+    andarNoMenu(e, painel.current);
   }
 
   if (acoes.length === 0) return null;

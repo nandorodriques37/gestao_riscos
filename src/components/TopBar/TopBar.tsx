@@ -2,6 +2,7 @@ import type { Tab } from '../../types';
 import type { ThemePref } from '../../lib/uiPrefs';
 import type { EstadoSync } from '../../lib/sincronizacao';
 import { gruposCom, grupoDe } from '../NavRail/secoes';
+import { LugarDasAcoes } from '../common/AcoesNoTopo';
 import { Marca } from '../common/Marca';
 import { SeletorTema } from '../common/SeletorTema';
 
@@ -74,6 +75,8 @@ export function TopBar({
             <span>{sync.label.toLowerCase()}</span>
           </div>
         </div>
+
+        <LugarDasAcoes />
 
         <div className="header-aside">
           {onAbrirPaleta && (

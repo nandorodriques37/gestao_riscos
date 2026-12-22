@@ -116,6 +116,16 @@ describe('um topo só para todas as abas', () => {
     expect(fora).toEqual([]);
   });
 
+  it('no celular o "Cancelar" do formulário sai: quem fecha é o ×', () => {
+    const rodapes = Object.entries(telas).filter(([, tsx]) => tsx.includes('modal-footer-actions') && tsx.includes('>Cancelar</button>'));
+    const sem = rodapes
+      .filter(([, tsx]) => [...tsx.matchAll(/<button[^\n]*>Cancelar<\/button>/g)].some(b => !b[0].includes('modal-cancelar')))
+      .map(([caminho]) => caminho.split('/').pop());
+    expect(rodapes.length).toBeGreaterThan(0);
+    expect(sem).toEqual([]);
+    expect(regras.filter(r => r.seletor === '.modal-cancelar' && /display:\s*none/.test(r.corpo))).toHaveLength(1);
+  });
+
   it('no celular o "⋯" aparece mesmo quando a ação é uma só', () => {
     // Quantas classes, atributos e estados o seletor pesa; `:where()` não pesa.
     const peso = (s: string) => (s.replace(/:where\([^)]*\)/g, '').match(/[.[]|(?<!:):(?!:)/g) ?? []).length;
@@ -245,5 +255,49 @@ describe('o número se lê sobre o próprio fundo', () => {
     const ativo = ler(corpoDe(".nav-rail .rail-item[data-ativo='true'] .rail-item-count:not([data-alarme])"), 'color') ?? parado;
     expect(contraste(cor(parado, tema), cor('--rail-bg', tema)), 'parado').toBeGreaterThanOrEqual(4.5);
     expect(contraste(cor(ativo, tema), cor('--rail-ativo', tema)), 'ativo').toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('o que está por cima é mais claro que o fundo', () => {
+  // No escuro o botão escolhido era mais fundo que o trilho, e o card do Quadro
+  // mais fundo que a coluna: o olho lia o escolhido como desligado.
+  it.each(TEMAS)('o segmento escolhido sobre o trilho e o cartão sobre a coluna, no %s', (_nome, tema) => {
+    expect(lum(cor('--segmento-ativo', tema))).toBeGreaterThan(lum(cor('--trilho', tema)));
+    expect(lum(cor('--surface-1', tema))).toBeGreaterThan(lum(cor('--poco', tema)));
+  });
+
+  it('todo controle segmentado marca o escolhido do mesmo jeito', () => {
+    for (const s of ['.filter-pill.active', '.view-toggle button.active', '.density-toggle button.active', ".seletor-tema-opcao[aria-checked='true']"]) {
+      expect(ler(corpoDe(s), 'background'), s).toBe('--segmento-ativo');
+    }
+    expect(ler(corpoDe('.kanban-column'), 'background')).toBe('--poco');
+  });
+
+  it.each(TEMAS)('o texto continua legível nesses planos, no %s', (_nome, tema) => {
+    const pares = [
+      ['--ink-1', '--segmento-ativo'], ['--ink-2', '--trilho'], ['--ink-3', '--trilho'], ['--ink-2', '--poco'], ['--ink-3', '--poco'],
+      ['--alerta-texto', '--poco'], ['--alerta-texto', '--alerta-fundo'], ['--ink-1', '--faltam-fundo'], ['--ink-3', '--faltam-fundo'],
+      ['--rail-bg', '--acao-no-topo'], ['--rail-ink-3', '--rail-bg'], ['--rail-alarme-ink', '--rail-bg'],
+    ];
+    for (const [tinta, plano] of pares) expect(contraste(cor(tinta, tema), cor(plano, tema)), `${tinta} sobre ${plano}`).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(cor('--sync-ok-no-topo', tema), cor('--rail-bg', tema)), 'ponto de gravado').toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('o campo ativo não cobre o próprio nome', () => {
+  // O rótulo mora a 4px do campo: anel com vão, ou um segundo anel por fora, passa por cima dele.
+  it('o anel do campo encosta na borda', () => {
+    const doCampo = regras.filter(r => /^:is\(input.*textarea\):focus-visible$/.test(r.seletor));
+    expect(doCampo).toHaveLength(1);
+    expect(doCampo[0].corpo).toMatch(/outline-offset:\s*-1px/);
+  });
+
+  it('campo nenhum desenha um segundo anel', () => {
+    const fora = regras.filter(r => /:focus/.test(r.seletor) && /box-shadow:\s*0 0 0/.test(r.corpo)).map(r => `${r.folha}: ${r.seletor}`);
+    expect(fora).toEqual([]);
+  });
+
+  it('o rótulo tem a linha dele, para o respiro de baixo valer', () => {
+    expect(corpoDe('.modal-field-label')).toMatch(/display:\s*block/);
   });
 });

@@ -383,6 +383,7 @@
   font-weight: var(--fw-bold);
 }
 
+/* O marcador leva a cor da camada, a mesma da aba lá dentro. */
 .nav-bottom-item[data-ativo='true']::before {
   content: '';
   position: absolute;
@@ -392,8 +393,12 @@
   width: 24px;
   height: 4px;
   border-radius: var(--r-full);
-  background: var(--brand-core);
+  background: var(--marcador, var(--brand-core));
 }
+
+.nav-bottom-item[data-destino='iniciativas'] { --marcador: var(--camada-iniciativa); }
+.nav-bottom-item[data-destino='registro'] { --marcador: var(--camada-risco); }
+.nav-bottom-item[data-destino='tarefas'] { --marcador: var(--camada-trabalho); }
 
 /* Fila de triagem: selo sobre o "Mais", que é onde a seção mora. */
 .nav-bottom-count {
@@ -486,7 +491,28 @@
   font-weight: var(--fw-semibold);
 }
 
-/* Autor e tema: os dois moradores do header que não cabem no celular. */
+/* A busca geral: no computador é o campo do header e o Ctrl+K. */
+.nav-sheet-busca {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex: none;
+  min-height: 48px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--bg-surface);
+  color: var(--ink-3);
+  font-size: var(--fs-lg);
+  text-align: left;
+}
+
+.nav-sheet-busca svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Autor e tema: os dois outros moradores do header que não cabem no celular. */
 .nav-sheet-pe {
   display: flex;
   align-items: center;
@@ -536,8 +562,9 @@
     display: flex;
   }
 
-  /* No celular o header é a barra petróleo do rail: glifo à esquerda, o nome
-     da seção no centro, o estado de sincronização à direita. */
+  /* No celular o header é a barra petróleo do rail e responde três coisas: em
+     que aba estou, se gravou e o que esta aba faz (os botões sobem da página
+     por `AcoesNoTopo`). A busca, o autor e o tema moram na folha "Mais". */
   .app-header {
     background: var(--rail-bg);
     color: var(--rail-ink);
@@ -545,11 +572,23 @@
 
   .app-header-inner {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: var(--sp-3);
+    grid-template: 'marca secao acoes' auto 'marca estado acoes' auto / auto minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 0 var(--sp-3);
+  }
+
+  .app-header .brand {
+    grid-area: marca;
+  }
+
+  .brand-copy,
+  .header-data,
+  .header-aside {
+    display: none;
   }
 
   .header-secao {
+    grid-area: secao;
     display: block;
     min-width: 0;
     overflow: hidden;
@@ -558,29 +597,83 @@
     font-family: var(--font-display);
     font-size: var(--fs-lg);
     font-weight: var(--fw-bold);
+    line-height: 1.2;
     color: var(--rail-ink);
   }
 
   .header-route {
-    display: flex;
-    justify-self: end;
+    grid-area: estado;
+  }
+
+  .sync-status,
+  .sync-status[data-state='saving'] {
+    gap: 6px;
+    font-size: var(--fs-xs);
+    line-height: 1.3;
     color: var(--rail-ink-3);
   }
 
-  .header-data,
-  .sync-status span {
-    display: none;
-  }
-
-  .header-aside {
-    display: none;
-  }
-
-  .sync-status .sync-dot {
-    background: var(--rail-ink-3);
+  .sync-status[data-state='error'] {
+    color: var(--rail-alarme-ink);
   }
 
   .sync-status[data-state='idle'] .sync-dot {
-    background: var(--camada-objetivo);
+    background: var(--sync-ok-no-topo);
+  }
+
+  .sync-status[data-state='error'] .sync-dot {
+    background: var(--rail-alarme-ink);
+  }
+
+  /* Altura fixa: sem ela o nome da aba andava 2px entre a que tem botão e a
+     que não tem. O menu "⋯" se prende a esta caixa, na borda da tela: preso ao
+     "⋯", o item mais longo (290px) saía pela esquerda. */
+  .header-acoes {
+    grid-area: acoes;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    min-height: 44px;
+  }
+
+  .header-acoes > .btn-navy {
+    position: relative;
+    min-height: 36px;
+    padding: 0 var(--sp-3);
+    border: 0;
+    background: var(--acao-no-topo);
+    color: var(--rail-bg);
+  }
+
+  .header-acoes > .btn-navy:hover:not(:disabled) {
+    background: var(--acao-no-topo);
+  }
+
+  /* O botão tem 36px na barra de 56; o alvo do toque continua com 44. */
+  .header-acoes > .btn-navy::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+
+  .header-acoes .btn-resto {
+    display: none;
+  }
+
+  .header-acoes .btn-ghost,
+  .header-acoes .btn-ghost:hover:not(:disabled) {
+    padding-inline: var(--sp-3);
+    border: 0;
+    background: transparent;
+    color: var(--rail-ink);
+  }
+
+  .app-header :focus-visible {
+    outline-color: var(--rail-ink);
+  }
+
+  .header-acoes .menu-acoes-painel :focus-visible {
+    outline-color: var(--focus);
   }
 }

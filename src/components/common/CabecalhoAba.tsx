@@ -1,6 +1,7 @@
 import { useContext, type ReactNode } from 'react';
 import type { Tab } from '../../types';
 import { kickerDe } from '../NavRail/secoes';
+import { AcoesNoTopo } from './AcoesNoTopo';
 import { MenuAcoes, type AcoesOcasionais } from './MenuAcoes';
 import { RecorteContext } from './recorte';
 
@@ -28,10 +29,17 @@ interface CabecalhoAbaProps<V extends string> {
   faixa?: ReactNode;
 }
 
+/** "+ Nova tarefa" → "+ Nova" e "tarefa": na barra do topo só o começo cabe. */
+function partesDoRotulo(rotulo: string): [string, string] {
+  const [mais, verbo, ...resto] = rotulo.split(' ');
+  return [`${mais} ${verbo}`, resto.join(' ')];
+}
+
 /**
  * O topo de toda aba: grupo e aba, título, subtítulo e, à direita dele, troca
  * de vista, ação ocasional e botão principal — nesta ordem, na mesma altura.
  * Logo abaixo cabe UMA coisa: a faixa "Comece por aqui" ou o aviso do recorte.
+ * No celular a ação ocasional e o botão principal sobem para a barra do topo.
  *
  * Nenhuma aba monta o cabeçalho à mão. Quando cada uma montava o seu, a troca
  * de vista aparecia em sete alturas e a faixa, em seis (4.059px em Iniciativas).
@@ -41,6 +49,7 @@ export function CabecalhoAba<V extends string>({
 }: CabecalhoAbaProps<V>) {
   const recorte = useContext(RecorteContext);
   const temOcasional = ocasionais !== undefined && ocasionais.acoes.length > 0;
+  const [verbo, resto] = partesDoRotulo(principal?.rotulo ?? '');
 
   return (
     <>
@@ -68,17 +77,17 @@ export function CabecalhoAba<V extends string>({
                 </div>
               )}
               {(temOcasional || principal) && (
-                <div className="page-botoes">
+                <AcoesNoTopo className="page-botoes">
                   {temOcasional && <MenuAcoes {...ocasionais} />}
                   {principal && (
                     <button
-                      type="button" className="btn btn-navy"
+                      type="button" className="btn btn-navy" aria-label={principal.rotulo}
                       onClick={principal.onClick} disabled={principal.desabilitado} title={principal.ajuda}
                     >
-                      {principal.rotulo}
+                      <span>{verbo} <span className="btn-resto">{resto}</span></span>
                     </button>
                   )}
-                </div>
+                </AcoesNoTopo>
               )}
             </div>
           )}

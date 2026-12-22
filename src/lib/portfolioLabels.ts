@@ -175,6 +175,12 @@ export function formatarData(iso: string | null | undefined): string {
   return d ? `${d}/${m}/${a.slice(2)}` : iso;
 }
 
+/** "18/12", e com o ano só quando não é o corrente: "04/01/27". */
+export function dataCurta(iso: string, hoje: string): string {
+  const data = formatarData(iso);
+  return iso.slice(0, 4) === hoje.slice(0, 4) ? data.slice(0, 5) : data;
+}
+
 /** 'YYYY-MM-DD' → 'DD/MM/AAAA', para quando a linha tem espaço. */
 export function formatarDataLonga(iso: string | null | undefined): string {
   if (!iso) return '—';

@@ -60,7 +60,7 @@ export function ConverterObsModal({ previa, onConfirmar, onClose }: ConverterObs
             <button type="button" className="btn modal-btn-save" onClick={onClose}>Fechar</button>
           ) : (
             <>
-              <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>
+              <button type="button" className="btn btn-ghost modal-cancelar" onClick={onClose}>Cancelar</button>
               <button
                 type="button"
                 className="btn modal-btn-save"

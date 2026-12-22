@@ -79,7 +79,7 @@ export function KrModal({ kr, objetivoNome, rotulo, onSalvar, onExcluir, onClose
               <button className="btn modal-btn-delete" disabled={salvando} onClick={onExcluir}>Excluir KR</button>
             )}
             <div className="modal-footer-actions">
-              <button className="btn btn-ghost" onClick={fechar}>Cancelar</button>
+              <button className="btn btn-ghost modal-cancelar" onClick={fechar}>Cancelar</button>
               <button className="btn modal-btn-save" onClick={() => { void salvar(); }} disabled={!podeSalvar}>
                 {salvando ? 'Salvando…' : 'Salvar'}
               </button>

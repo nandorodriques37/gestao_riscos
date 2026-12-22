@@ -73,13 +73,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--sp-1);
+  gap: var(--sp-2);
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
 }
 
+/* O número vem ao lado do nome, sem fundo, como nas pílulas das outras listas. */
 .notas-recorte .view-toggle-count {
-  margin-left: 0;
+  font-size: var(--fs-2xs);
   font-weight: var(--fw-bold);
 }
 
@@ -725,8 +726,15 @@
     font-size: var(--fs-2xl);
   }
 
+  /* Encolhe e quebra: rígida, a 360px ela empurrava "Excluir" para fora da
+     tela. Sem o ícone, que repete a palavra, cabe numa linha. */
   .nota-cab-acoes {
+    flex-shrink: 1;
     margin-top: 0;
+  }
+
+  .nota-acao svg {
+    display: none;
   }
 
   /* Atalho de teclado não serve a quem digita no vidro. */

@@ -1,72 +1,10 @@
 /* ============================================================================
    Fila de execução — Agora · Próximo · Depois.
 
-   Controles da aba Tarefas que substituem a nota GUT: o seletor de fila na
-   linha, a etiqueta do cartão, "Declarar dono", as vagas do Agora no cabeçalho
-   do grupo e o aviso de campo do formulário de criação.
-
-   Só tokens. Cor aqui é estado: azul marca o que é para fazer agora (estrutura
-   e foco), coral fica de fora — quem avisa de ameaça é o chip de risco crítico
-   e o selo "sem dono", que já têm dono no resto do app.
+   O que se faz com a tarefa em qualquer vista: declarar o dono, escolher as 3 do
+   Agora, o check-in de prazo, a barra da seleção múltipla e a conversão das
+   Observações. A Lista e a Semana são de tarefas.css; o Quadro, de kanban.css.
    ========================================================================= */
-
-/* ---------- Troca de fila na linha ---------- */
-.fila-select {
-  /* Chip discreto: sem borda nem fundo até o hover. Só o Agora tem cor — é a
-     única faixa que diz "isto é agora"; Próximo e Depois são o normal. Continua
-     um <select>: teclado, leitor de tela e o seletor do celular. */
-  appearance: none;
-  max-width: 100%;
-  min-height: max(var(--sp-5), var(--tap-min));
-  padding: 0 22px 0 var(--sp-2);
-  border: 1px solid transparent;
-  border-radius: var(--r-full);
-  background: transparent var(--seta-select) no-repeat right 7px center / 11px;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-}
-
-.fila-select:hover {
-  border-color: var(--line-border);
-  background-color: var(--bg-surface);
-}
-
-.fila-select[data-fila='agora'] {
-  border-color: var(--brand);
-  background-color: var(--brand-soft);
-  color: var(--brand-text);
-}
-
-.fila-select[data-fila='depois'] {
-  color: var(--ink-3);
-}
-
-.fila-encerrada {
-  color: var(--ink-3);
-}
-
-/* Etiqueta da fila no cartão do quadro (quando a coluna não é a fila). */
-.fila-chip {
-  display: inline-flex;
-  align-items: center;
-  height: var(--sp-5);
-  padding: 0 var(--sp-2);
-  border-radius: var(--r-full);
-  border: 1px solid var(--line-border);
-  background: var(--bg-surface);
-  color: var(--ink-3);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-}
-
-.fila-chip[data-fila='agora'] {
-  border-color: var(--brand);
-  background: var(--brand-soft);
-  color: var(--brand-text);
-}
 
 /* ---------- Declarar dono ---------- */
 .declarar-dono {
@@ -86,63 +24,6 @@
 
 .declarar-dono:hover {
   background-color: var(--bg-hover);
-}
-
-/* ---------- Vagas do Agora no cabeçalho da pessoa ---------- */
-.grupo-agora {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding: 0 var(--sp-2);
-  border-radius: var(--r-full);
-  background: var(--bg-surface);
-  box-shadow: inset 0 0 0 1px var(--line-border);
-  color: var(--ink-2);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-}
-
-.grupo-agora-marcas {
-  letter-spacing: var(--tracking-rotulo);
-}
-
-/* Cheio: o estado em que mais uma tarefa no Agora é recusada. Sólido, não coral —
-   é limite de capacidade, não ameaça. */
-.grupo-agora[data-cheio] {
-  background: var(--brand);
-  box-shadow: none;
-  color: var(--brand-ink);
-}
-
-/* Acima do limite já é desvio da regra, não só capacidade: alerta. */
-.grupo-agora[data-excedido] {
-  background: var(--alerta-fundo);
-  box-shadow: inset 0 0 0 1px var(--alerta);
-  color: var(--alerta-texto);
-}
-
-/* "Escolher 3": o conserto ao lado do número que passou do limite. Botão
-   de faixa, do tamanho da pílula, para não empurrar os alertas. */
-.grupo-escolher {
-  /* Acima do ::after esticado do nome, que recolhe a faixa inteira. */
-  position: relative;
-  z-index: 1;
-  min-height: var(--tap-min);
-  padding: var(--sp-1) var(--sp-3);
-  border: 1px solid var(--alerta);
-  border-radius: var(--r-full);
-  background: var(--bg-surface);
-  color: var(--alerta-texto);
-  font: inherit;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.grupo-escolher:hover {
-  background: var(--alerta-fundo);
 }
 
 /* ---------- Modal "Escolher 3" ---------- */
@@ -198,8 +79,10 @@
   white-space: nowrap;
 }
 
-/* ---------- Atalho no menu ⋯ do card ---------- */
+/* ---------- Atalho no menu ⋯ ----------
+   A tecla só ajuda onde há teclado: no toque, ruído. */
 .move-menu-atalho {
+  display: none;
   margin-left: auto;
   padding: 0 var(--sp-1);
   border: 1px solid var(--line-border);
@@ -215,6 +98,12 @@
   gap: var(--sp-3);
 }
 
+@media (hover: hover) {
+  .move-menu-atalho {
+    display: inline;
+  }
+}
+
 /* ---------- Validação campo a campo (criação de tarefa) ---------- */
 .campo-erro {
   margin-top: var(--sp-1);
@@ -228,49 +117,7 @@
   border-color: var(--alerta-texto);
 }
 
-/* "há 12 dias" sob a fila: passou do normal dela (`tempoParado`). Âmbar de
-   trabalho, não laranja — é demora, não atraso de prazo. */
-.fila-parado {
-  display: block;
-  margin-top: 2px;
-  color: var(--camada-trabalho-texto);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-}
-
-.tarefa-card-meta .fila-parado {
-  display: inline;
-  margin-top: 0;
-}
-
-.kanban-card-badges .fila-parado {
-  display: inline;
-  margin-top: 0;
-}
-
 /* ---------- Check-in de prazo ---------- */
-.grupo-checkin {
-  position: relative; /* acima do ::after esticado do nome da faixa */
-  z-index: 1;
-  min-height: var(--tap-min);
-  padding: var(--sp-1) var(--sp-3);
-  border: 1px solid var(--line-border);
-  border-radius: var(--r-full);
-  background: var(--bg-surface);
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.grupo-checkin:hover {
-  border-color: var(--brand);
-  color: var(--brand-text);
-}
-
 .checkin-tarefa {
   margin-bottom: var(--sp-4);
 }
@@ -311,59 +158,31 @@
   color: var(--ink-1);
 }
 
+/* Celular: as três saídas lado a lado, a data embaixo da palavra. */
+@media (max-width: 760px) {
+  .checkin-acoes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .checkin-acoes .btn {
+    flex-direction: column;
+    gap: 0;
+    min-height: 52px;
+    padding-inline: var(--sp-1);
+  }
+
+  .checkin-data {
+    margin: 0;
+  }
+
+  .checkin-passar > select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
 /* ---------- Seleção múltipla (Fase 3, Lote D) ---------- */
-.filtros-selecionar[aria-pressed='true'] {
-  border-color: var(--brand);
-  color: var(--brand-text);
-}
-
-.marcar-tarefa {
-  width: var(--sp-5);
-  height: var(--sp-5);
-  margin: 0;
-  accent-color: var(--brand);
-  cursor: pointer;
-}
-
-.tarefa-card-marcar {
-  display: inline-flex;
-  min-width: var(--tap-min);
-  justify-content: center;
-  padding-top: var(--sp-1);
-}
-
-/* Linha marcada: o mesmo fundo da seleção no resto do app. */
-.risk-table tr[data-marcada] > td,
-.tarefa-card[data-marcada] {
-  background: var(--brand-soft);
-}
-
-.tarefas-page[data-selecionando] .risk-table tbody tr:not(.grupo-linha):not(.nova-em-linha-tr) {
-  cursor: pointer;
-}
-
-.grupo-marcar {
-  /* Acima do ::after esticado do nome, que recolhe a faixa inteira. */
-  position: relative;
-  z-index: 1;
-  min-height: var(--tap-min);
-  padding: var(--sp-1) var(--sp-3);
-  border: 1px solid var(--line-border);
-  border-radius: var(--r-full);
-  background: var(--bg-surface);
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.grupo-marcar[aria-pressed='true'] {
-  border-color: var(--brand);
-  background: var(--brand-soft);
-  color: var(--brand-text);
-}
-
 /* A barra fica presa à base da página enquanto a lista rola: sticky, e não
    fixed, para não precisar saber a largura do rail. */
 .barra-lote {
@@ -412,6 +231,17 @@
   /* O <select> mede a opção mais longa: solto, o maior nome do cadastro
      empurrava "Sair" para uma segunda linha a 1440px. */
   max-width: 10rem;
+}
+
+/* A data veste o mesmo campo dos seletores ao lado. */
+.barra-lote-data {
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--bg-surface);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: var(--fs-field);
 }
 
 .barra-lote-prazo {
@@ -520,27 +350,7 @@
   }
 }
 
-/* ---------- Quem aguarda e Origem (Fase 3, Lote E) ---------- */
-.tarefa-aguarda {
-  display: block;
-  max-width: 100%;
-  margin-top: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
-}
-
-.tarefa-aguarda-rotulo {
-  font-weight: 700;
-  color: var(--camada-trabalho-texto);
-}
-
-.density-compact .tarefa-aguarda {
-  display: none;
-}
-
+/* ---------- Preencher a partir das Observações ---------- */
 .converter-obs-topo {
   display: flex;
   align-items: center;

@@ -26,7 +26,7 @@ export function FilaSelect({ row, onFila }: FilaSelectProps) {
   const semAgora = useSemAgora(row);
   const titulo = row.task.tarefa || 'sem título';
   if (row.normSt === 'Concluída' || row.normSt === 'Cancelada') {
-    return <span className="fila-encerrada" title="Encerrada — fora da fila">—</span>;
+    return <span title="Encerrada — fora da fila">—</span>;
   }
   return (
     <select
@@ -90,20 +90,6 @@ export function SinaisChips({ row }: { row: EnrichedTaskRow }) {
     <span className="tier-chip" data-tier="critico" title="Mitiga um risco de criticidade crítica">
       <span className="tier-dot" />
       {ROTULO_SINAL.risco_critico}
-    </span>
-  );
-}
-
-/**
- * "há 12 dias" sob a fila, quando a tarefa passou do normal dela
- * (`tempoParado`). Curto na célula; a frase inteira no nome acessível.
- */
-export function ParadoNaFila({ row }: { row: EnrichedTaskRow }) {
-  if (!row.parado) return null;
-  return (
-    <span className="fila-parado tabular" title={`Está ${row.parado.texto} sem mudar de fila`}>
-      <span aria-hidden="true">há {row.parado.dias} dias</span>
-      <span className="sr-only">{row.parado.texto}</span>
     </span>
   );
 }

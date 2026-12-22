@@ -1,5 +1,5 @@
 import { useSessionState } from '../../hooks/useSessionState';
-import { useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizarBusca } from '../../lib/trechoBusca';
 import type { Density, Pessoa, StoredRiskRecord, StoredTask, Task, TaskStatus, TaskSortKey } from '../../types';
 import type { UseTasks } from '../../hooks/useTasks';
@@ -13,14 +13,13 @@ import { agruparListaPorFila, compararNaFaixa, compararPorFila } from '../../lib
 import { EscolherAgoraModal } from './EscolherAgoraModal';
 import { montarSemana, tituloDaSemana } from '../../lib/minhaSemana';
 import { CriarEmLinhaContext, type CriarEmLinha, type PresetRapido } from './criarEmLinha';
-import type { GrupoLista } from './GrupoCabecalho';
+import type { GrupoLista } from './gruposDaLista';
 import { EscolherAgoraContext } from './escolherAgora';
 import { CheckinContext, type Checkin } from './checkin';
 import { CheckinPrazoModal } from './CheckinPrazoModal';
 import { FaixaCheckin } from './FaixaCheckin';
-import { ContagemTarefas } from './ContagemTarefas';
 import { pendentesDoCheckin, registrarCheckin, ultimoCheckin } from '../../lib/checkinPrazo';
-import { LIMITE_AGORA, contagemNoAgora, ehFila, podeIrParaAgora, type Fila } from '../../lib/filaTarefas';
+import { LIMITE_AGORA, acimaDoLimite, contagemNoAgora, ehFila, podeIrParaAgora, type Fila } from '../../lib/filaTarefas';
 import { SemAgoraContext } from './semAgora';
 import { SelecaoContext, type Selecao } from './selecao';
 import { BarraLote } from './BarraLote';
@@ -36,31 +35,27 @@ import { linhasDaPlanilha, planilhaParaCSV, type FiltrosPlanilha, type OrdemPlan
 import { TarefasPlanilha } from './TarefasPlanilha';
 import type { CriarNaPlanilha } from './NovaLinhaPlanilha';
 import {
-  KANBAN_GROUP_BYS, LIST_GROUP_BYS, TASK_VIEWS, readColWidths, readDensity, readEnumPref,
+  KANBAN_GROUP_BYS, LIST_GROUP_BYS, TASK_VIEWS, readDensity, readEnumPref,
   writeDensity, writePref,
   type KanbanGroupBy, type ListGroupBy, type TaskView,
 } from '../../lib/uiPrefs';
 import { CabecalhoAba, type Vista } from '../common/CabecalhoAba';
 import { RecorteContext } from '../common/recorte';
-import { Kpi, KpiRow } from '../common/Kpi';
 import { useConfirmacao } from '../common/Confirmacao';
 import { plural } from '../../lib/portfolioLabels';
 import { saudeTrabalho, semDonoEmRiscoCritico } from '../../lib/portfolioMetrics';
 import { computeScore } from '../../lib/calculations';
 import {
-  SITUACOES, comTipoEscolhido, mesmoTipo, naSituacao, noRecorteKpi, tiposDoRecorte,
-  type RecorteKpi, type Situacao,
+  SITUACOES, comTipoEscolhido, mesmoTipo, naPilula, naSituacao, tiposDoRecorte,
+  type PilulaTarefas, type Situacao,
 } from '../../lib/recorteTarefas';
 import { FaixaTriagem } from '../TriagemTab/FaixaTriagem';
-import { TarefasTable } from './TarefasTable';
-import { TarefasFilterBar } from './TarefasFilterBar';
+import { ListaTarefas } from './ListaTarefas';
+import { BarraTarefas, type Origem } from './BarraTarefas';
 import { TarefasKanban } from './TarefasKanban';
 import { TarefaEditModal } from './TarefaEditModal';
 
 const POLL_INTERVAL = 15000;
-// v2: as colunas mudaram na Fase 2 (sem Tipo, Status e ×); larguras velhas
-// da Tarefa (300px) espremeriam a linha nova.
-const COL_WIDTHS_KEY = 'riskMatrix.tasks.colWidths.v2';
 // Substitui `statusFilter.v1` (pílulas de status, padrão "todos"): a aba passou
 // a abrir nas abertas. Chave nova para ninguém herdar o padrão antigo.
 const SITUACAO_KEY = 'riskMatrix.tasks.situacao.v1';
@@ -85,8 +80,8 @@ function lerVistaEscolhida(): TaskView | null {
 }
 
 const VISTAS: readonly Vista<TaskView>[] = [
-  { id: 'semana', rotulo: 'Semana', ajuda: 'Só o que é seu: Agora, atrasadas e o que vence em 7 dias' },
-  { id: 'lista', rotulo: 'Lista', ajuda: 'Tabela com todas as colunas' },
+  { id: 'semana', rotulo: 'Semana', ajuda: 'Só o que é seu, do Agora ao que ainda não tem prazo' },
+  { id: 'lista', rotulo: 'Lista', ajuda: 'Uma linha por tarefa, em grupos' },
   { id: 'kanban', rotulo: 'Quadro', ajuda: 'Quadro com colunas arrastáveis' },
   { id: 'planilha', rotulo: 'Planilha', ajuda: 'Uma linha por tarefa, todas as colunas, edição na célula' },
 ];
@@ -98,7 +93,6 @@ const LIST_GROUP_BY_KEY = 'riskMatrix.tasks.listGroupBy.v2';
 // Chave própria, não a do Registro: as duas tabelas são lidas em rituais
 // diferentes e quem quer a de riscos apertada nem sempre quer esta.
 const DENSITY_KEY = 'riskMatrix.tasks.density.v1';
-const COL_WIDTHS_SAVE_DELAY = 300;
 const VINCULO_KEY = 'riskMatrix.tasks.vinculo.v1';
 
 /**
@@ -108,8 +102,9 @@ const VINCULO_KEY = 'riskMatrix.tasks.vinculo.v1';
  * prestação de contas de risco do outro. O filtro é o que faz uma lista só
  * servir aos dois.
  */
-export type FiltroVinculo = 'todas' | 'risco' | 'livres';
-const FILTROS_VINCULO: readonly FiltroVinculo[] = ['todas', 'risco', 'livres'];
+const ORIGENS: readonly Origem[] = ['todas', 'risco', 'livres'];
+/** "Sem prazo" da Semana abre sozinha até este tamanho; maior, empurraria a semana. */
+const SEM_PRAZO_CURTO = 5;
 
 /** Quanto o "Concluída · Desfazer" fica na tela. */
 const DURACAO_AVISO = 6000;
@@ -144,12 +139,6 @@ interface NovaTarefa {
   donoNome: string;
 }
 
-const ROTULO_RECORTE: Record<RecorteKpi, string> = {
-  atrasadas: 'Atrasadas',
-  semDono: 'Sem dono',
-  semPrazo: 'Sem prazo',
-};
-
 function sortValue(row: EnrichedTaskRow, key: TaskSortKey): number | null {
   // Data vira número para caber na mesma comparação. Sem prazo continua no fim,
   // como toda ausência aqui — e é o que se quer: o que não tem data combinada
@@ -162,6 +151,8 @@ interface TarefasTabProps {
   selecionada: string | null;
   onSelecionar: (id: string | null) => void;
   idsDoRecorte?: Set<string> | null;
+  /** A chave do recorte que `idsDoRecorte` resolveu. */
+  recorte?: string | null;
   /** Nome de quem usa o app — é como "Só as minhas" acha a ficha. */
   autor?: string;
   /** Para o cartão dizer QUAL risco a mitigação segura, e com que criticidade. */
@@ -179,7 +170,7 @@ interface TarefasTabProps {
   onAbrirRisco?: (riscoId: string) => void;
 }
 
-export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, idsDoRecorte, autor = '', onAbrirRisco }: TarefasTabProps) {
+export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, idsDoRecorte, recorte = null, autor = '', onAbrirRisco }: TarefasTabProps) {
   const {
     tasks, loading, error,
     hasPendingWrites, saveStatus, updateTaskById, saveTask, addTask, deleteTaskById,
@@ -187,28 +178,40 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     refresh, flushPending, clearError, aplicarEmLote, converterObservacoes,
   } = tarefas;
 
-  const recorte = useContext(RecorteContext);
+  const avisoDoRecorte = useContext(RecorteContext);
   const editingId = selecionada;
   const setEditingId = onSelecionar;
   const [search, setSearch] = useSessionState('tarefas.busca', '');
   // O campo responde na hora; a lista filtra quando o React tem folga. Com 180
   // linhas, filtrar e redesenhar a cada tecla deixava o cursor para trás.
   const buscaAdiada = useDeferredValue(search);
-  // Abertas por padrão: abrir com as concluídas enterrava o que falta fazer.
-  const [situacao, setSituacao] = useState<Situacao>(() => readEnumPref(SITUACAO_KEY, SITUACOES, 'abertas'));
-  // Recorte aplicado pelo clique num KPI. Sessão, como os outros recortes.
-  const [recorteKpi, setRecorteKpi] = useSessionState<RecorteKpi | null>('tarefas.recorteKpi', null);
+  // Abertas por padrão: abrir com as concluídas enterrava o que falta fazer. A
+  // situação atravessa as sessões; "Atrasadas" e as outras faltas, não.
+  const [situacaoGravada] = useState(() => readEnumPref(SITUACAO_KEY, SITUACOES, 'abertas'));
+  const [pilulaDaSessao, setPilulaDaSessao] = useSessionState<PilulaTarefas>('tarefas.pilula', situacaoGravada);
   const [tipoFilter, setTipoFilter] = useSessionState('tarefas.tipo', 'Todos');
   // Lista vazia = todas as pessoas. Sessão, como busca e tipo: a URL guarda só
   // destino e seleção.
   const [pessoaFilter, setPessoaFilter] = useSessionState<string[]>('tarefas.pessoas', []);
-  const [vinculoFilter, setVinculoFilter] = useState<FiltroVinculo>(
-    () => readEnumPref(VINCULO_KEY, FILTROS_VINCULO, 'todas'),
-  );
+  const [origem, setOrigem] = useState<Origem>(() => readEnumPref(VINCULO_KEY, ORIGENS, 'todas'));
+  function limparFiltros() {
+    setSearch('');
+    setTipoFilter('Todos');
+    setOrigem('todas');
+    setPessoaFilter([]);
+  }
+  // O recorte chega inteiro: um filtro deixado antes tiraria parte dele, e o
+  // número do aviso não bateria com as linhas. O que se filtrar depois vale por
+  // cima, com uma pílula só dele: ao sair, volta a que estava.
+  const [recorteLido, setRecorteLido] = useState<string | null>(null);
+  const [pilulaDoRecorte, setPilulaDoRecorte] = useState<PilulaTarefas>('todas');
+  if (recorte !== recorteLido) {
+    setRecorteLido(recorte);
+    if (recorte) { limparFiltros(); setPilulaDoRecorte('todas'); }
+  }
   // Padrão: a ordem de trabalho (faixa, depois sinais, depois prazo).
   const [sortKey, setSortKey] = useState<TaskSortKey>('fila');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-  const [colWidths, setColWidths] = useState(() => readColWidths(COL_WIDTHS_KEY));
   const [density, setDensity] = useState<Density>(() => readDensity(DENSITY_KEY));
   // Só o que a pessoa escolheu; sem escolha, o padrão depende de ela ter ficha
   // (ver `view`, abaixo de `autorId`).
@@ -220,9 +223,11 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     () => readEnumPref(LIST_GROUP_BY_KEY, LIST_GROUP_BYS, 'fila'),
   );
   // Recolher é o que se faz para ler outra pessoa; dura a sessão, como os filtros.
-  // Encerradas abre recolhido: quem escolhe "Todas" quer o contexto, não 180
-  // linhas concluídas entre as abertas e o fim da página.
-  const [gruposFechados, setGruposFechados] = useSessionState<string[]>('tarefas.gruposFechados', ['encerradas']);
+  // Depois e Encerradas abrem recolhidos: um é o que ninguém prometeu para agora,
+  // o outro é contexto, e juntos eram 210 linhas em volta das 20 em jogo.
+  const [gruposFechados, setGruposFechados] = useSessionState<string[]>('tarefas.gruposFechados.v2', ['depois', 'encerradas']);
+  // Nulo até o primeiro clique: aí vale o tamanho da seção (`SEM_PRAZO_CURTO`).
+  const [semPrazoAberto, setSemPrazoAberto] = useSessionState<boolean | null>('tarefas.semana.semPrazo', null);
   // Rascunho de tarefa nova: o modal abre em branco e só cria a linha ao
   // confirmar. O "+ Nova tarefa" de uma coluna do quadro pré-preenche o que a
   // coluna significa (fila, status ou dono).
@@ -239,22 +244,9 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   // Ref, não estado: só o efeito de polling lê isso, e re-renderizar o quadro no
   // meio de um arraste embaralharia os cards por baixo do cursor.
   const draggingRef = useRef(false);
-  // A barra de filtros é fixa (sticky) e muda de altura (quebra, "Mais"
-  // aberto): o cabeçalho da tabela e o do grupo fixam logo abaixo dela, então
-  // a altura vai para `--filtros-h` (table.css).
-  const paginaRef = useRef<HTMLDivElement>(null);
-
-  // O drag de resize atualiza colWidths a cada mousemove; grava com debounce
-  // para não escrever no localStorage dezenas de vezes por segundo.
-  useEffect(() => {
-    const timer = setTimeout(() => writePref(COL_WIDTHS_KEY, colWidths), COL_WIDTHS_SAVE_DELAY);
-    return () => clearTimeout(timer);
-  }, [colWidths]);
-
-  useEffect(() => { writePref(SITUACAO_KEY, situacao); }, [situacao]);
   useEffect(() => { writePref(GROUP_BY_KEY, groupBy); }, [groupBy]);
   useEffect(() => { writePref(LIST_GROUP_BY_KEY, listGroupBy); }, [listGroupBy]);
-  useEffect(() => { writePref(VINCULO_KEY, vinculoFilter); }, [vinculoFilter]);
+  useEffect(() => { writePref(VINCULO_KEY, origem); }, [origem]);
   useEffect(() => { writeDensity(DENSITY_KEY, density); }, [density]);
 
   useEffect(() => {
@@ -282,8 +274,6 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     [tasks, records, pf.portfolio.iniciativas, pf.portfolio.pessoas],
   );
 
-  // Conta na situação escolhida: "De risco 50" ao lado de uma lista de abertas
-  // prometia linhas que a tela não mostrava.
   // O Agora que o servidor vai recusar nem se oferece (select, menu ⋯). Conta
   // no quadro inteiro: as vagas são da pessoa, não do que está na tela.
   const motivoSemAgora = useMemo(() => (row: EnrichedTaskRow): string | null => {
@@ -296,20 +286,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
       : `cheio, ${contagemNoAgora(tasks, dono as string)} de ${LIMITE_AGORA}`;
   }, [tasks]);
 
-  const vinculadas = useMemo(
-    () => rows.filter(r => r.vinculo != null && naSituacao(r, situacao)).length,
-    [rows, situacao],
-  );
   const [confirmar, dialogoConfirmacao] = useConfirmacao();
   const atrasadas = useMemo(() => rows.filter(r => r.atrasada).length, [rows]);
-
-  // Modal: todos os tipos já usados, sem grafias repetidas. Filtro: só os que
-  // têm linha na situação escolhida — mais o que está filtrando agora.
-  const tipoOptions = useMemo(() => tiposDoRecorte(rows), [rows]);
-  const tipoFiltroOptions = useMemo(
-    () => comTipoEscolhido(tiposDoRecorte(rows.filter(r => naSituacao(r, situacao))), tipoFilter),
-    [rows, situacao, tipoFilter],
-  );
   // A lista de sugestão passa a ser o cadastro de pessoas, não os nomes que
   // por acaso já aparecem no quadro: é assim que se para de criar ficha nova
   // por diferença de grafia.
@@ -320,6 +298,19 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
 
   const pessoaOptions = useMemo(() => opcoesDeDono(rows, pf.portfolio.pessoas), [rows, pf.portfolio.pessoas]);
   const autorId = useMemo(() => pessoaDoAutor(autor, pf.portfolio.pessoas)?.id ?? null, [autor, pf.portfolio.pessoas]);
+  // Quem ficou sem ficha não tem a pílula "Minhas" na barra para soltar.
+  const pilulaDaAba = pilulaDaSessao === 'minhas' && !autorId ? 'abertas' : pilulaDaSessao;
+  const pilula = recorte ? pilulaDoRecorte : pilulaDaAba;
+  const situacaoDaAba: Situacao = pilulaDaAba === 'encerradas' || pilulaDaAba === 'todas' ? pilulaDaAba : 'abertas';
+  useEffect(() => { writePref(SITUACAO_KEY, situacaoDaAba); }, [situacaoDaAba]);
+
+  // Modal: todos os tipos já usados, sem grafias repetidas. Filtro: só os que
+  // têm linha na situação escolhida — mais o que está filtrando agora.
+  const tipoOptions = useMemo(() => tiposDoRecorte(rows), [rows]);
+  const frentes = useMemo(
+    () => comTipoEscolhido(tiposDoRecorte(rows.filter(r => naSituacao(r, recorte ? 'todas' : situacaoDaAba))), tipoFilter),
+    [rows, recorte, situacaoDaAba, tipoFilter],
+  );
   // Semana é padrão para quem tem ficha; sem ficha não há "minhas", e a
   // escolha gravada de Semana cai na Lista.
   const view: TaskView = vistaEscolhida === 'semana' && !autorId ? 'lista'
@@ -329,7 +320,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   // Lista (sem mexer na preferência gravada), e ir para ela solta o recorte.
   if (idsDoRecorte && view === 'semana') setVistaEscolhida('lista');
   const setView = (v: TaskView) => {
-    if (v === 'semana') recorte?.limpar();
+    if (v === 'semana') avisoDoRecorte?.limpar();
     setVistaEscolhida(v);
     writePref(VIEW_KEY, v);
   };
@@ -342,14 +333,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   }, [pessoaFilter, pessoaOptions]);
 
   const total = tasks.length;
-  const aFazer = useMemo(() => rows.filter(r => r.normSt === 'A fazer').length, [rows]);
-  const emAndamento = useMemo(() => rows.filter(r => r.normSt === 'Em andamento').length, [rows]);
-  const abertasDeRisco = useMemo(
-    () => rows.filter(r => r.vinculo != null && r.normSt !== 'Concluída' && r.normSt !== 'Cancelada').length,
-    [rows],
-  );
-  // Sem dono, sem prazo, deRisco e livres saem da mesma conta do Painel: o
-  // título não pode contar uma coisa que o Painel chama de outra.
+  // Sem dono sai da mesma conta do Painel: o título não pode contar uma coisa
+  // que o Painel chama de outra.
   const saude = useMemo(() => saudeTrabalho(tasks), [tasks]);
   const semDonoCritico = useMemo(() => {
     const scorePorId = new Map(records.map(r => [r.id, computeScore(r)]));
@@ -368,20 +353,24 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     row.vinculo?.risco ?? '', row.vinculo?.iniciativa ?? '',
   ].join(' ').replace(/\s+/g, ' '))])), [rows]);
 
-  const visibleRows = useMemo(() => {
+  // O que passa pelo recorte, pela busca e pelos filtros, antes da pílula: é
+  // sobre isto que cada pílula conta, para o número nunca depender dela mesma.
+  const baseRows = useMemo(() => {
     const q = normalizarBusca(buscaAdiada.trim());
     const pessoas = pessoasNoFiltro.length > 0 ? new Set(pessoasNoFiltro) : null;
-    let result = rows.filter(row => {
-      if (idsDoRecorte) return idsDoRecorte.has(row.task.id);
-      if (!naSituacao(row, situacao)) return false;
-      if (recorteKpi && !noRecorteKpi(row, recorteKpi)) return false;
+    return rows.filter(row => {
+      if (idsDoRecorte && !idsDoRecorte.has(row.task.id)) return false;
       if (tipoFilter !== 'Todos' && !mesmoTipo(row.task.tipo, tipoFilter)) return false;
-      if (vinculoFilter === 'risco' && row.vinculo == null) return false;
-      if (vinculoFilter === 'livres' && row.vinculo != null) return false;
+      if (origem === 'risco' && row.vinculo == null) return false;
+      if (origem === 'livres' && row.vinculo != null) return false;
       if (pessoas && !pessoas.has(grupoDaLinha(row))) return false;
       if (!q) return true;
       return textoDeBusca.get(row.idx)?.includes(q) ?? false;
     });
+  }, [rows, textoDeBusca, idsDoRecorte, buscaAdiada, tipoFilter, origem, pessoasNoFiltro]);
+
+  const visibleRows = useMemo(() => {
+    let result = baseRows.filter(row => naPilula(row, pilula, autorId));
     if (sortKey === 'fila') {
       const dir = sortDir === 'asc' ? 1 : -1;
       result = result.slice().sort((a, b) => compararPorFila(a, b) * dir);
@@ -397,7 +386,14 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
       });
     }
     return result;
-  }, [rows, textoDeBusca, idsDoRecorte, buscaAdiada, situacao, recorteKpi, tipoFilter, vinculoFilter, pessoasNoFiltro, sortKey, sortDir]);
+  }, [baseRows, pilula, autorId, sortKey, sortDir]);
+
+  // Recortada, a lista abre todos os grupos: recolher esconderia o que o filtro achou.
+  const recortada = recorte != null || buscaAdiada.trim() !== '' || (pilula !== 'abertas' && pilula !== 'todas')
+    || tipoFilter !== 'Todos' || origem !== 'todas' || pessoasNoFiltro.length > 0;
+
+  // No quadro todo, não só na tela: as vagas são da pessoa.
+  const excesso = useMemo(() => acimaDoLimite(tasks, pf.portfolio.pessoas), [tasks, pf.portfolio.pessoas]);
 
   // Planilha: filtro por coluna e ordem próprios, sobre o recorte da aba. O
   // CSV e a contagem saem das MESMAS linhas que a grade mostra.
@@ -425,35 +421,11 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     setGruposFechados(prev => (prev.includes(id) ? prev.filter(g => g !== id) : [...prev, id]));
   }
 
+  /** Crescente, decrescente e de volta à ordem de trabalho (Agora, Próximo, Depois). */
   function handleSort(key: NonNullable<TaskSortKey>) {
-    if (sortKey === key) {
-      setSortDir(d => (d === 'asc' ? 'desc' : 'asc'));
-      return;
-    }
-    setSortKey(key);
-    // Fila: Agora primeiro. Prazo: o que vence antes vem antes.
-    setSortDir('asc');
-  }
-
-  function handleColWidthChange(id: string, width: number) {
-    setColWidths(prev => ({ ...prev, [id]: width }));
-  }
-
-  /**
-   * KPI clicado vira recorte; clicar de novo limpa. Os três contam só trabalho
-   * aberto, então o recorte traz a situação para "Abertas" se ela estava em
-   * "Encerradas" — senão o clique esvaziaria a tela.
-   */
-  function handleRecorteKpi(r: RecorteKpi) {
-    if (recorteKpi === r) { setRecorteKpi(null); return; }
-    setRecorteKpi(r);
-    if (situacao === 'encerradas') setSituacao('abertas');
-  }
-
-  /** "Abertas" é o ponto de partida: limpa o recorte e volta às abertas. */
-  function handleKpiAbertas() {
-    setRecorteKpi(null);
-    setSituacao('abertas');
+    if (sortKey !== key) { setSortKey(key); setSortDir('asc'); }
+    else if (sortDir === 'asc') setSortDir('desc');
+    else { setSortKey('fila'); setSortDir('asc'); }
   }
 
   function handleOpenEdit(idx: number) {
@@ -530,8 +502,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     return falhas;
   }
 
-  // Criação em linha (topo de cada grupo): o grupo diz fila, dono e frente.
-  // Agora cheio, Encerradas, Sem dono e Atrasadas não oferecem — o servidor
+  // Criação em linha ("+ Nova" da faixa): o grupo diz fila, dono e frente. Agora
+  // cheio, Encerradas, Sem dono, Atrasadas e Sem prazo não oferecem — o servidor
   // recusaria, ou a tarefa nasceria fora do grupo onde foi pedida.
   function presetDoGrupo(g: GrupoLista): PresetRapido | null {
     let preset: PresetRapido | null = null;
@@ -540,9 +512,10 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     } else if ('tipoGrupo' in g && g.tipoGrupo === 'frente') {
       preset = { fila: 'depois', dono_id: autorId, tipo: g.id === SEM_FRENTE ? '' : g.nome };
     } else if ('tipoGrupo' in g && g.tipoGrupo === 'semana') {
-      // Atrasadas e Aguardam não dizem o que a tarefa nova seria.
-      preset = g.id === 'atrasadas' || g.id === 'aguardam' ? null
-        : { fila: g.id === 'agora' ? 'agora' : 'proximo', dono_id: g.donoId, tipo: '' };
+      // As outras seções não dizem o que a tarefa nova seria.
+      preset = g.id === 'agora' || g.id === 'vence'
+        ? { fila: g.id === 'agora' ? 'agora' : 'proximo', dono_id: g.donoId, tipo: '' }
+        : null;
     } else {
       preset = g.semDono ? null : { fila: 'depois', dono_id: g.id, tipo: '' };
     }
@@ -805,8 +778,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   const idsVisiveis = useMemo(() => visibleRows.map(r => r.task.id), [visibleRows]);
   // Ordem da tela para o Shift: grupos abertos, na ordem dos grupos.
   const ordemNaTela = useMemo(() => (grupos
-    ? grupos.filter(g => !gruposFechados.includes(g.id)).flatMap(g => g.linhas.map(r => r.task.id))
-    : idsVisiveis), [grupos, gruposFechados, idsVisiveis]);
+    ? grupos.filter(g => recortada || !gruposFechados.includes(g.id)).flatMap(g => g.linhas.map(r => r.task.id))
+    : idsVisiveis), [grupos, recortada, gruposFechados, idsVisiveis]);
   const marcadasNaTela = useMemo(() => idsVisiveis.filter(id => marcadas.has(id)), [idsVisiveis, marcadas]);
 
   function alternarModoLote() {
@@ -883,34 +856,18 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   const editingRow = editingId != null ? rows.find(r => r.task.id === editingId) ?? null : null;
   const showLoading = loading && tasks.length === 0;
 
-  useLayoutEffect(() => {
-    const pagina = paginaRef.current;
-    const barra = pagina?.querySelector<HTMLElement>('.filter-row');
-    // A Semana não tem barra: sem zerar, o cabeçalho fixo da tabela guardaria
-    // o vão da barra da Lista.
-    if (pagina && !barra) pagina.style.removeProperty('--filtros-h');
-    if (!pagina || !barra || typeof ResizeObserver === 'undefined') return;
-    const medir = () => pagina.style.setProperty('--filtros-h', `${barra.offsetHeight}px`);
-    medir();
-    const obs = new ResizeObserver(medir);
-    obs.observe(barra);
-    return () => obs.disconnect();
-  }, [showLoading, view]);
-
-
   const emSemana = view === 'semana' && autorId != null;
   const semanaRows = useMemo(() => semana.flatMap(g => g.linhas), [semana]);
   const tituloDaVista = emSemana ? tituloDaSemana(semana) : titulo;
   const apoio = useMemo(() => apoioDeTarefas(rows), [rows]);
-  const contagem = (
-    <ContagemTarefas
-      visiveis={view === 'planilha' ? linhasPlanilha.length : visibleRows.length}
-      total={rows.length}
-      grupos={view === 'lista' ? grupos : null}
-      fechados={gruposFechados}
-      onFechados={setGruposFechados}
-    />
-  );
+  const contagem = `${view === 'planilha' ? linhasPlanilha.length : visibleRows.length} de ${rows.length}`;
+  const semPrazoNaTela = semPrazoAberto ?? (semana.find(g => g.id === 'sem_prazo')?.linhas.length ?? 0) <= SEM_PRAZO_CURTO;
+  const fechadosNaSemana = semPrazoNaTela ? gruposFechados : [...gruposFechados, 'sem_prazo'];
+  const todosFechados = grupos != null && grupos.every(g => gruposFechados.includes(g.id));
+  const acoesDaLinha = {
+    onOpen: handleOpenEdit, onToggleConcluida: handleToggleConcluida,
+    onFila: handleFila, onDono: handleDono, onPrazo: handlePrazo, onStatus: handleStatus,
+  };
 
   /** Exporta as linhas que a vista mostra; a Planilha, com as colunas dela. */
   function exportarCsv() {
@@ -933,7 +890,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     <CriarEmLinhaContext.Provider value={criarEmLinha}>
     <CheckinContext.Provider value={contextoCheckin}>
     <SelecaoContext.Provider value={selecao}>
-    <div className="tab-page tarefas-page" ref={paginaRef} data-selecionando={selecaoAtiva || undefined}>
+    <div className="tab-page tarefas-page" data-selecionando={selecaoAtiva || undefined}>
 
       {showLoading ? (
         <div className="app-loading">Carregando tarefas…</div>
@@ -942,7 +899,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
           <CabecalhoAba
             aba="tarefas"
             titulo={<>{tituloDaVista.antes}{tituloDaVista.alarme && <em>{tituloDaVista.alarme}</em>}{tituloDaVista.depois}</>}
-            subtitulo={emSemana ? 'Só as suas: Agora, atrasadas, próximos 7 dias e quem aguarda.' : apoio}
+            subtitulo={emSemana ? 'Só as suas: do Agora ao que ainda não tem prazo.' : apoio}
             vistas={{
               rotulo: 'Modo de visualização',
               valor: view,
@@ -970,105 +927,54 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             )}
           />
 
-          {/* Semana é foco: sem KPIs, sem a faixa da Triagem, sem filtros —
-              só o que é de quem usa o app. */}
+          {dialogoConfirmacao}
+
+          {/* Semana é foco: sem a faixa da Triagem e sem filtros — só o que é de
+              quem usa o app. */}
           {emSemana ? (
-            <>
-              {dialogoConfirmacao}
-              <TarefasTable
-                rows={semanaRows}
-                colWidths={colWidths}
-                onColWidthChange={handleColWidthChange}
-                sortKey={null}
-                sortDir={sortDir}
-                onSort={() => {}}
-                onOpenEdit={handleOpenEdit}
-                onToggleConcluida={handleToggleConcluida}
-                emptyMessage=""
-                density={density}
-                grupos={semana}
-                porResponsavel
-                fechados={gruposFechados}
-                onToggleGrupo={handleToggleGrupo}
-                onFila={handleFila}
-                onDono={handleDono}
-                onPrazo={handlePrazo}
-                pessoas={pf.portfolio.pessoas}
+            <div className="rol-pagina">
+              <ListaTarefas
+                rows={semanaRows} grupos={semana} por="semana" density={density} pessoas={pf.portfolio.pessoas}
+                fechados={fechadosNaSemana}
+                onToggleGrupo={id => (id === 'sem_prazo' ? setSemPrazoAberto(!semPrazoNaTela) : handleToggleGrupo(id))}
+                {...acoesDaLinha}
               />
-            </>
+            </div>
           ) : (
           <>
           <FaixaTriagem pf={pf} />
 
-          {/* Quatro números, e cada um é um caminho: clicar recorta a lista
-              às linhas que ele conta (a mesma régua de `saudeTrabalho`), e
-              clicar de novo limpa. Sem pílula que repete o rótulo — a cor do
-              tile em alarme e o apoio já dizem o juízo. */}
-          <KpiRow colunas={4} linha>
-            <Kpi
-              label="Abertas"
-              valor={aFazer + emAndamento}
-              sub={`${abertasDeRisco} de risco · ${aFazer + emAndamento - abertasDeRisco} livres`}
-              acento="brand"
-              onClick={handleKpiAbertas}
-              ativo={recorteKpi == null && situacao === 'abertas' && !idsDoRecorte}
-              title="Mostrar todas as abertas"
+          {/* Quadro e Planilha ficam FORA da página do rol, que é contêiner de
+              medida e prenderia a cópia do card arrastado. */}
+          <div className="rol-pagina" data-so-barra={!emLista || undefined}>
+            <BarraTarefas
+              view={view} base={baseRows} autorId={autorId}
+              pilula={pilula} onPilula={recorte ? setPilulaDoRecorte : setPilulaDaSessao}
+              busca={search} onBusca={setSearch}
+              pessoas={pessoasNoFiltro} opcoesPessoas={pessoaOptions} onPessoas={setPessoaFilter}
+              frente={tipoFilter} frentes={frentes} onFrente={setTipoFilter}
+              origem={origem} onOrigem={setOrigem}
+              density={density} onDensity={setDensity}
+              porLista={listGroupBy} onPorLista={setListGroupBy}
+              porQuadro={groupBy} onPorQuadro={setGroupBy}
+              contagem={contagem}
+              recolher={emLista && grupos && !recortada
+                ? { todosFechados, onAlternar: () => setGruposFechados(todosFechados ? [] : grupos.map(g => g.id)) }
+                : undefined}
+              selecionando={selecaoAtiva} onSelecionar={alternarModoLote}
+              onLimpar={limparFiltros}
             />
-            <Kpi
-              label="Atrasadas" valor={atrasadas}
-              sub={atrasadas > 0 ? 'prazo vencido' : 'nada vencido'}
-              acento={atrasadas > 0 ? 'critico' : 'baixo'}
-              onClick={() => handleRecorteKpi('atrasadas')}
-              ativo={recorteKpi === 'atrasadas'}
-              title={recorteKpi === 'atrasadas' ? 'Limpar o recorte' : 'Mostrar só as atrasadas'}
-            />
-            <Kpi
-              label="Sem dono" valor={saude.semDono}
-              sub={semDonoCritico > 0 ? `${semDonoCritico} em risco crítico` : 'sem responsável'}
-              acento={saude.semDono > 0 ? 'critico' : 'baixo'}
-              onClick={() => handleRecorteKpi('semDono')}
-              ativo={recorteKpi === 'semDono'}
-              title={recorteKpi === 'semDono' ? 'Limpar o recorte' : 'Mostrar só as sem dono'}
-            />
-            <Kpi
-              label="Sem prazo" valor={saude.semPrazo}
-              sub="sem data combinada"
-              acento={saude.semPrazo > 0 ? 'medio' : 'baixo'}
-              onClick={() => handleRecorteKpi('semPrazo')}
-              ativo={recorteKpi === 'semPrazo'}
-              title={recorteKpi === 'semPrazo' ? 'Limpar o recorte' : 'Mostrar só as sem prazo'}
-            />
-          </KpiRow>
-
-          {dialogoConfirmacao}
-
-          <TarefasFilterBar
-            search={search}
-            onSearchChange={setSearch}
-            situacao={situacao}
-            onSituacaoChange={setSituacao}
-            recorteKpi={recorteKpi ? { rotulo: ROTULO_RECORTE[recorteKpi], limpar: () => setRecorteKpi(null) } : null}
-            tipoFilter={tipoFilter}
-            onTipoFilterChange={setTipoFilter}
-            tipoOptions={tipoFiltroOptions}
-            view={view}
-            groupBy={groupBy}
-            onGroupByChange={setGroupBy}
-            contagem={contagem}
-            vinculoFilter={vinculoFilter}
-            onVinculoFilterChange={setVinculoFilter}
-            vinculadasCount={vinculadas}
-            density={density}
-            onDensityChange={setDensity}
-            pessoaOptions={pessoaOptions}
-            pessoaFilter={pessoasNoFiltro}
-            onPessoaFilterChange={setPessoaFilter}
-            autorId={autorId}
-            listGroupBy={listGroupBy}
-            onListGroupByChange={setListGroupBy}
-            selecionando={selecaoAtiva}
-            onSelecionar={alternarModoLote}
-          />
+            {emLista && (
+              <ListaTarefas
+                rows={visibleRows} grupos={grupos} por={listGroupBy} density={density} pessoas={pf.portfolio.pessoas}
+                sortKey={sortKey} sortDir={sortDir} onSort={handleSort}
+                fechados={gruposFechados} onToggleGrupo={recortada ? undefined : handleToggleGrupo}
+                busca={buscaAdiada} excesso={excesso}
+                emptyMessage={emptyMessage} emptyHint={emptyHint}
+                {...acoesDaLinha}
+              />
+            )}
+          </div>
 
           {view === 'planilha' ? (
             <TarefasPlanilha
@@ -1084,6 +990,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               onCriar={criarNaPlanilha}
               autorId={autorId}
               frentes={tipoOptions}
+              contagem={contagem}
               emptyMessage={rows.length === 0 ? emptyMessage : linhasPlanilha.length === 0 ? 'Nenhuma tarefa com esses filtros' : undefined}
               emptyHint={visibleRows.length > 0 && linhasPlanilha.length === 0
                 ? 'O filtro de alguma coluna esconde todas. Limpe pelo ▼ do cabeçalho.'
@@ -1104,33 +1011,9 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               onFila={handleFila}
               onDono={handleDono}
               todas={rows}
+              excesso={excesso}
             />
-          ) : (
-            <TarefasTable
-              rows={visibleRows}
-              colWidths={colWidths}
-              onColWidthChange={handleColWidthChange}
-              sortKey={sortKey}
-              sortDir={sortDir}
-              onSort={handleSort}
-              onOpenEdit={handleOpenEdit}
-              onToggleConcluida={handleToggleConcluida}
-              emptyMessage={emptyMessage}
-              emptyHint={emptyHint}
-              density={density}
-              grupos={grupos}
-              porResponsavel={listGroupBy === 'responsavel'}
-              porFrente={grupos != null && listGroupBy === 'frente'}
-              fechados={gruposFechados}
-              onToggleGrupo={handleToggleGrupo}
-              onFila={handleFila}
-              onDono={handleDono}
-              onPrazo={handlePrazo}
-              pessoas={pf.portfolio.pessoas}
-              busca={buscaAdiada}
-              contagem={contagem}
-            />
-          )}
+          ) : null}
           </>
           )}
         </>

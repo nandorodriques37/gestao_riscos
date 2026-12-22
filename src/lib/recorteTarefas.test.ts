@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { StoredTask } from '../types';
 import { buildTaskRows } from './taskRows';
-import { comTipoEscolhido, mesmoTipo, naSituacao, noRecorteKpi, tiposDoRecorte } from './recorteTarefas';
+import { comTipoEscolhido, mesmoTipo, naPilula, naSituacao, comFalta, tiposDoRecorte, type PilulaTarefas } from './recorteTarefas';
 
 function tarefa(p: Partial<StoredTask> = {}): StoredTask {
   return {
@@ -37,7 +37,7 @@ describe('naSituacao', () => {
   });
 });
 
-describe('noRecorteKpi (mesma régua de saudeTrabalho)', () => {
+describe('comFalta (mesma régua de saudeTrabalho)', () => {
   it('atrasada: aberta, com prazo vencido, nunca rotina', () => {
     const rs = linhas([
       tarefa({ id: 'v', prazo: '2026-12-01' }),
@@ -45,7 +45,7 @@ describe('noRecorteKpi (mesma régua de saudeTrabalho)', () => {
       tarefa({ id: 'c', prazo: '2026-12-01', status: 'Concluída' }),
       tarefa({ id: 'f', prazo: '2026-12-30' }),
     ]);
-    expect(rs.filter(r => noRecorteKpi(r, 'atrasadas')).map(r => r.task.id)).toEqual(['v']);
+    expect(rs.filter(r => comFalta(r, 'atrasadas')).map(r => r.task.id)).toEqual(['v']);
   });
 
   it('sem dono: aberta e sem dono_id, mesmo com texto legado em responsavel', () => {
@@ -54,7 +54,7 @@ describe('noRecorteKpi (mesma régua de saudeTrabalho)', () => {
       tarefa({ id: 'com', dono_id: 'p1' }),
       tarefa({ id: 'fechada', status: 'Concluída' }),
     ]);
-    expect(rs.filter(r => noRecorteKpi(r, 'semDono')).map(r => r.task.id)).toEqual(['legado']);
+    expect(rs.filter(r => comFalta(r, 'semDono')).map(r => r.task.id)).toEqual(['legado']);
   });
 
   it('sem prazo: aberta, sem prazo e não rotina', () => {
@@ -63,7 +63,35 @@ describe('noRecorteKpi (mesma régua de saudeTrabalho)', () => {
       tarefa({ id: 'rotina', triagem: 'rotina' }),
       tarefa({ id: 'com', prazo: '2026-12-30' }),
     ]);
-    expect(rs.filter(r => noRecorteKpi(r, 'semPrazo')).map(r => r.task.id)).toEqual(['sem']);
+    expect(rs.filter(r => comFalta(r, 'semPrazo')).map(r => r.task.id)).toEqual(['sem']);
+  });
+});
+
+describe('naPilula: uma pergunta por pílula, com as réguas de cima', () => {
+  const rs = linhas([
+    tarefa({ id: 'minha', dono_id: 'p1', prazo: '2026-12-30' }),
+    tarefa({ id: 'minha-feita', dono_id: 'p1', status: 'Concluída' }),
+    tarefa({ id: 'vencida', dono_id: 'p2', prazo: '2026-12-01' }),
+    tarefa({ id: 'solta' }),
+    tarefa({ id: 'cancelada', status: 'Cancelada' }),
+  ]);
+  const em = (p: PilulaTarefas, autorId: string | null = 'p1') => rs.filter(r => naPilula(r, p, autorId)).map(r => r.task.id);
+
+  it('situação: abertas, encerradas e todas', () => {
+    expect(em('abertas')).toEqual(['minha', 'vencida', 'solta']);
+    expect(em('encerradas')).toEqual(['minha-feita', 'cancelada']);
+    expect(em('todas')).toHaveLength(5);
+  });
+
+  it('o que falta: atrasadas, sem dono e sem prazo, só entre as abertas', () => {
+    expect(em('atrasadas')).toEqual(['vencida']);
+    expect(em('semDono')).toEqual(['solta']);
+    expect(em('semPrazo')).toEqual(['solta']);
+  });
+
+  it('minhas: as abertas de quem usa o app; sem ficha, nenhuma', () => {
+    expect(em('minhas')).toEqual(['minha']);
+    expect(em('minhas', null)).toEqual([]);
   });
 });
 

@@ -5,7 +5,7 @@ import { plural } from '../../lib/portfolioLabels';
 import { Insight } from '../common/Insight';
 
 interface FaixaCheckinProps {
-  /** `pendentesDoCheckin`: as atrasadas e as sem data da pessoa. */
+  /** `pendentesDoCheckin`: as atrasadas e as sem prazo da pessoa. */
   pendentes: readonly EnrichedTaskRow[];
   /** Dia do último check-in dela neste navegador. */
   ultimo: string | null;
@@ -20,13 +20,13 @@ interface FaixaCheckinProps {
 export function FaixaCheckin({ pendentes, ultimo, hoje = hojeISO(), onAbrir }: FaixaCheckinProps) {
   if (pendentes.length === 0) return null;
   const atrasadas = pendentes.filter(r => r.atrasada).length;
-  const semData = pendentes.length - atrasadas;
+  const semPrazo = pendentes.length - atrasadas;
   const oQue = atrasadas === 0
-    ? <b>{plural(semData, 'tarefa sem data', 'tarefas sem data')}</b>
+    ? <b>{plural(semPrazo, 'tarefa sem prazo', 'tarefas sem prazo')}</b>
     : (
       <>
         <b>{plural(atrasadas, 'tarefa atrasada', 'tarefas atrasadas')}</b>
-        {semData > 0 && <> e <b>{semData} sem data</b></>}
+        {semPrazo > 0 && <> e <b>{semPrazo} sem prazo</b></>}
       </>
     );
 
@@ -41,7 +41,7 @@ export function FaixaCheckin({ pendentes, ultimo, hoje = hojeISO(), onAbrir }: F
   }
   return (
     <Insight acao={{ rotulo: 'Fazer o check-in', onClick: onAbrir }}>
-      faça o check-in de prazo: {oQue}. É concluir, adiar ou passar para alguém.
+      faça o check-in de {oQue}. É concluir, adiar ou passar para alguém.
     </Insight>
   );
 }

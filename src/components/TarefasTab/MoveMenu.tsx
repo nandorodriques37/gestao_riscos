@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as TeclaReact } from 'react';
+import { createPortal } from 'react-dom';
 import { TASK_STATUSES, type TaskStatus } from '../../types';
 import { FILAS, type Fila } from '../../lib/filaTarefas';
 import { ATALHO_FILA, ROTULO_FILA } from '../../lib/filaRotulos';
+import { lugarDoMenu } from '../../lib/lugarDoMenu';
+import { andarNoMenu, itensDoMenu } from '../common/teclasDeMenu';
 
 export interface MoveOption {
   /** Identificador da coluna de destino. */
@@ -36,24 +39,43 @@ interface MoveMenuProps {
   semAgora?: string | null;
 }
 
-/**
- * Menu "Mover para" de um card. É o caminho de teclado do quadro: arrastar exige
- * ponteiro, então toda coluna de destino também precisa estar a um Tab e um Enter
- * de distância. Serve igualmente a quem só prefere não arrastar.
- */
-/** Altura estimada do painel, só para decidir se ele abre para cima ou para baixo. */
-const ALTURA_ITEM = 32;
-const ALTURA_EXTRA = 44;
 /** Quanto o gatilho pode andar antes de o painel deixar de apontar para ele. */
 const TOLERANCIA_ANCORA = 12;
 
+/**
+ * Menu "Mover para" de uma tarefa, na linha e no card. É o caminho de teclado:
+ * arrastar exige ponteiro, então toda coluna de destino também precisa estar a um
+ * Tab e um Enter de distância. Serve igualmente a quem só prefere não arrastar.
+ *
+ * O painel sai para o `<body>`: a lista é um contêiner de medida (`rol.css`), e
+ * dentro dela o `fixed` mediria a lista em vez da janela.
+ */
 export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Mover para', status, fila, semAgora }: MoveMenuProps) {
   const [open, setOpen] = useState(false);
-  // Coordenadas de viewport: o painel é `fixed` porque o corpo da coluna rola e
-  // recortaria um popover posicionado dentro dele.
-  const [coords, setCoords] = useState<{ left: number; top?: number; bottom?: number }>({ left: 0 });
+  // Coordenadas da janela, medidas com o painel na tela.
+  const [lugar, setLugar] = useState<{ left: number; top: number; max?: number } | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const painelRef = useRef<HTMLDivElement>(null);
+
+  // A altura só se sabe com o painel na tela: no toque cada item tem 44px, e a
+  // estimativa que havia aqui o jogava para fora do alto da janela.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const botao = triggerRef.current?.getBoundingClientRect();
+    const painel = painelRef.current;
+    if (!botao || !painel) return;
+    const barra = document.querySelector<HTMLElement>('.nav-bottom')?.offsetHeight ?? 0;
+    setLugar({ left: botao.right, ...lugarDoMenu(botao, painel.offsetHeight, window.innerHeight, barra) });
+    itensDoMenu(painel)[0]?.focus({ preventScroll: true });
+    // A altura limitada desta vez não pode entrar na medida da próxima.
+    return () => setLugar(null);
+  }, [open]);
+
+  function fechar() {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
 
   // Fecha ao apontar fora ou no Esc, devolvendo o foco ao gatilho — senão o foco
   // cairia no <body> e a navegação por teclado perderia o lugar.
@@ -70,13 +92,13 @@ export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Move
     // `pointerdown` e não `mousedown`: cobre toque e caneta sem depender do
     // evento de mouse sintético, que nem sempre chega antes do clique.
     const onDown = (e: PointerEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+      const alvo = e.target as Node;
+      if (!wrapRef.current?.contains(alvo) && !painelRef.current?.contains(alvo)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        setOpen(false);
-        triggerRef.current?.focus();
+        fechar();
       }
     };
     const onScroll = () => {
@@ -102,39 +124,27 @@ export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Move
     };
   }, [open]);
 
-  function toggle() {
-    if (open) {
-      setOpen(false);
-      return;
-    }
-    const r = triggerRef.current?.getBoundingClientRect();
-    if (r) {
-      const itens = options.length + (status ? TASK_STATUSES.length : 0) + (fila ? FILAS.length : 0);
-      const altura = itens * ALTURA_ITEM + ALTURA_EXTRA * (1 + (status ? 1 : 0) + (fila ? 1 : 0));
-      // Abre para cima quando cabe; senão para baixo. O card costuma estar na
-      // metade de baixo da coluna, então "para cima" é o caso comum.
-      setCoords(r.top >= altura
-        ? { left: r.right, bottom: window.innerHeight - r.top + 4 }
-        : { left: r.right, top: r.bottom + 4 });
-    }
-    setOpen(true);
+  // Enter num item também é Enter no card, que abriria o modal por cima. O Esc é
+  // ouvido no documento, em captura.
+  function aoTeclar(e: TeclaReact) {
+    e.stopPropagation();
+    // O painel mora no fim do <body>: o Tab continua de onde o menu foi aberto.
+    if (e.key === 'Tab') { fechar(); return; }
+    andarNoMenu(e, painelRef.current);
   }
 
   function handleMove(id: string) {
-    setOpen(false);
-    triggerRef.current?.focus();
+    fechar();
     onMove(id);
   }
 
   function handleFila(f: Fila) {
-    setOpen(false);
-    triggerRef.current?.focus();
+    fechar();
     fila?.onEscolher(f);
   }
 
   function handleStatus(s: TaskStatus) {
-    setOpen(false);
-    triggerRef.current?.focus();
+    fechar();
     status?.onEscolher(s);
   }
 
@@ -142,8 +152,9 @@ export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Move
     <div className="move-menu" ref={wrapRef} onClick={e => e.stopPropagation()}>
       <button
         ref={triggerRef}
+        type="button"
         className="move-menu-trigger"
-        onClick={toggle}
+        onClick={() => setOpen(v => !v)}
         onKeyDown={e => e.stopPropagation()}
         aria-expanded={open}
         aria-haspopup="menu"
@@ -152,16 +163,15 @@ export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Move
       >
         ⋯
       </button>
-      {open && (
+      {open && createPortal(
         <div
+          ref={painelRef}
           className="move-menu-panel"
           role="menu"
           aria-label={titulo}
-          // Enter num item também é Enter no card, que abriria o modal por cima.
-          // O Esc continua funcionando: é ouvido no documento, em captura.
-          onKeyDown={e => e.stopPropagation()}
+          onKeyDown={aoTeclar}
           // Coordenadas medidas em runtime; a aparência toda vem do CSS.
-          style={{ left: coords.left, top: coords.top, bottom: coords.bottom }}
+          style={{ left: lugar?.left, top: lugar?.top, maxHeight: lugar?.max }}
         >
           <div className="move-menu-title">{titulo}</div>
           {options.map(opt => (
@@ -209,7 +219,8 @@ export function MoveMenu({ options, currentId, onMove, taskLabel, titulo = 'Move
               ))}
             </>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

@@ -2,34 +2,34 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { alternarDono, type OpcaoDono } from '../../lib/agrupamentoDono';
 import { chaveDoNome } from '../../lib/nomes';
 
-/** Largura do painel em `primitives.css` — só para decidir para que lado ele abre. */
-const LARGURA_PAINEL = 320;
+/** A largura do painel em `primitives.css`, que encolhe na tela estreita: decide para que lado ele abre. */
+const larguraDoPainel = () => Math.min(320, window.innerWidth - 32);
 
 interface FiltroPessoasProps {
   opcoes: OpcaoDono[];
   /** Lista vazia = todas as pessoas, como no filtro de status. */
   selecionados: string[];
   onChange: (ids: string[]) => void;
-  /** Ficha de quem usa o app. Sem ficha, o atalho "Só as minhas" não aparece. */
-  autorId: string | null;
 }
 
 /**
- * Filtro de pessoas da aba Tarefas — vale para a Lista e o Quadro.
+ * O campo Pessoas dos filtros de Tarefas. Quem quer só o que é seu usa a pílula
+ * "Minhas".
  *
  * É um painel, não um `<select multiple>`: com uma dúzia de pessoas a busca e o
  * número de tarefas abertas ao lado do nome são o que torna a escolha rápida, e
  * o select nativo não mostra nenhum dos dois.
  */
-export function FiltroPessoas({ opcoes, selecionados, onChange, autorId }: FiltroPessoasProps) {
+export function FiltroPessoas({ opcoes, selecionados, onChange }: FiltroPessoasProps) {
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState('');
-  // O botão fica no fim da barra em tela larga e no começo no celular: o
-  // painel abre para o lado onde cabe, senão vaza pela borda da janela.
+  // O painel é mais largo que o campo: abre para o lado onde cabe, senão vaza
+  // pela borda da janela.
   const [alinhamento, setAlinhamento] = useState<'inicio' | 'fim'>('inicio');
   const wrapRef = useRef<HTMLDivElement>(null);
   const gatilhoRef = useRef<HTMLButtonElement>(null);
-  const painelId = useId();
+  const id = useId();
+  const painelId = `${id}-painel`;
 
   const todos = useMemo(() => opcoes.map(o => o.id), [opcoes]);
   // Ficha que sumiu (mesclada, excluída) não conta: senão o botão diria
@@ -66,43 +66,26 @@ export function FiltroPessoas({ opcoes, selecionados, onChange, autorId }: Filtr
 
   useEffect(() => { if (!aberto) setBusca(''); }, [aberto]);
 
-  const soMinhas = autorId != null && todos.includes(autorId);
-  const soAsMinhasAtivo = soMinhas && ativos.length === 1 && ativos[0] === autorId;
-
   return (
     <div className="filtro-pessoas" ref={wrapRef}>
-      {/* O caso mais comum — "o que é meu" — em um clique, sem abrir o painel. */}
-      {soMinhas && (
-        <button
-          type="button"
-          className="filtro-pessoas-minhas"
-          aria-pressed={soAsMinhasAtivo}
-          onClick={() => onChange(soAsMinhasAtivo ? [] : [autorId])}
-          title={soAsMinhasAtivo ? 'Voltar a ver todas as pessoas' : 'Mostrar só as tarefas que são suas'}
-        >
-          Minhas
-        </button>
-      )}
+      <span id={`${id}-rotulo`}>Pessoas</span>
       <button
         ref={gatilhoRef}
+        id={`${id}-gatilho`}
         type="button"
         className="filtro-pessoas-gatilho"
+        aria-labelledby={`${id}-rotulo ${id}-gatilho`}
         data-ativo={recorte || undefined}
         aria-expanded={aberto}
         aria-haspopup="dialog"
         aria-controls={aberto ? painelId : undefined}
         onClick={() => {
           const r = gatilhoRef.current?.getBoundingClientRect();
-          if (r) setAlinhamento(r.left + LARGURA_PAINEL > window.innerWidth ? 'fim' : 'inicio');
+          if (r) setAlinhamento(r.left + larguraDoPainel() > window.innerWidth ? 'fim' : 'inicio');
           setAberto(v => !v);
         }}
       >
-        {recorte ? (
-          <>
-            Pessoas
-            <span className="filtros-toggle-count tabular">{ativos.length} de {todos.length}</span>
-          </>
-        ) : 'Todas as pessoas'}
+        <span className="tabular">{recorte ? `${ativos.length} de ${todos.length}` : 'Todas as pessoas'}</span>
         <span className="seta-menu" aria-hidden="true" />
       </button>
 
@@ -118,9 +101,6 @@ export function FiltroPessoas({ opcoes, selecionados, onChange, autorId }: Filtr
             autoFocus
           />
           <div className="filtro-pessoas-atalhos">
-            {soMinhas && (
-              <button type="button" onClick={() => onChange([autorId])}>Só as minhas</button>
-            )}
             <button type="button" onClick={() => onChange([])} disabled={!recorte}>Todas</button>
           </div>
           <ul className="filtro-pessoas-lista">
@@ -152,31 +132,5 @@ export function FiltroPessoas({ opcoes, selecionados, onChange, autorId }: Filtr
         </div>
       )}
     </div>
-  );
-}
-
-interface EtiquetasPessoasProps {
-  opcoes: OpcaoDono[];
-  selecionados: string[];
-  onChange: (ids: string[]) => void;
-}
-
-/** O recorte ativo à vista, com × para tirar cada pessoa sem abrir o painel. */
-export function EtiquetasPessoas({ opcoes, selecionados, onChange }: EtiquetasPessoasProps) {
-  const escolhidas = opcoes.filter(o => selecionados.includes(o.id));
-  if (escolhidas.length === 0) return null;
-  return (
-    <ul className="filtro-pessoas-etiquetas" aria-label="Pessoas no filtro">
-      {escolhidas.map(o => (
-        <li key={o.id}>
-          {o.nome}
-          <button
-            type="button"
-            aria-label={`Tirar ${o.nome} do filtro`}
-            onClick={() => onChange(selecionados.filter(id => id !== o.id))}
-          >×</button>
-        </li>
-      ))}
-    </ul>
   );
 }

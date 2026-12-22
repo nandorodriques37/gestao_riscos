@@ -41,6 +41,8 @@ export const ICONES = {
   triagem: svg(<><path d="M4 5h16" /><path d="M7 12h10" /><path d="M10 19h4" /></>),
   /** Folha com o canto dobrado e duas linhas de texto: a página da aba Anotações. */
   anotacoes: svg(<><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" /><path d="M14 3v5h5" /><path d="M9 13h6" /><path d="M9 17h4" /></>),
+  /** A busca geral, na folha "Mais". */
+  busca: svg(<><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></>),
   /** Só a barra inferior usa: abre a folha com o resto dos destinos. */
   mais: svg(<><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" /><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none" /></>),
 };
@@ -80,16 +82,15 @@ export const GRUPOS: Grupo[] = [
 export const TRIAGEM: Secao = { id: 'triagem', label: 'Triagem', icone: ICONES.triagem };
 
 /**
- * Os quatro destinos fixos da barra inferior: um por camada da cadeia
- * (objetivo → iniciativa → risco → trabalho), que é o próprio princípio
- * organizador do app. O resto — Iniciativas, Pessoas, Anotações, Triagem —
- * vive atrás do botão "Mais", com os grupos inteiros e os mesmos rótulos do
- * rail.
+ * Os quatro destinos fixos da barra inferior: o Painel e as três telas onde se
+ * trabalha no telefone — iniciativa, risco e tarefa. O Plano se lê uma vez por
+ * semana, em reunião; ele, Pessoas, Anotações e Triagem vivem atrás do botão
+ * "Mais", com os grupos inteiros e os mesmos rótulos do rail.
  *
  * Quatro e não cinco: a quinta fatia é o "Mais", e uma barra de seis a 375px
  * devolveria o problema que ela existe para resolver.
  */
-export const DESTINOS_BARRA: Tab[] = ['painel', 'objetivos', 'registro', 'tarefas'];
+export const DESTINOS_BARRA: Tab[] = ['painel', 'iniciativas', 'registro', 'tarefas'];
 
 /** Grupo ao qual um destino pertence — é a primeira metade da migalha do header. */
 export function grupoDe(id: Tab): string | undefined {

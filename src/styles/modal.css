@@ -176,7 +176,9 @@
   gap: var(--sp-3);
 }
 
+/* Em bloco: em linha a margem de baixo não vale, e o rótulo colava no campo. */
 .modal-field-label {
+  display: block;
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   color: var(--ink-3);
@@ -195,7 +197,7 @@
   text-overflow: ellipsis;
   color: var(--ink-1);
   background: var(--bg-surface);
-  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+  transition: border-color var(--dur-fast) var(--ease);
 }
 
 select.modal-input {
@@ -212,12 +214,9 @@ select.modal-input {
   line-height: 1.45;
 }
 
-/* Foco com anel visível — antes o foco mudava só a cor da borda, o que quase
-   não se percebia. */
 .modal-input:focus,
 .modal-textarea:focus {
   border-color: var(--focus);
-  box-shadow: 0 0 0 var(--focus-w) var(--focus-ring);
 }
 
 /* ---------- Plano de ação ----------
@@ -878,17 +877,47 @@ select.modal-input {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* Três botões não cabem numa linha: "Criar tarefa" sobe, inteiro, e os
-     outros dois dividem a linha de baixo. */
-  .modal-footer-actions[data-criar] {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+}
+
+/* Celular: cabeçalho e rodapé numa fileira cada um, e o resto da tela é do
+   formulário. "Cancelar" sai: o × do alto fecha do mesmo jeito, e pergunta
+   antes de descartar o que foi escrito. Sem "Excluir", as ações dividem a
+   largura toda. */
+@media (max-width: 760px) {
+  .modal-header > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--sp-3);
+    min-width: 0;
   }
 
-  .modal-footer-actions[data-criar] .modal-btn-save {
-    order: -1;
-    grid-column: 1 / -1;
+  .modal-title {
+    font-size: var(--fs-card);
+  }
+
+  .modal-subtitle {
+    margin: 0;
+  }
+
+  .detail-context {
+    padding-block: var(--sp-2) 0;
+  }
+
+  .modal-cancelar {
+    display: none;
+  }
+
+  .modal-btn-delete {
+    padding-inline: 0;
+  }
+
+  .modal-footer:not(:has(> .modal-btn-delete)) > .modal-footer-actions {
+    flex: 1;
+  }
+
+  .modal-footer:not(:has(> .modal-btn-delete)) > .modal-footer-actions > button {
+    flex: 1 1 auto;
   }
 }
 
@@ -1069,6 +1098,13 @@ select.modal-input {
   background: var(--bg-sunken);
   font-size: var(--fs-xs);
   color: var(--ink-3);
+}
+
+/* Sem teclado, a dica de teclas não serve. */
+@media (hover: none) {
+  .paleta-dica {
+    display: none;
+  }
 }
 
 .paleta-dica kbd,

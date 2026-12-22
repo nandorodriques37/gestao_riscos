@@ -1,6 +1,6 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { ATALHOS_PRAZO, ROTULO_ATALHO, dataDoAtalho } from '../../lib/prazoAtalhos';
-import type { GrupoLista } from './GrupoCabecalho';
+import type { GrupoLista } from './gruposDaLista';
 import { useCriarEmLinha } from './criarEmLinha';
 
 /** O Chrome entrega o ano do campo de data aos pedaços ("0002"). */
@@ -9,15 +9,14 @@ function dataCompleta(v: string): boolean {
 }
 
 /**
- * "+ Nova tarefa" no topo de um grupo: título, prazo por atalho e Enter.
- * Fila, dono e frente vêm do grupo. Depois de criar, o campo limpa e fica
- * aberto com o mesmo prazo — é como se lança uma lista de uma vez. O prazo
- * continua obrigatório: a criação rápida não abre exceção à regra do servidor.
+ * O formulário curto que o "+ Nova" da faixa abre no topo do grupo: título, prazo
+ * por atalho e Enter. Fila, dono e frente vêm do grupo. Depois de criar, o campo
+ * limpa e fica aberto com o mesmo prazo — é como se lança uma lista de uma vez. O
+ * prazo continua obrigatório: a criação rápida não abre exceção à regra do servidor.
  */
-export function NovaTarefaEmLinha({ grupo, colSpan }: { grupo: GrupoLista; colSpan?: number }) {
+export function NovaTarefaEmLinha({ grupo, onFechar }: { grupo: GrupoLista; onFechar: () => void }) {
   const ctx = useCriarEmLinha();
   const preset = ctx?.presetDoGrupo(grupo) ?? null;
-  const [aberto, setAberto] = useState(false);
   const [titulo, setTitulo] = useState('');
   const [prazo, setPrazo] = useState('');
   // O que está no campo de data, mesmo pela metade; `prazo` só recebe data inteira.
@@ -28,33 +27,10 @@ export function NovaTarefaEmLinha({ grupo, colSpan }: { grupo: GrupoLista; colSp
   const tituloRef = useRef<HTMLInputElement>(null);
   const id = useId();
 
+  // O Agora que encheu com a última criação fecha o formulário com ele.
   if (!ctx || !preset) return null;
   const { criar, pessoas } = ctx;
   const pedeDono = preset.dono_id == null;
-  // Na tabela vira uma linha própria; nos cartões, um bloco. Quem não aceita
-  // tarefa nova não deixa nem a linha vazia.
-  const envolver = (conteudo: ReactNode) => (colSpan == null ? conteudo : (
-    <tr className="nova-em-linha-tr"><td colSpan={colSpan}>{conteudo}</td></tr>
-  ));
-
-  if (!aberto) {
-    return envolver(
-      <button
-        type="button"
-        className="nova-em-linha-abrir"
-        onClick={() => setAberto(true)}
-        aria-label={`Nova tarefa em ${grupo.nome}`}
-      >
-        + Nova tarefa
-      </button>,
-    );
-  }
-
-  function fechar() {
-    setAberto(false);
-    setErro(null);
-    setTitulo('');
-  }
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -75,12 +51,12 @@ export function NovaTarefaEmLinha({ grupo, colSpan }: { grupo: GrupoLista; colSp
     tituloRef.current?.focus();
   }
 
-  return envolver(
+  return (
     <form
       className="nova-em-linha"
       aria-label={`Nova tarefa em ${grupo.nome}`}
       onSubmit={e => { void enviar(e); }}
-      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } }}
+      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onFechar(); } }}
     >
       <label className="sr-only" htmlFor={`${id}-titulo`}>Título da nova tarefa</label>
       <input
@@ -133,8 +109,8 @@ export function NovaTarefaEmLinha({ grupo, colSpan }: { grupo: GrupoLista; colSp
       <button type="submit" className="btn modal-btn-save nova-em-linha-criar" disabled={gravando}>
         {gravando ? 'Criando…' : 'Criar'}
       </button>
-      <button type="button" className="nova-em-linha-fechar" onClick={fechar} aria-label="Fechar a nova tarefa">×</button>
+      <button type="button" className="nova-em-linha-fechar" onClick={onFechar} aria-label="Fechar a nova tarefa">×</button>
       {erro && <span className="nova-em-linha-erro" role="alert">{erro}</span>}
-    </form>,
+    </form>
   );
 }

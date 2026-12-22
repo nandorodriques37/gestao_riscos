@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   DndContext, DragOverlay, MouseSensor, TouchSensor, closestCorners,
   useSensor, useSensors,
@@ -12,11 +12,13 @@ import { KanbanColumn } from './KanbanColumn';
 import { KanbanCard, KanbanCardFace } from './KanbanCard';
 import type { MoveOption } from './MoveMenu';
 import type { Pessoa, TaskStatus } from '../../types';
-import { agruparPorDono, grupoDaLinha, type OpcaoDono } from '../../lib/agrupamentoDono';
+import { agruparPorDono, grupoDaLinha, type OpcaoDono, type VagasAgora } from '../../lib/agrupamentoDono';
 import { colunasDaFila, compararNaFaixa } from '../../lib/agrupamentoFila';
-import { FILAS } from '../../lib/filaTarefas';
+import { FILAS, type AcimaDoLimite } from '../../lib/filaTarefas';
 import { ATALHO_FILA, ROTULO_FILA } from '../../lib/filaRotulos';
 import { plural } from '../../lib/portfolioLabels';
+import { useSobraDaJanela } from '../../hooks/useSobraDaJanela';
+import { ExcessoDoAgora, PassouDoAgora } from './ExcessoDoAgora';
 import type { AoDeclararDono, AoMudarFila } from './FilaControles';
 
 interface TarefasKanbanProps {
@@ -36,7 +38,7 @@ interface TarefasKanbanProps {
    * não só quem já tem coluna: passar para quem está livre é o caso comum.
    */
   opcoesDono: OpcaoDono[];
-  /** Mudança de status pelo menu, quando a coluna não é o status. */
+  /** Mudança de status pelo menu, quando a coluna é a pessoa. */
   onStatus: (idx: number, status: TaskStatus) => void;
   /** Troca de fila (menu ⋯ e teclas 1·2·3) e "Declarar dono" no card. */
   onFila: AoMudarFila;
@@ -46,14 +48,18 @@ interface TarefasKanbanProps {
    * Agora de cada pessoa na coluna por responsável.
    */
   todas?: readonly EnrichedTaskRow[];
+  /** Quem passou das vagas do Agora, para a coluna Agora por fila. */
+  excesso?: readonly AcimaDoLimite[];
 }
 
 interface Column {
   id: string;
   label: string;
   rows: EnrichedTaskRow[];
-  /** Linha de apoio do cabeçalho (atrasadas, risco crítico). */
-  sub?: string;
+  atrasadas?: number;
+  riscoCritico?: number;
+  /** Vagas do Agora da pessoa; nulo em "Sem dono". */
+  vagas?: VagasAgora | null;
   semDono?: boolean;
   /** Encerradas: só para ler — não é destino de drop nem de criação. */
   soLeitura?: boolean;
@@ -75,11 +81,9 @@ function buildColumns(
       label: g.nome,
       rows: g.linhas,
       semDono: g.semDono,
-      sub: [
-        g.atrasadas > 0 ? plural(g.atrasadas, 'atrasada', 'atrasadas') : '',
-        g.riscoCritico > 0 ? `${g.riscoCritico} risco crítico` : '',
-        g.agora ? (g.agora.cheio && !g.agora.excedido ? 'Agora cheio' : `Agora ${g.agora.ocupadas} de ${g.agora.limite}`) : '',
-      ].filter(Boolean).join(' · ') || undefined,
+      atrasadas: g.atrasadas,
+      riscoCritico: g.riscoCritico,
+      vagas: g.agora,
     }));
   }
 
@@ -90,10 +94,8 @@ function buildColumns(
       id: g.id,
       label: g.nome,
       rows: g.linhas,
-      sub: [
-        g.atrasadas > 0 ? plural(g.atrasadas, 'atrasada', 'atrasadas') : '',
-        g.riscoCritico > 0 ? `${g.riscoCritico} risco crítico` : '',
-      ].filter(Boolean).join(' · ') || undefined,
+      atrasadas: g.atrasadas,
+      riscoCritico: g.riscoCritico,
     }));
   }
 
@@ -105,10 +107,7 @@ function buildColumns(
       id: f,
       label: ROTULO_FILA[f],
       rows: porFaixa[f],
-      sub: [
-        porFaixa[f].filter(r => r.atrasada).length > 0
-          ? plural(porFaixa[f].filter(r => r.atrasada).length, 'atrasada', 'atrasadas') : '',
-      ].filter(Boolean).join(' · ') || undefined,
+      atrasadas: porFaixa[f].filter(r => r.atrasada).length,
     }));
     // Encerradas só aparecem quando a situação as traz, e numa coluna própria.
     if (porFaixa.encerradas.length > 0) {
@@ -140,6 +139,21 @@ function dicaDeDrop(groupBy: KanbanGroupBy, label: string): string {
   return `Solte aqui para mover para ${label}`;
 }
 
+/** O que pede decisão na coluna, na ordem da faixa da Lista. Quem passou das vagas é link; quem cabe, só número. */
+function apoioDaColuna({ id, label, atrasadas = 0, riscoCritico = 0, vagas }: Column, excesso: readonly AcimaDoLimite[]): ReactNode {
+  const agora = vagas && `Agora ${vagas.ocupadas} de ${vagas.limite}`;
+  return (
+    <>
+      {atrasadas > 0 && <span data-alerta="true">{plural(atrasadas, 'atrasada', 'atrasadas')}</span>}
+      {riscoCritico > 0 && <span>{riscoCritico} em risco crítico</span>}
+      <ExcessoDoAgora excesso={excesso} curto />
+      {vagas && (vagas.excedido
+        ? <PassouDoAgora pessoa={{ id, nome: label, n: vagas.ocupadas }}>{agora}</PassouDoAgora>
+        : <span>{agora}</span>)}
+    </>
+  );
+}
+
 const instrucoes = {
   draggable:
     'Para mover a tarefa, arraste o card até outra coluna. '
@@ -149,27 +163,14 @@ const instrucoes = {
 
 export function TarefasKanban({
   rows, groupBy, onMove, onOpen, onToggleConcluida, onAdd, onDraggingChange, pessoas, opcoesDono, onStatus,
-  onFila, onDono, todas = rows,
+  onFila, onDono, todas = rows, excesso = [],
 }: TarefasKanbanProps) {
   const [draggingIdx, setDraggingIdx] = useState<number | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
 
-  // O teto da coluna é "o que sobra da viewport abaixo do quadro" — é isso que
-  // mantém o cabeçalho e o rodapé da coluna à vista enquanto os cards rolam.
-  // Medir o próprio quadro em vez de chutar um offset fixo é o que faz isso
-  // continuar certo quando a faixa de KPIs quebra em duas linhas.
-  useEffect(() => {
-    const el = boardRef.current;
-    if (!el) return;
-    const medir = () => {
-      const topo = el.getBoundingClientRect().top + window.scrollY;
-      el.style.setProperty('--kanban-offset', `${Math.round(topo) + 24}px`);
-    };
-    medir();
-    const observer = new ResizeObserver(medir);
-    observer.observe(document.body);
-    return () => observer.disconnect();
-  }, []);
+  // A coluna ocupa o que sobra da janela: o cabeçalho dela fica à vista enquanto
+  // os cards rolam, e a página não rola junto.
+  useSobraDaJanela(boardRef, '--kanban-offset');
 
   // Mouse e toque em sensores separados: o TouchSensor só arma depois de 200ms
   // parado, que é o que deixa o dedo rolar o quadro sem levantar um card.
@@ -250,7 +251,7 @@ export function TarefasKanban({
             key={col.id}
             id={col.id}
             label={col.label}
-            sub={col.sub}
+            apoio={apoioDaColuna(col, porFila && col.id === 'agora' ? excesso : [])}
             semDono={col.semDono}
             count={col.rows.length}
             emptyHint={dicaDeDrop(groupBy, col.label)}
@@ -261,17 +262,16 @@ export function TarefasKanban({
               <KanbanCard
                 key={row.idx}
                 row={row}
+                por={groupBy}
                 currentColumnId={col.id}
                 moveOptions={moveOptions}
-                moveTitulo={porResponsavel ? 'Passar para' : 'Mover para'}
                 onMove={onMove}
-                onStatus={porResponsavel ? onStatus : undefined}
+                onStatus={onStatus}
                 onOpen={onOpen}
                 onToggleConcluida={onToggleConcluida}
                 onFila={onFila}
                 onDono={onDono}
                 pessoas={pessoas}
-                porFila={porFila}
               />
             ))}
           </KanbanColumn>
@@ -284,15 +284,15 @@ export function TarefasKanban({
           <div className="kanban-card kanban-card-overlay" data-tier={draggingRow.sinais.includes('risco_critico') ? 'critico' : undefined}>
             <KanbanCardFace
               row={draggingRow}
+              por={groupBy}
               currentColumnId={colunaDe(draggingRow)}
               moveOptions={moveOptions}
-              moveTitulo={porResponsavel ? 'Passar para' : 'Mover para'}
               onMove={onMove}
+              onStatus={onStatus}
               onToggleConcluida={onToggleConcluida}
               onFila={onFila}
               onDono={onDono}
               pessoas={pessoas}
-              porFila={porFila}
             />
           </div>
         )}

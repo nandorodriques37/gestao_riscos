@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normTaskStatus, taskStatusKind } from './taskCalculations';
+import { normTaskStatus } from './taskCalculations';
 
 describe('normTaskStatus', () => {
   it('vazio/null → A fazer', () => {
@@ -20,13 +20,5 @@ describe('normTaskStatus', () => {
 
   it('mantém valores que não casam as regras', () => {
     expect(normTaskStatus('Pausada')).toBe('Pausada');
-  });
-});
-
-describe('taskStatusKind', () => {
-  it('mapeia o status normalizado', () => {
-    expect(taskStatusKind('Em andamento')).toBe('atencao');
-    expect(taskStatusKind('Concluída')).toBe('ok');
-    expect(taskStatusKind('A fazer')).toBe('neutro');
   });
 });

@@ -4,7 +4,7 @@ interface AnexosBadgeProps {
 }
 
 /**
- * Marca de "esta tarefa tem imagem", na linha da tabela e no card do quadro.
+ * Marca de "esta tarefa tem imagem", na linha da lista e no card do quadro.
  * O número acompanha o desenho — o glifo sozinho não conta quantas são. Ícone
  * em SVG inline porque o projeto não usa biblioteca de ícones nem emoji.
  */

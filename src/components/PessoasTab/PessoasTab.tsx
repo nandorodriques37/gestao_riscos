@@ -113,7 +113,7 @@ export function PessoasTab({ pf, tarefas, onIrPara }: PessoasTabProps) {
   async function excluir(p: Pessoa) {
     const u = uso.find(x => x.pessoa.id === p.id);
     const consequencia = u && u.total > 0
-      ? `${p.nome} é dona de ${plural(u.total, 'item', 'itens')} (${plural(u.objetivos, 'objetivo', 'objetivos')}, `
+      ? `${p.nome} responde por ${plural(u.total, 'item', 'itens')} (${plural(u.objetivos, 'objetivo', 'objetivos')}, `
         + `${plural(u.iniciativas, 'iniciativa', 'iniciativas')}, ${plural(u.trabalho, 'tarefa ou ação', 'tarefas e ações')}). Excluir não apaga esses itens — `
         + 'deixa todos sem dono, e não há como saber depois quem era. Se a pessoa apenas saiu do '
         + 'time, marque como inativa: o histórico fica de pé.'
@@ -221,10 +221,10 @@ export function PessoasTab({ pf, tarefas, onIrPara }: PessoasTabProps) {
         aba="pessoas"
         titulo={ativas.length === 0 ? 'Pessoas' : conc.lider?.pessoa ? (
           conc.total === 1
-            ? `${conc.lider.pessoa.nome} é dono da única iniciativa ativa`
+            ? `${conc.lider.pessoa.nome} responde pela única iniciativa ativa`
             : (
               <>
-                {conc.lider.pessoa.nome} é dono de{' '}
+                {conc.lider.pessoa.nome} responde por{' '}
                 {concentrado ? <em>{conc.lider.n} das {conc.total}</em> : `${conc.lider.n} das ${conc.total}`} iniciativas ativas
               </>
             )

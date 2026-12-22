@@ -503,6 +503,7 @@ function App() {
         onPedirNome={pedirNome}
         theme={theme}
         onTheme={setTheme}
+        onAbrirPaleta={() => setPaletaAberta(true)}
       />
 
       <div className="app-conteudo">
@@ -585,7 +586,7 @@ function App() {
 
           {tab === 'registro' && modoRisco === 'analise' && <GraficosTab {...dadosDeRiscos} />}
 
-          {tab === 'tarefas' && <TarefasTab records={records} pf={pf} tarefas={tarefas} idsDoRecorte={idsDoRecorte} autor={autor} selecionada={route.tarefa} onSelecionar={id => navigate({ ...route, tarefa: id })} onAbrirRisco={id => { void navegarGuardado({ ...readRoute(''), tab: 'registro', risco: id }); }} />}
+          {tab === 'tarefas' && <TarefasTab records={records} pf={pf} tarefas={tarefas} idsDoRecorte={idsDoRecorte} recorte={route.recorte} autor={autor} selecionada={route.tarefa} onSelecionar={id => navigate({ ...route, tarefa: id })} onAbrirRisco={id => { void navegarGuardado({ ...readRoute(''), tab: 'registro', risco: id }); }} />}
 
           {tab === 'pessoas' && <PessoasTab pf={pf} tarefas={tarefas.tasks} onIrPara={irPara} />}
 

@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LugarDasAcoes } from './AcoesNoTopo';
 import { CabecalhoAba } from './CabecalhoAba';
 import { Insight } from './Insight';
 import { RecorteContext } from './recorte';
 
-afterEach(() => { cleanup(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const VISTAS = {
   rotulo: 'Modo de leitura dos riscos',
@@ -167,5 +168,66 @@ describe('embaixo do cabeçalho cabe uma coisa só', () => {
   it('sem faixa e sem recorte não sobra nada', () => {
     const { container } = render(<CabecalhoAba aba="registro" titulo="T" />);
     expect(container.querySelector('.page-bar')!.nextElementSibling).toBeNull();
+  });
+});
+
+describe('no celular os botões da aba moram na barra do topo', () => {
+  /** A janela na faixa da barra inferior, ou acima dela; `mudar` atravessa o corte. */
+  function janela(estreita: boolean) {
+    const ouvintes = new Set<() => void>();
+    const consulta = {
+      matches: estreita,
+      addEventListener: (_: string, f: () => void) => { ouvintes.add(f); },
+      removeEventListener: (_: string, f: () => void) => { ouvintes.delete(f); },
+    };
+    vi.stubGlobal('matchMedia', () => consulta);
+    return (agora: boolean) => act(() => { consulta.matches = agora; ouvintes.forEach(f => f()); });
+  }
+  const aba = (onClick = () => {}) => (
+    <CabecalhoAba
+      aba="registro" titulo="T" vistas={VISTAS}
+      ocasionais={{ acoes: [{ rotulo: '↓ CSV', onClick: () => {} }] }}
+      principal={{ rotulo: '+ Novo risco', onClick }}
+    />
+  );
+  const topo = () => within(screen.getByRole('banner', { name: 'Topo' }));
+  const pagina = () => within(screen.getByRole('main'));
+  const app = (onClick?: () => void) => (
+    <><div role="banner" aria-label="Topo"><LugarDasAcoes /></div><main>{aba(onClick)}</main></>
+  );
+
+  it('a troca de vista fica na página; o menu e o principal sobem', async () => {
+    janela(true);
+    const onClick = vi.fn();
+    render(app(onClick));
+    await userEvent.click(topo().getByRole('button', { name: '+ Novo risco' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(topo().getByRole('button', { name: 'Mais ações' })).toBeTruthy();
+    expect(pagina().queryByRole('button', { name: '+ Novo risco' })).toBeNull();
+    expect(pagina().getByRole('button', { name: 'Fila' })).toBeTruthy();
+  });
+
+  it('atravessar o corte muda os botões de lugar, sem duplicar nenhum', () => {
+    const mudar = janela(false);
+    render(app());
+    expect(pagina().getByRole('button', { name: '+ Novo risco' })).toBeTruthy();
+    mudar(true);
+    expect(screen.getAllByRole('button', { name: '+ Novo risco' })).toHaveLength(1);
+    expect(topo().getByRole('button', { name: '+ Novo risco' })).toBeTruthy();
+    mudar(false);
+    expect(pagina().getByRole('button', { name: '+ Novo risco' })).toBeTruthy();
+  });
+
+  it('sem barra do topo na tela, eles ficam na página', () => {
+    janela(true);
+    render(<main>{aba()}</main>);
+    expect(pagina().getByRole('button', { name: '+ Novo risco' })).toBeTruthy();
+  });
+
+  it('só o verbo do principal precisa caber: o resto do nome é marcado para sair da vista', () => {
+    render(aba());
+    const botao = screen.getByRole('button', { name: '+ Novo risco' });
+    expect(botao.textContent).toBe('+ Novo risco');
+    expect(botao.querySelector('.btn-resto')!.textContent).toBe('risco');
   });
 });

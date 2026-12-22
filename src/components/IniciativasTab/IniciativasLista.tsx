@@ -4,14 +4,14 @@ import { iniciativaAtiva } from '../../lib/portfolioMetrics';
 import { ROTULO_FORMA_MARCO, dataPlanoMarco, formaDoMarco } from '../../lib/marcos';
 import type { RitmoKr } from '../../lib/planoKr';
 import {
-  ROTULO_STATUS_INICIATIVA, formatarData, formatarMoeda, formatarNota,
+  ROTULO_STATUS_INICIATIVA, dataCurta, formatarData, formatarMoeda, formatarNota,
 } from '../../lib/portfolioLabels';
 import { PilulaConfianca } from '../ObjetivosTab/KrBarra';
 import { GlifoEstadoTarefa, type EstadoDaTarefa } from '../common/EstadoTarefa';
 import type { CorFaixa } from '../common/FaixaGrupo';
 import { GrupoRecolhivel } from '../common/GrupoRecolhivel';
 import { MarcoQuadrado } from './MarcoQuadrado';
-import { dataCurta, type AgrupamentoIni, type GrupoDeLinhas, type LinhaIniciativa } from './iniciativasUi';
+import type { AgrupamentoIni, GrupoDeLinhas, LinhaIniciativa } from './iniciativasUi';
 
 /** A forma do estado é a das tarefas: vazio, meio, cheio. A palavra vai sempre ao lado. */
 const FORMA: Record<StatusIniciativa, EstadoDaTarefa> = {

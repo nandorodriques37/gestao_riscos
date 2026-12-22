@@ -67,7 +67,7 @@ export function BarraLote({
           disabled={travada}
           onChange={e => { if (e.target.value) onAplicar({ fila: e.target.value as Fila }); }}
         >
-          <option value="">Mover para…</option>
+          <option value="">Mover…</option>
           {FILAS.map(f => {
             const motivo = vazia ? null : motivoAgora({ fila: f });
             return (
@@ -85,7 +85,7 @@ export function BarraLote({
           disabled={travada}
           onChange={e => { if (e.target.value) onAplicar({ dono_id: e.target.value }); }}
         >
-          <option value="">Passar para…</option>
+          <option value="">Passar…</option>
           {pessoas.map(p => {
             const motivo = vazia ? null : motivoAgora({ dono_id: p.id });
             return (

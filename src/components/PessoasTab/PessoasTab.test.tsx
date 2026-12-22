@@ -50,7 +50,7 @@ describe('quem é dono das iniciativas ativas', () => {
     montar([joao, kauan, lis, joel], [
       ...Array.from({ length: 3 }, () => iniciativa(joao)), iniciativa(kauan), iniciativa(null, 'aprovada'), iniciativa(joao, 'concluida'),
     ]);
-    expect(document.querySelector('.page-title')?.textContent).toBe('João Fernando é dono de 3 das 5 iniciativas ativas');
+    expect(document.querySelector('.page-title')?.textContent).toBe('João Fernando responde por 3 das 5 iniciativas ativas');
     expect(document.querySelector('.page-title em')?.textContent).toBe('3 das 5');
     expect(screen.getByRole('heading', { level: 2, name: /Quem é dono das 5 iniciativas ativas/ })).toBeTruthy();
     const barra = screen.getByRole('img', { name: 'João Fernando: 3; Kauan: 1; Sem dono: 1' });
@@ -67,9 +67,22 @@ describe('quem é dono das iniciativas ativas', () => {
     expect(miudas).toEqual(['Kauan2', 'Lis1']);
   });
 
+  it('com uma iniciativa só, o título diz isso', () => {
+    montar([joao], [iniciativa(joao)]);
+    expect(document.querySelector('.page-title')?.textContent).toBe('João Fernando responde pela única iniciativa ativa');
+  });
+
+  it('excluir a ficha diz por quantos itens a pessoa responde', async () => {
+    montar([joao, kauan], [iniciativa(joao), iniciativa(joao)], [tarefa(joao, 'agora')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Editar João Fernando' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Excluir' }));
+    const aviso = await screen.findByRole('dialog', { name: 'Excluir João Fernando?' });
+    expect(aviso.textContent).toContain('João Fernando responde por 3 itens (0 objetivos, 2 iniciativas, 1 tarefa ou ação)');
+  });
+
   it('sem concentração, o título não fica em alarme', () => {
     montar([joao, kauan, lis], [iniciativa(joao), iniciativa(kauan), iniciativa(lis)]);
-    expect(document.querySelector('.page-title')?.textContent).toContain('é dono de 1 das 3 iniciativas ativas');
+    expect(document.querySelector('.page-title')?.textContent).toContain('responde por 1 das 3 iniciativas ativas');
     expect(document.querySelector('.page-title em')).toBeNull();
   });
 

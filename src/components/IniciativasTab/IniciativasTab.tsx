@@ -373,7 +373,7 @@ export function IniciativasTab({
       {selecionada && (
         <div className="ini-page-detail">
           <div className="ini-back-bar">
-            <button className="btn btn-ghost" onClick={() => onSelecionar(null)}>← Voltar ao portfólio</button>
+            <button className="btn btn-ghost" onClick={() => onSelecionar(null)}>← Voltar <span className="ini-voltar-onde">ao portfólio</span></button>
             <h1 ref={tituloRef} tabIndex={-1}>Detalhe da iniciativa</h1>
           </div>
           {atual ? <IniciativaDetalhe
@@ -421,8 +421,8 @@ export function IniciativasTab({
               </>
             )}
           >
-            {!naMatriz && <div className="ini-barra-2">
-              <span className="ini-conta" role="status">
+            {!naMatriz && <div className="rol-barra-2">
+              <span className="rol-conta" role="status">
                 {filtradas.length === iniciativas.length ? plural(iniciativas.length, 'iniciativa', 'iniciativas') : `${filtradas.length} de ${iniciativas.length}`}
               </span>
               <span className="ini-legenda" aria-hidden="true">
@@ -431,7 +431,7 @@ export function IniciativasTab({
                 <span><MarcoQuadrado forma="previsto" />a fazer</span>
                 <span><MarcoQuadrado forma="atrasado" />vencido</span>
               </span>
-              <span className="ini-controles">
+              <span className="rol-controles">
                 <label>Agrupar<select className="select-filter" value={agrupamento} onChange={e => setAgrupamento(e.target.value as AgrupamentoIni)}>{AGRUPAMENTOS.map(a => <option key={a.chave} value={a.chave}>{a.label}</option>)}</select></label>
                 <label>Ordem<select className="select-filter" value={ordem} onChange={e => setOrdem(e.target.value as OrdemIni)}>{ORDENS.map(o => <option key={o.chave} value={o.chave}>{o.label}</option>)}</select></label>
               </span>

@@ -128,7 +128,8 @@
   white-space: nowrap;
 }
 
-.header-secao {
+.header-secao,
+.header-acoes {
   display: none;
 }
 
@@ -237,8 +238,8 @@
 }
 
 /* Em notebook estreito o texto do estado cede ao ponto, que continua dizendo
-   verde, âmbar ou vermelho. */
-@media (max-width: 1280px) {
+   verde, âmbar ou vermelho. No celular ele tem a linha dele (rail.css). */
+@media (min-width: 761px) and (max-width: 1280px) {
   .sync-status span:last-child {
     display: none;
   }
@@ -270,7 +271,7 @@
 }
 
 .seletor-tema-opcao[aria-checked='true'] {
-  background: var(--bg-surface);
+  background: var(--segmento-ativo);
   color: var(--ink-1);
   box-shadow: inset 0 0 0 1px var(--line-border);
 }
@@ -344,6 +345,8 @@
   line-height: 1.06;
   letter-spacing: var(--tracking-tight);
   color: var(--ink-1);
+  /* Em duas linhas, as duas parelhas: o número não se parte no meio. */
+  text-wrap: balance;
 }
 
 .page-title em {

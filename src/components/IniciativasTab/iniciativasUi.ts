@@ -3,7 +3,7 @@ import { computePrioriz, round2 } from '../../lib/calculations';
 import { dataPlanoMarco, estadoDoMarco } from '../../lib/marcos';
 import { chaveDoNome } from '../../lib/nomes';
 import { fimDaIniciativa, iniciativaAberta, krQueMove } from '../../lib/planoKr';
-import { ROTULO_FONTE, formatarData, plural } from '../../lib/portfolioLabels';
+import { ROTULO_FONTE, dataCurta, plural } from '../../lib/portfolioLabels';
 import { iniciativaAtiva } from '../../lib/portfolioMetrics';
 import { OBJETIVO_BALDE } from '../../lib/portfolioUi';
 
@@ -69,12 +69,6 @@ export function comecePorAqui(e: {
 /* ------------------------------------------------------------------ */
 /* Lista                                                               */
 /* ------------------------------------------------------------------ */
-
-/** "18/12", e com o ano só quando não é o corrente: "04/01/27". */
-export function dataCurta(iso: string, hoje: string): string {
-  const data = formatarData(iso);
-  return iso.slice(0, 4) === hoje.slice(0, 4) ? data.slice(0, 5) : data;
-}
 
 /** Tudo o que a linha mostra, já resolvido: a tela só desenha. */
 export interface LinhaIniciativa {

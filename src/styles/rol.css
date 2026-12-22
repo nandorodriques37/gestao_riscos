@@ -1,7 +1,7 @@
 /* Rol: a lista de trabalho, uma linha por item. A barra que filtra, o cabeçalho
-   das colunas, os grupos e as linhas de Iniciativas, Riscos e Pessoas saem
-   daqui; a folha de cada aba guarda só as colunas dela (`--rol-cols`) e o que
-   vai dentro das células.
+   das colunas, os grupos e as linhas de Tarefas, Iniciativas, Riscos e Pessoas
+   saem daqui; a folha de cada aba guarda só as colunas dela (`--rol-cols`) e o
+   que vai dentro das células.
 
    As formas seguem a largura da PÁGINA (contêiner `rol`), não a da janela: com o
    menu aberto a mesma janela dá 160px a menos. Nada `position: fixed` pode morar
@@ -26,6 +26,24 @@
 .rol-pilula-n { margin-left: var(--sp-2); font-weight: var(--fw-heavy); }
 .rol-busca { flex: 1 1 280px; gap: var(--sp-2); }
 .rol-busca .search-input { flex: 1; min-width: 0; max-width: none; }
+/* A tecla que leva à busca, desenhada dentro do campo. Só onde há teclado. */
+.rol-atalho { display: none; }
+@media (hover: hover) {
+  .rol-busca .search-input { padding-right: 34px; }
+  .rol-atalho { display: block; flex: none; width: 20px; margin: 0 var(--sp-2) 0 calc(-28px - var(--sp-2)); border: 1px solid var(--line-border); border-radius: var(--r-xs); color: var(--ink-3); font: inherit; font-size: var(--fs-xs); line-height: 18px; text-align: center; pointer-events: none; }
+}
+/* A lupa e os ícones são a forma estreita (adiante). */
+.rol-lupa, .rol-filtrar > svg { display: none; }
+/* Filtro dobrado que continua filtrando encurta a lista sem dizer por quê: o
+   selo diz quantos são. */
+.rol-filtrar-n { min-width: 18px; padding: 0 5px; border-radius: var(--r-full); background: var(--brand); color: var(--brand-ink); font-size: var(--fs-xs); line-height: 18px; text-align: center; }
+/* A segunda fileira: quantos estão na tela, à esquerda; como ler a lista, à direita. */
+.rol-barra-2, .rol-controles { display: flex; align-items: center; min-width: 0; }
+.rol-barra-2 { flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); }
+.rol-conta { font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--ink-1); white-space: nowrap; }
+.rol-controles { gap: var(--sp-3); margin-left: auto; }
+.rol-controles label { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-3); }
+.rol-controles .select-filter { field-sizing: content; }
 .rol-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--sp-3); }
 .rol-filtros label { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--ink-3); }
 .rol-filtros select { width: 100%; min-width: 0; }
@@ -69,22 +87,65 @@
   .rol-colunas, .rol-linha { column-gap: var(--sp-3); }
   .rol-pilulas .filter-pill { padding-inline: var(--sp-2); }
 }
-/* A barra quebra em três fileiras: presa, tomava um terço da tela. */
+/* Menu aberto a 1280px, tablet deitado: as pílulas numa fileira e o resto na
+   outra. Cada peça na sua, eram três. */
+@container rol (min-width: 700px) and (max-width: 1089px) {
+  .rol-barra.card { flex-flow: row wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+  .rol-barra-1, .rol-barra-2 { display: contents; }
+  .rol-pilulas, .rol-filtros { flex: 1 1 100%; }
+  .rol-barra-2 > * { order: 1; }
+  .rol-busca { order: 2; flex: 1 1 260px; }
+  .rol-barra-2 > .rol-controles { order: 3; }
+  .rol-filtros { order: 4; }
+}
+/* Em duas ou três fileiras, presa ela tomava um terço da tela. */
 @container rol (max-width: 939px) {
   .rol-barra.card { position: static; }
   .rol-barra.card::before { content: none; }
   .rol.card { --rol-topo: var(--header-h); }
 }
+/* Estreito: uma fileira só. As pílulas rolam de lado, e buscar e filtrar viram
+   ícones. Buscando, o campo toma o lugar das pílulas e a lupa vira o × de sair. */
+@container rol (max-width: 699px) {
+  .rol-barra-1 { flex-wrap: nowrap; gap: 0; }
+  /* Os 4px em volta são o lugar do anel de foco, que a rolagem recorta. */
+  .rol-pilulas { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; margin: calc(-1 * var(--sp-1)); padding: var(--sp-1) var(--sp-5) var(--sp-1) var(--sp-1); overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, black calc(100% - var(--sp-5)), transparent); }
+  .rol-pilulas .filter-pill { flex: none; }
+  .rol-pilulas:has(+ .rol-busca[data-aberta]) { display: none; }
+  .rol-busca { display: contents; }
+  .rol-busca .search-input { order: -1; flex: 1 1 0; display: none; padding-right: var(--sp-3); }
+  .rol-busca[data-aberta] .search-input { display: block; }
+  .rol-atalho, .rol-filtrar-texto, .rol-filtrar > .seta-menu { display: none; }
+  .rol-lupa, .rol-busca > .rol-filtrar { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--r-control); background: transparent; color: var(--ink-2); }
+  .rol-lupa svg, .rol-filtrar > svg { display: block; width: 20px; height: 20px; }
+  .rol-busca > .rol-filtrar[aria-expanded='true'] { background: var(--segmento-ativo); color: var(--ink-1); box-shadow: inset 0 0 0 1px var(--line-border); }
+  .rol-filtrar-n { position: absolute; top: 3px; right: 1px; }
+  .rol-barra:not([data-filtros]) .rol-limpar { display: none; }
+}
 @container rol (max-width: 559px) {
-  .rol-barra.card { padding: var(--sp-2) var(--sp-3); }
-  .rol-pilulas { flex: 1 1 100%; flex-wrap: nowrap; margin-inline: calc(-1 * var(--sp-3)); padding-inline: var(--sp-3); overflow-x: auto; scrollbar-width: none; }
-  .rol-pilulas .filter-pill { flex: none; padding-inline: var(--sp-3); }
+  /* Sem cartão em volta: a barra é a própria página, e os filtros abertos, um cartão. */
+  .rol-barra.card { padding: 0; border: 0; border-radius: 0; background: transparent; }
+  .rol-pilulas .filter-pill { padding-inline: var(--sp-3); }
+  .rol-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--sp-3); border: 1px solid var(--line-hairline); border-radius: var(--r-card); background: var(--bg-surface); }
+  /* A contagem fica para o leitor de tela; agrupar e ordenar moram em "Filtros". */
+  .rol-barra-2 { display: contents; }
+  .rol-conta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rol-barra:not([data-filtros]) .rol-controles { display: none; }
+  .rol-controles { display: grid; grid-template-columns: 1fr 1fr; align-items: end; margin-left: 0; }
+  .rol-controles label { display: grid; gap: var(--sp-1); }
+  .rol-controles .select-filter { width: 100%; }
 
-  .rol.card { padding: 0 var(--sp-3) var(--sp-3); }
-  .rol-grupo .faixa-grupo { gap: 0 var(--sp-2); min-height: var(--tap-min); padding: var(--sp-2) var(--sp-3); }
-  .rol-grupo .faixa-grupo-esq { width: 100%; }
+  /* A faixa do grupo é uma tira reta, de borda a borda: cartão dentro do cartão
+     gastava 24px de cada lado numa tela de 390. */
+  .rol.card { padding: 0; }
+  .rol-grupo { padding-top: 0; }
+  .rol-grupo .faixa-grupo { gap: 0 var(--sp-2); min-height: 44px; padding: var(--sp-2) var(--sp-3); border-width: 0 0 1px; border-radius: 0; box-shadow: inset 4px 0 0 var(--faixa-cor); }
+  .rol-grupo + .rol-grupo .faixa-grupo { border-top: 1px solid var(--line-hairline); }
+  .rol-grupo:last-child .faixa-grupo:only-child { border-bottom: 0; }
+  .rol-grupo .faixa-grupo-esq { gap: var(--sp-2); }
   .rol-grupo .faixa-grupo-icone { display: none; }
-  .rol-grupo .faixa-grupo-titulo { flex: 1; font-size: var(--fs-lg); line-height: 1.25; }
+  .rol-grupo .faixa-grupo-titulo { font-size: var(--fs-lg); line-height: 1.25; }
+  .rol-grupo .faixa-grupo-contagem { padding: 0 var(--sp-2); }
   /* Sob o nome, não sob a seta. */
   .rol-grupo .faixa-grupo-dir { width: 100%; padding-left: calc(var(--sp-3) + var(--sp-2)); }
   .rol-unidade { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

@@ -23,7 +23,7 @@ function dataCompleta(v: string): boolean {
 /**
  * "definir prazo →" na célula vazia de uma tarefa aberta. Abre DENTRO da
  * própria célula — campo de data e os atalhos Hoje · Sexta · +7 dias —, sem
- * popover: a tabela rola, e um flutuante seria cortado pelo envelope dela.
+ * popover: o cartão da lista cortaria o que saísse dele.
  *
  * Grava na hora, como a fila e o dono: a linha só mostra a data depois que o
  * servidor aceita, e uma recusa vai para o aviso fixo da aba.

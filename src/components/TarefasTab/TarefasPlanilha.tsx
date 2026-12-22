@@ -9,6 +9,8 @@ import {
 import { FILAS } from '../../lib/filaTarefas';
 import { ROTULO_FILA } from '../../lib/filaRotulos';
 import { readColWidths, writePref } from '../../lib/uiPrefs';
+import { useEstreito } from '../../hooks/useEstreito';
+import { useSobraDaJanela } from '../../hooks/useSobraDaJanela';
 import { EmptyState } from '../common/EmptyState';
 import { PrazoCell } from './PrazoCell';
 import { VinculoChip } from './VinculoChip';
@@ -19,19 +21,6 @@ import { NovaLinhaPlanilha, type CriarNaPlanilha } from './NovaLinhaPlanilha';
 const LARGURAS_KEY = 'riskMatrix.tasks.planilha.colWidths.v1';
 const LARGURA_MIN = 72;
 const TAREFA_ESTREITA = 168;
-const FAIXA_ESTREITA = '(max-width: 760px)';
-
-function useEstreita(): boolean {
-  const [estreita, setEstreita] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(FAIXA_ESTREITA).matches);
-  useEffect(() => {
-    const consulta = window.matchMedia?.(FAIXA_ESTREITA);
-    if (!consulta) return;
-    const mudar = () => setEstreita(consulta.matches);
-    consulta.addEventListener('change', mudar);
-    return () => consulta.removeEventListener('change', mudar);
-  }, []);
-  return estreita;
-}
 
 export type SalvarCelula = (id: string, patch: Partial<Task>) => Promise<boolean>;
 
@@ -50,6 +39,8 @@ interface TarefasPlanilhaProps {
   onCriar: CriarNaPlanilha;
   autorId: string | null;
   frentes: string[];
+  /** "50 de 233", no pé da grade. */
+  contagem: string;
   emptyMessage?: string;
   emptyHint?: string;
 }
@@ -79,7 +70,7 @@ function startResize(e: React.MouseEvent, id: string, inicio: number, mudar: (id
  */
 export function TarefasPlanilha({
   linhas, base, filtros, onFiltros, ordem, onOrdem, pessoas, onSalvar, onAbrir, onCriar, autorId, frentes,
-  emptyMessage, emptyHint,
+  contagem, emptyMessage, emptyHint,
 }: TarefasPlanilhaProps) {
   const [larguras, setLarguras] = useState(() => readColWidths(LARGURAS_KEY));
   const [ativa, setAtiva] = useState<Celula>({ r: 0, c: 1 });
@@ -87,6 +78,7 @@ export function TarefasPlanilha({
   const [salvando, setSalvando] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [recusadas, setRecusadas] = useState<ReadonlySet<string>>(() => new Set());
   const gradeRef = useRef<HTMLDivElement>(null);
+  const peRef = useRef<HTMLDivElement>(null);
   const focar = useRef(false);
 
   // Larguras gravadas com atraso: arrastar a borda dispara dezenas por segundo.
@@ -95,20 +87,9 @@ export function TarefasPlanilha({
     return () => clearTimeout(id);
   }, [larguras]);
 
-  // A grade rola dentro de si (cabeçalho e Tarefa fixos): a altura é o que
-  // sobra da janela abaixo dela, medida como a do Quadro.
-  useLayoutEffect(() => {
-    const el = gradeRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const medir = () => {
-      const topo = el.getBoundingClientRect().top + window.scrollY;
-      el.style.setProperty('--planilha-offset', `${Math.round(topo) + 24}px`);
-    };
-    medir();
-    const obs = new ResizeObserver(medir);
-    obs.observe(document.body);
-    return () => obs.disconnect();
-  }, []);
+  // A grade rola dentro de si (cabeçalho e Tarefa fixos) e ocupa o que sobra da
+  // janela, já com o pé à vista.
+  useSobraDaJanela(gradeRef, '--planilha-offset', peRef);
 
   // Célula ativa fora da tela (filtro, linha que sumiu): volta para dentro.
   const r = Math.min(ativa.r, Math.max(0, linhas.length - 1));
@@ -196,7 +177,7 @@ export function TarefasPlanilha({
   }
 
   // No celular a Tarefa, presa à esquerda, não pode tomar 2/3 da tela.
-  const estreita = useEstreita();
+  const estreita = useEstreito();
   const largura = (col: DefColuna) => (estreita && col.id === 'tarefa'
     ? Math.min(TAREFA_ESTREITA, larguras[col.id] ?? col.largura)
     : larguras[col.id] ?? col.largura);
@@ -308,7 +289,10 @@ export function TarefasPlanilha({
         {frentes.map(f => <option key={f} value={f} />)}
       </datalist>
       {vazia && emptyMessage && <EmptyState message={emptyMessage} hint={emptyHint} />}
-      <NovaLinhaPlanilha pessoas={pessoas} autorId={autorId} frentes={frentes} onCriar={onCriar} />
+      <div className="planilha-pe links-curtos" ref={peRef}>
+        <NovaLinhaPlanilha pessoas={pessoas} autorId={autorId} frentes={frentes} onCriar={onCriar} />
+        <span className="tabular" role="status">{contagem}</span>
+      </div>
     </div>
   );
 }
@@ -342,7 +326,7 @@ function Conteudo({ row, col, pendente, onAbrir }: {
       return <PrazoCell prazo={row.task.prazo} atrasada={row.atrasada} rotina={row.vinculo?.rotina ?? row.task.triagem === 'rotina'} venceEm={row.venceEmDias} />;
     case 'fila':
       if (encerrada(row)) return <span className="planilha-vazio" title="Encerrada — fora da fila">—</span>;
-      return <span className="planilha-pill" data-fila={row.fila}>{ROTULO_FILA[row.fila]}</span>;
+      return <span className="tf-fila" data-fila={row.fila}>{ROTULO_FILA[row.fila]}</span>;
     case 'status':
       return <span className="planilha-pill" data-status={row.normSt}>{row.normSt}</span>;
     case 'responsavel':

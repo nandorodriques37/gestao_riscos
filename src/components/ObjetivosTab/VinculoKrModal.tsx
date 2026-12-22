@@ -109,7 +109,7 @@ export function VinculoKrModal({ alvo, objetivos, krs, iniciativas, onVincular, 
       error={erro}
       rodape={
         <div className="modal-footer-actions">
-          <button className="btn btn-ghost" onClick={onClose}>Cancelar</button>
+          <button className="btn btn-ghost modal-cancelar" onClick={onClose}>Cancelar</button>
           <button className="btn modal-btn-save" disabled={!escolha || salvando} onClick={() => { void vincular(); }}>
             {salvando ? 'Vinculando…' : 'Vincular'}
           </button>

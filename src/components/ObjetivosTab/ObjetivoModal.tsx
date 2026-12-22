@@ -68,7 +68,7 @@ export function ObjetivoModal({ objetivo, pessoas, onSalvar, onExcluir, onClose,
             <button className="btn modal-btn-delete" disabled={salvando} onClick={onExcluir}>Excluir</button>
           )}
           <div className="modal-footer-actions">
-            <button className="btn btn-ghost" onClick={fechar}>Cancelar</button>
+            <button className="btn btn-ghost modal-cancelar" onClick={fechar}>Cancelar</button>
             <button
               className="btn modal-btn-save"
               onClick={() => { void salvar(); }}

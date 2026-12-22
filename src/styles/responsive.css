@@ -89,12 +89,6 @@
     min-width: 44px;
   }
 
-  .filter-row {
-    position: relative;
-    top: auto;
-    overflow-x: auto;
-  }
-
   .kanban-board {
     scroll-snap-type: x proximity;
   }
@@ -107,19 +101,15 @@
      paisagem, num aparelho com entalhe, o conteúdo alcançaria a borda física da
      tela e a primeira coluna sumiria embaixo dela. */
   .app-header-inner {
-    padding-inline: max(var(--sp-3), env(safe-area-inset-left));
-    gap: var(--sp-3);
+    padding-inline: max(var(--sp-3), env(safe-area-inset-left)) max(var(--sp-2), env(safe-area-inset-right));
   }
 
-  /* O rail sai de cena e a marca volta ao header (rail.css), no lugar da
-     migalha: quem marca o destino aqui é a barra inferior. O texto do estado
-     de sincronização cede ao ponto. */
   .tab-page,
   .tab-page-lg,
   .app-loading {
     padding: var(--sp-3) var(--sp-3) var(--sp-5);
     padding-inline: max(var(--sp-3), env(safe-area-inset-left));
-    gap: var(--sp-4);
+    gap: var(--sp-3);
   }
 
   /* Espaço para a barra inferior não cobrir a última linha de conteúdo. */
@@ -127,46 +117,26 @@
     padding-bottom: calc(var(--nav-bottom-h) + env(safe-area-inset-bottom));
   }
 
-  /* O cabeçalho no celular: rótulo e botões dividem a primeira linha, depois
-     o título e a troca de vista na largura toda. Empilhados como no desktop,
-     os botões gastavam uma fileira só deles antes do primeiro dado. O
-     subtítulo sai para o conteúdo começar antes; fica só onde explica a
-     própria aba (Anotações e Triagem). */
-  .page-bar {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: var(--sp-2);
+  /* O cabeçalho no celular: o nome da aba, a gravação e os botões estão na barra
+     do topo (rail.css), então aqui ficam o achado, num tamanho só em toda aba, e
+     a troca de vista na largura toda. O subtítulo sai para o conteúdo começar
+     antes; fica só onde explica a própria aba (Anotações e Triagem). */
+  .page-kicker {
+    display: none;
+  }
+
+  .page-title {
+    font-size: var(--fs-xl);
+    line-height: 1.25;
   }
 
   .page-linha,
   .page-acoes {
-    display: contents;
-  }
-
-  .page-kicker {
-    grid-row: 1;
-    align-self: center;
-    display: flex;
-    align-items: center;
-    min-height: 44px;
+    display: block;
     margin: 0;
   }
 
-  .page-botoes {
-    grid-row: 1;
-    grid-column: 2;
-  }
-
-  .page-title {
-    grid-row: 2;
-    grid-column: 1 / -1;
-    margin-top: var(--sp-1);
-  }
-
   .page-vistas {
-    grid-row: 3;
-    grid-column: 1 / -1;
     margin-top: var(--sp-3);
   }
 
@@ -177,9 +147,8 @@
 
   .page-subtitle {
     display: none;
-    grid-column: 1 / -1;
     min-height: 0;
-    margin-top: var(--sp-2);
+    margin-top: var(--sp-1);
     padding: 0;
     font-size: var(--fs-md);
   }
@@ -209,10 +178,10 @@
     font-size: var(--fs-card);
   }
 
-  /* Preso à borda da página, e não ao "⋯": o item mais longo tem 290px. */
   .menu-acoes-painel {
-    top: calc(var(--control-h) + 6px);
+    top: calc(100% + var(--sp-2));
     min-width: 200px;
+    color: var(--ink-1);
   }
 
   .context-banner {
@@ -247,15 +216,6 @@
 
   /* Atalho de teclado não tem sentido onde o teclado é virtual. */
   .header-paleta {
-    display: none;
-  }
-
-  /* A marca encolhe: glifo e nome; a assinatura não cabe em 390px. */
-  .brand {
-    min-width: 0;
-  }
-
-  .brand-signature {
     display: none;
   }
 
@@ -304,20 +264,9 @@
     flex: none;
   }
 
-  /* A tabela de Tarefas dá lugar aos cartões; as duas formas nunca aparecem
-     juntas. */
-  .tarefas-table-wrap {
-    display: none;
-  }
-
-  .tarefa-card-list {
-    display: flex;
-  }
-
   /* Uma coluna por vez no polegar: o quadro "pagina" ao rolar na horizontal.
-     Sem teto de altura: a faixa de KPIs empilhada já empurra o quadro para perto
-     do fim da tela, e prender a coluna sobraria uma janela de dois cards. Aqui a
-     página rola, como em qualquer lista no celular. */
+     Sem teto de altura: aqui quem rola é a página, como em qualquer lista no
+     celular; presa à janela, a coluna seria uma segunda rolagem sob o dedo. */
   :root {
     --kanban-col-w: 82vw;
   }
@@ -332,61 +281,6 @@
 
   .search-input {
     max-width: none;
-  }
-
-  .filter-count {
-    margin-left: 0;
-    width: 100%;
-  }
-
-  /* ---------- Filtros dobrados ----------
-     Empilhados, os controles secundários da aba Tarefas somavam ~200px:
-     quatro pílulas de status, dois selects e dois segmentados, cada fileira
-     com 44px de alvo de toque. Somados ao título, aos botões e à faixa de
-     KPIs, empurravam o primeiro cartão para além de 850px — duas telas de
-     rolagem antes de ver UMA tarefa, num app que no celular serve para
-     consultar.
-
-     A busca fica; o resto se abre quando se precisa. O selo no botão diz
-     quantos recortes estão ativos. */
-  .filtros-toggle {
-    display: inline-flex;
-    flex: none;
-  }
-
-  .filtros-dobra {
-    display: none;
-    width: 100%;
-    flex-wrap: wrap;
-    gap: var(--sp-2);
-  }
-
-  .filter-row[data-aberto] .filtros-dobra {
-    display: flex;
-  }
-
-  /* Aberta, a dobra é uma coluna de controles de largura cheia: select e
-     segmentado meio a meio numa linha de 390px cortam o rótulo. */
-  .filtros-dobra > * {
-    width: 100%;
-  }
-
-  .filtros-dobra .filter-pills {
-    width: 100%;
-  }
-
-  .filtros-dobra .view-toggle {
-    justify-content: center;
-  }
-
-  .filtros-dobra .view-toggle button {
-    flex: 1;
-  }
-
-  /* Nesta faixa as duas tabelas (riscos e tarefas) viram cartão: densidade de
-     tabela não muda nada na tela, e controle que não faz nada é ruído. */
-  .filtros-dobra .density-toggle {
-    display: none;
   }
 
   .card {
@@ -414,7 +308,11 @@
     border-bottom: none;
   }
 
-  .modal-header,
+  .modal-header {
+    align-items: center;
+    padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  }
+
   .modal-body {
     padding: var(--sp-4);
   }
@@ -422,8 +320,9 @@
   /* O rodapé encosta na base da tela: sem o inset, "Salvar" fica atrás do
      indicador de gestos do iPhone. */
   .modal-footer {
-    padding: var(--sp-3) var(--sp-4);
-    padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom));
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-4);
+    padding-bottom: max(var(--sp-2), env(safe-area-inset-bottom));
   }
 
   /* Quatro colunas guardam a trinca G/U/T — números de 1 a 5, que continuam
@@ -440,18 +339,6 @@
      "Responsável" viram duas palavras por linha. */
   .modal-grid-3 {
     grid-template-columns: 1fr;
-  }
-}
-
-/* Celular estreito: o header aperta mais um degrau e o nome da marca desce um
-   tamanho, para caber ao lado do botão de tema. */
-@media (max-width: 420px) {
-  .app-header-inner {
-    padding-inline: var(--sp-2);
-  }
-
-  .brand-name {
-    font-size: var(--fs-sm);
   }
 }
 

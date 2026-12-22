@@ -113,7 +113,7 @@ export function ReplanejarModal({ iniciativas: iniciativasVivas, marcos: marcosV
             <span className="replanejar-resumo" role="status">
               {total === 0 ? 'Nenhuma data nova ainda' : `${plural(total, 'data muda', 'datas mudam')}`}
             </span>
-            <button className="btn btn-ghost" onClick={fechar}>Cancelar</button>
+            <button className="btn btn-ghost modal-cancelar" onClick={fechar}>Cancelar</button>
             <button className="btn modal-btn-save" disabled={!podeSalvar} onClick={() => { void salvar(); }}>
               {salvando ? 'Replanejando…' : 'Replanejar'}
             </button>

@@ -52,8 +52,12 @@
   --surface: var(--surface-1);
   --surface-raised: var(--surface-2);
   --surface-sunken: var(--surface-2);
-  /* Trilho cinza dos controles segmentados e das barras de progresso. */
-  --trilho: light-dark(#E7EBEF, #252D37);
+  /* Fundo que CONTÉM cartões (a coluna do Quadro): abaixo do cartão nos dois temas. */
+  --poco: light-dark(#F2F5F7, #10141A);
+  /* Trilho cinza dos controles segmentados e das barras de progresso; o
+     segmento escolhido sobe dele, também no escuro. */
+  --trilho: light-dark(#E7EBEF, #1F262F);
+  --segmento-ativo: light-dark(#FFFFFF, #3A4552);
   /* Fundo do visualizador de imagem em tela cheia. Escuro nos dois temas. */
   --scrim: light-dark(rgba(10, 16, 20, 0.88), rgba(2, 4, 6, 0.9));
   --scrim-ink: #F2F4F6;
@@ -102,7 +106,7 @@
      preenche e dá cifra grande; texto corrido usa --alerta-texto. */
   --alerta: light-dark(#C8401A, #FF7A4D);
   --alerta-texto: light-dark(#A8361A, #FF9A75);
-  --alerta-fundo: light-dark(#FCEDE6, #2A1712);
+  --alerta-fundo: light-dark(#FCEDE6, #241814);
   --alerta-borda: light-dark(#F2C9B8, #5A2D1E);
   /* Aliases históricos do coral: seguem existindo, agora resolvem ao alerta. */
   --brand-red: var(--alerta);
@@ -112,8 +116,8 @@
   /* ---------- "Faltam dados" ----------
      Painel âmbar-claro: campo em branco que impede a medição. Não é alarme
      (não é laranja) — é pendência de cadastro. */
-  --faltam-fundo: light-dark(#FFF6E5, #211B10);
-  --faltam-borda: light-dark(#F1D9A8, #4A3A1A);
+  --faltam-fundo: light-dark(#FFF6E5, #1C1A15);
+  --faltam-borda: light-dark(#F1D9A8, #3D3320);
 
   /* ---------- Marca-texto (destaque da aba Anotações) ---------- */
   --marca-texto: light-dark(#FFF0A3, #5B4B12);
@@ -184,6 +188,10 @@
   /* Pílula de pendência no rail: laranja só quando é alarme. */
   --rail-alarme-bg: light-dark(#4A2A22, #3A1F16);
   --rail-alarme-ink: #FFB59A;
+  /* Na barra do topo do celular: o ponto de "gravado" (o verde da camada some
+     no petróleo) e o botão principal, que inverte com o fundo. */
+  --sync-ok-no-topo: #5CC08C;
+  --acao-no-topo: light-dark(#FFFFFF, #CFE3E6);
 
   /* ---------- Espaçamento ---------- */
   --sp-1: 4px;
@@ -262,11 +270,12 @@
   --rail-w-mini: 76px;
   --nav-bottom-h: 60px;
   --kanban-col-w: 288px;
-  /* Card REPRESENTATIVO (título de 2 linhas, selos, dono): mede o piso da
+  /* Card REPRESENTATIVO (título de 2 linhas, data, dono): mede o piso da
      coluna, não trava a altura do card — o card tem a altura do conteúdo. */
-  --kanban-card-h: 136px;
+  --kanban-card-h: 86px;
   --kanban-visible-cards: 3;
-  --kanban-col-h: calc(var(--kanban-visible-cards) * var(--kanban-card-h) + 2 * var(--sp-2) + var(--control-h) + var(--sp-7) + var(--sp-2));
+  /* Cada card com o seu vão, mais o cabeçalho de duas linhas. */
+  --kanban-col-h: calc(var(--kanban-visible-cards) * (var(--kanban-card-h) + var(--sp-2)) + var(--sp-7) + var(--sp-4));
 
   /* ---------- Controles ----------
      --control-h e --tap-min são a ÚNICA porta de entrada da adaptação a toque;

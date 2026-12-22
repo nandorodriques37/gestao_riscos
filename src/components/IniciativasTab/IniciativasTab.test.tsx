@@ -3,6 +3,7 @@ import { useState, type ContextType } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IniciativasTab } from './IniciativasTab';
+import { LugarDasAcoes } from '../common/AcoesNoTopo';
 import { RecorteContext } from '../common/recorte';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import type { Iniciativa, Kr, Marco } from '../../types';
@@ -570,5 +571,34 @@ describe('a vista Matriz', () => {
     expect(document.querySelector('.matriz-fila')!.textContent).toContain('1 aberta está fora, sem nota');
     fireEvent.click(screen.getByRole('button', { name: /Avaliar “Nova”/ }));
     expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+});
+
+describe('o detalhe no celular', () => {
+  const abrir = (descricao: string) => {
+    const comTexto = { ...pf, portfolio: { ...pf.portfolio, iniciativas: [{ ...iniciativas[0], descricao }] } } as UsePortfolio;
+    render(<><LugarDasAcoes /><IniciativasTab riscos={[]} pf={comTexto} selecionada="a" onSelecionar={() => {}} onAbrirRisco={() => {}} onIrPara={() => {}} /></>);
+  };
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('Editar e + Marco sobem para a barra do topo', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    abrir('Curta');
+    const topo = document.querySelector<HTMLElement>('.header-acoes')!;
+    expect(within(topo).getAllByRole('button').map(b => b.textContent)).toEqual(['Editar', '+ Marco']);
+    expect(screen.getAllByRole('button', { name: 'Editar' })).toHaveLength(1);
+  });
+
+  it('a descrição cortada oferece "Ler tudo"; a que cabe inteira, não', () => {
+    const altura = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(60);
+    abrir('Texto longo');
+    fireEvent.click(screen.getByRole('button', { name: 'Ler tudo', expanded: false }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recolher', expanded: true }));
+    expect(screen.getByRole('button', { name: 'Ler tudo' })).toBeTruthy();
+    cleanup();
+    altura.mockReturnValue(60);
+    abrir('Curta');
+    expect(screen.queryByRole('button', { name: 'Ler tudo' })).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  LIMITE_AGORA, agruparPorFila, contagemNoAgora, ehFila, estaAberta, filaSugerida,
+  LIMITE_AGORA, acimaDoLimite, agruparPorFila, contagemNoAgora, ehFila, estaAberta, filaSugerida,
   pesoDeSinais, podeIrParaAgora, sinaisDaTarefa, vagasNoAgora, type Fila,
 } from './filaTarefas';
 
@@ -61,6 +61,24 @@ describe('limite do Agora', () => {
   it('a própria tarefa não ocupa vaga dela mesma', () => {
     const lista = agora(3);
     expect(podeIrParaAgora(lista, 'p1', lista[0])).toEqual({ ok: true });
+  });
+});
+
+describe('acimaDoLimite', () => {
+  const pessoas = [{ id: 'g', nome: 'Gabriel Souza' }, { id: 'h', nome: 'Hugo Braga' }, { id: 'l', nome: 'Hugo Lima' }];
+  const noAgora = (dono_id: string, n: number, o: Partial<T> = {}) =>
+    Array.from({ length: n }, () => t({ dono_id, fila: 'agora', ...o }));
+
+  it('só quem passou das 3 vagas, do maior excesso ao menor, pelo nome curto', () => {
+    const tarefas = [...noAgora('g', 4), ...noAgora('h', 9), ...noAgora('l', 3)];
+    expect(acimaDoLimite(tarefas, pessoas)).toEqual([
+      { id: 'h', nome: 'Hugo Braga', n: 9 },
+      { id: 'g', nome: 'Gabriel', n: 4 },
+    ]);
+  });
+
+  it('concluída não ocupa vaga', () => {
+    expect(acimaDoLimite([...noAgora('g', 3), ...noAgora('g', 5, { status: 'Concluída' })], pessoas)).toEqual([]);
   });
 });
 

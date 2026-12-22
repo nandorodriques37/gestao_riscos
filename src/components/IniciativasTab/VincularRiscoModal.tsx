@@ -28,7 +28,7 @@ export function VincularRiscoModal({ iniciativaNome, riscos, acoes, jaCobertos, 
   }
   return <><ModalShell largo titulo="Vincular um risco" subtitulo={'Iniciativa: ' + iniciativaNome} onClose={fechar} busy={salvando} error={error || falha}
     rodape={<div className="modal-footer-actions">
-      <button className="btn btn-ghost" onClick={fechar}>Cancelar</button>
+      <button className="btn btn-ghost modal-cancelar" onClick={fechar}>Cancelar</button>
       <button className="btn modal-btn-save" disabled={salvando || !risco || (!acao && !descricao.trim())} onClick={() => { void confirmar(); }}>{salvando ? 'Salvando…' : 'Confirmar vínculo'}</button>
     </div>}>
     {!risco ? <>

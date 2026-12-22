@@ -1,0 +1,165 @@
+/* Tarefas: a Lista e a Semana. O cartão, as colunas, os grupos e a linha são do
+   rol (`rol.css`); aqui ficam as colunas desta lista, o que vai nas células e os
+   dois sinais que o card do Quadro também leva (o glifo de concluir e o anexo). */
+
+/* No Quadro e na Planilha só a barra mora na página do rol: contêiner de medida
+   prende camada fixa, e o card arrastado é uma. Por ser vizinha da grade, e não
+   mãe dela, a barra sobe um degrau para o painel de Pessoas cobrir o cabeçalho. */
+.rol-pagina[data-so-barra] { position: relative; z-index: 10; }
+/* Os dois terminam na janela: o respiro do pé da página encolhe. */
+@media (min-width: 761px) { .tarefas-page:has(> [data-so-barra]) { padding-bottom: var(--sp-4); } }
+/* A contagem é contexto; o que se faz com ela é o link ao lado. */
+.tarefas-page .rol-conta { color: var(--ink-3); font-size: var(--fs-sm); font-weight: var(--fw-regular); }
+.tf-recolher .link-ini { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--brand-text); }
+
+/* ---------- Colunas ----------
+   O que a faixa do grupo já diz não se repete na linha: por fila, sai a fila; por
+   responsável, a pessoa; na Semana, as duas. */
+.tf-rol { --rol-cols: 24px minmax(0, 1fr) 104px 124px 156px 28px; }
+.tf-rol[data-por='fila'] { --rol-cols: 24px minmax(0, 1fr) 124px 156px 28px; }
+.tf-rol[data-por='responsavel'] { --rol-cols: 24px minmax(0, 1fr) 104px 124px 28px; }
+.tf-rol[data-por='semana'] { --rol-cols: 24px minmax(0, 1fr) 124px 28px; }
+.tf-rol .rol-linha { min-height: 56px; }
+.tf-rol :is(.rol-colunas, .rol-linha) { column-gap: var(--sp-3); }
+.tf-rol .move-menu { justify-self: end; }
+.tf-meta { display: contents; }
+.tf-meta > * { min-width: 0; }
+.tf-ordenar { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.tf-ordenar:hover, .tf-ordenar[aria-pressed='true'] { color: var(--ink-1); }
+
+/* ---------- Concluir ----------
+   O glifo já é a forma do estado; no hover o anel verde diz o que o clique faz. */
+.done-btn { display: grid; place-items: center; width: max(24px, var(--tap-min)); height: max(24px, var(--tap-min)); padding: 0; border: 1px solid transparent; border-radius: var(--r-full); background: transparent; color: var(--ink-3); transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.done-btn:hover { border-color: var(--success); background: color-mix(in oklab, var(--success) 10%, transparent); }
+.done-btn .estado-tarefa-glifo { width: 18px; height: 18px; }
+
+/* Selecionando, a caixa toma o lugar do glifo. Na superfície dos campos: a nativa
+   virava um bloco cinza no escuro. */
+.marcar-tarefa { appearance: none; display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; min-width: 0; min-height: 0; margin: 0; border: 1.5px solid var(--line-strong); border-radius: var(--r-xs); background: var(--bg-surface); cursor: pointer; }
+.marcar-tarefa::before { content: ''; width: 10px; height: 5px; margin-top: -3px; border: solid var(--brand-ink); border-width: 0 0 2px 2px; transform: rotate(-45deg) scale(0); }
+.marcar-tarefa:checked { border-color: var(--brand); background: var(--brand); }
+.marcar-tarefa:checked::before { transform: rotate(-45deg) scale(1); }
+
+/* ---------- Nome ----------
+   Primeiro o que é; embaixo, numa linha só, há quanto tempo parada, quem aguarda,
+   a frente e o detalhe. */
+.tf-nome-1 { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.tf-nome-1 > :not(.rol-abrir) { flex: none; margin: 0; }
+.tf-rol .rol-abrir { display: -webkit-box; min-width: 0; overflow: hidden; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+.rol-linha .tf-apoio { display: flex; min-width: 0; overflow: hidden; white-space: nowrap; }
+.tf-apoio > span { flex: none; }
+.tf-apoio > .tf-detalhe { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tf-apoio > * + *::before { content: '·'; content: '·' / ''; margin-inline: var(--sp-1); }
+.tf-apoio > .tf-aguarda { color: var(--ink-2); font-weight: var(--fw-semibold); }
+/* As frentes vêm em caixa alta do cadastro: um corpo a menos, para não gritar sob o nome. */
+.tf-frente { font-size: var(--fs-xs); line-height: 1.5; }
+/* De onde veio o que a busca achou, com o termo marcado. */
+.rol-linha .tf-apoio[data-trecho] { display: block; text-overflow: ellipsis; }
+.tf-apoio b { font-weight: var(--fw-semibold); color: var(--ink-2); }
+.tf-apoio mark { padding: 0 1px; border-radius: var(--r-xs); background: var(--brand-soft); color: var(--ink-1); font-weight: var(--fw-semibold); }
+
+.anexos-badge { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 1px var(--sp-2) 1px var(--sp-1); border: 1px solid var(--line-hairline); border-radius: var(--r-full); background: var(--bg-sunken); color: var(--ink-3); font-size: var(--fs-2xs); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; line-height: 1.4; }
+.anexos-badge svg { display: block; flex: none; }
+
+/* ---------- Fila, prazo e dono ---------- */
+.tf-prazo, .tf-dono { font-size: var(--fs-md); color: var(--ink-1); }
+.tf-prazo { white-space: nowrap; }
+.tf-dono > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tf-quieto { color: var(--ink-3); }
+.rol-linha .tf-vence { color: var(--ink-2); font-weight: var(--fw-semibold); }
+
+/* A fila é ponto e palavra, aqui e na Planilha. Aqui é um <select>, e a seta vai
+   colada ao texto. */
+.tf-fila { display: flex; align-items: center; gap: var(--sp-2); color: var(--ink-3); font-size: var(--fs-sm); }
+.tf-fila[data-fila]::before { content: ''; flex: none; width: 8px; height: 8px; border: 1.5px solid var(--ink-3); border-radius: 50%; }
+.tf-fila[data-fila='agora'] { color: var(--ink-1); font-weight: var(--fw-semibold); }
+.tf-fila[data-fila='agora']::before { border-color: var(--brand); background: var(--brand); }
+.tf-fila[data-fila='proximo']::before { background: linear-gradient(90deg, var(--ink-3) 50%, transparent 50%); }
+.fila-select { appearance: none; min-width: 0; min-height: var(--tap-min); padding: 0 var(--sp-4) 0 0; border: 0; background: transparent var(--seta-select) no-repeat right center / 11px; color: inherit; font: inherit; field-sizing: content; cursor: pointer; }
+.fila-select:hover { color: var(--ink-1); }
+
+/* "definir prazo" em 41 das 50 abertas não pode ser a cor mais forte da tela: só
+   acende com o ponteiro na linha. */
+.definir-prazo { position: relative; padding: 0; border: 0; background: transparent; color: var(--ink-3); font: inherit; font-size: var(--fs-sm); font-style: italic; white-space: nowrap; cursor: pointer; }
+.definir-prazo:hover, .rol-linha:hover .definir-prazo { color: var(--brand-text); }
+.definir-prazo::after { content: ''; position: absolute; inset: calc((100% - var(--tap-min)) / 2) 0; }
+/* Aberto DENTRO da célula: data em cima, atalhos embaixo. */
+.definir-prazo-aberto { display: grid; gap: var(--sp-1); min-width: 0; }
+.definir-prazo-data { box-sizing: border-box; width: 100%; min-height: max(28px, var(--tap-min)); padding: 0 var(--sp-2); border: 1px solid var(--line-border); border-radius: var(--r-xs); background: var(--bg-surface); color: var(--ink-1); font: inherit; font-size: var(--fs-field); }
+.definir-prazo-atalhos { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.tf-rol .definir-prazo-atalhos button { min-height: max(22px, var(--tap-min)); padding: 0 var(--sp-2); border: 1px solid var(--line-border); border-radius: var(--r-full); background: var(--bg-surface); color: var(--ink-2); font: inherit; font-size: var(--fs-2xs); font-weight: var(--fw-semibold); cursor: pointer; }
+.tf-rol .definir-prazo-atalhos button:hover { border-color: var(--brand); color: var(--brand-text); }
+.tf-rol .definir-prazo-atalhos .definir-prazo-cancelar { border-color: transparent; color: var(--ink-3); }
+
+/* ---------- Estados da linha ---------- */
+.tf-linha[data-encerrada] .rol-abrir { color: var(--ink-3); font-weight: var(--fw-regular); }
+.tf-linha[data-marcada] { background: var(--bg-selected); }
+
+.tf-rol[data-compacta] .rol-abrir { -webkit-line-clamp: 1; line-clamp: 1; }
+.tf-rol[data-compacta] .rol-linha { min-height: 40px; padding-block: var(--sp-1); }
+.tf-rol[data-compacta] .tf-apoio:not([data-trecho]) { display: none; }
+.tf-rol[data-compacta] .tf-prazo > * { display: inline; }
+.tf-rol[data-compacta] .tf-prazo small { margin-left: var(--sp-1); }
+
+/* ---------- Faixa do grupo ---------- */
+.tf-rol .faixa-grupo-dir > [data-alerta], .tf-rol .faixa-grupo-dir > [data-alerta] b { color: var(--alerta-texto); }
+.tf-rol .link-ini { font-weight: var(--fw-semibold); }
+.tf-agora { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.tf-vagas { display: inline-flex; gap: 3px; }
+.tf-vagas i { width: 9px; height: 9px; border: 1.5px solid var(--ink-3); border-radius: 2px; }
+.tf-vagas i[data-cheia] { border-color: var(--brand); background: var(--brand); }
+.tf-agora[data-alerta] i { border-color: var(--alerta); background: var(--alerta); }
+
+/* ---------- Criar em linha (no topo do grupo e no pé da Planilha) ---------- */
+.nova-em-linha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); }
+.nova-em-linha-titulo { flex: 1 1 260px; min-width: 0; min-height: max(32px, var(--tap-min)); padding: 0 var(--sp-3); border: 1px solid var(--line-border); border-radius: var(--r-control); background: var(--bg-surface); color: var(--ink-1); font: inherit; font-size: var(--fs-field); }
+.nova-em-linha-prazo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
+.nova-em-linha .nova-em-linha-prazo button { min-height: max(28px, var(--tap-min)); padding: 0 var(--sp-2); border: 1px solid var(--line-border); border-radius: var(--r-full); background: var(--bg-surface); color: var(--ink-2); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-semibold); cursor: pointer; }
+.nova-em-linha .nova-em-linha-prazo button[aria-pressed='true'] { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
+.nova-em-linha-data, .nova-em-linha-dono { min-height: max(28px, var(--tap-min)); padding: 0 var(--sp-2); border: 1px solid var(--line-border); border-radius: var(--r-control); background: var(--bg-surface); color: var(--ink-1); font: inherit; font-size: var(--fs-field); }
+.nova-em-linha-dono { appearance: none; padding-right: 24px; background: var(--bg-surface) var(--seta-select) no-repeat right 7px center / 12px; }
+.nova-em-linha-criar { min-height: max(32px, var(--tap-min)); }
+.nova-em-linha button.nova-em-linha-fechar { min-width: max(28px, var(--tap-min)); min-height: max(28px, var(--tap-min)); border: 0; background: transparent; color: var(--ink-3); font: inherit; font-size: var(--fs-lg); cursor: pointer; }
+.nova-em-linha-erro { flex-basis: 100%; color: var(--alerta-texto); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+
+/* ---------- As outras larguras ---------- */
+@container rol (max-width: 939px) {
+  .tf-rol { --rol-cols: 24px minmax(0, 1fr) 96px 120px 124px 28px; }
+  .tf-rol[data-por='fila'] { --rol-cols: 24px minmax(0, 1fr) 120px 128px 28px; }
+}
+/* Celular: o glifo, o nome em até duas linhas e, embaixo, só prazo e dono. */
+@container rol (max-width: 559px) {
+  .tf-rol .rol-colunas, .tf-recolher { display: none; }
+  .tf-rol .rol-linha { grid-template: 'glifo nome mais' 'glifo meta mais' / 44px minmax(0, 1fr) 44px; gap: 2px 0; min-height: 60px; padding: var(--sp-2) 0; }
+  .tf-rol .rol-linha > :first-child { grid-area: glifo; justify-self: center; }
+  .tf-rol .rol-linha > :last-child { grid-area: mais; }
+  .tf-nome { grid-area: nome; align-self: end; }
+  .tf-nome-1 { flex-wrap: wrap; gap: 0 var(--sp-2); }
+  .tf-nome-1 > .declarar-dono { margin-block: var(--sp-1); }
+  .tf-rol .tf-apoio:not([data-trecho]) { display: none; }
+  .tf-meta { grid-area: meta; align-self: start; display: flex; align-items: center; gap: 0 var(--sp-1); min-width: 0; font-size: var(--fs-sm); line-height: 1.4; color: var(--ink-3); white-space: nowrap; }
+  .tf-meta > * { flex: none; }
+  .tf-meta > * + *::before { content: '·'; content: '·' / ''; margin-right: var(--sp-1); }
+  .tf-meta .tf-dono { flex: 0 1 auto; display: flex; align-items: center; overflow: hidden; }
+  .tf-prazo, .tf-dono, .tf-prazo small { font-size: var(--fs-sm); color: inherit; }
+  .tf-prazo { display: flex; align-items: center; gap: var(--sp-1); }
+  .tf-meta > .tf-prazo::before { margin-right: 0; }
+  /* Escolhendo a data, a linha é só dela: os atalhos precisam da largura toda. */
+  .tf-meta:has(.definir-prazo-aberto) > .tf-prazo { flex: 1; }
+  .tf-meta:has(.definir-prazo-aberto) > .tf-dono { display: none; }
+  /* A fila é só leitura: 18px de altura sob o nome não é alvo, e o "⋯" move. */
+  .tf-rol .fila-select { min-height: 0; padding: 0; background-image: none; pointer-events: none; }
+
+  /* Os links ficam sob o nome do grupo: a área de toque cresce para baixo, senão
+     tocar em "Agora" marcava as 17. */
+  .tf-rol .faixa-grupo-dir .link-ini::after { top: 0; }
+
+  /* "+ Nova" é um "+" no fim da faixa: não abre outra fileira. */
+  .tf-rol .faixa-grupo { position: relative; }
+  .tf-rol .faixa-grupo-dir:has(> .tf-nova:only-child) { display: contents; }
+  .tf-rol .tf-nova { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; font-size: var(--fs-xl); font-weight: var(--fw-regular); }
+  .tf-rol .tf-nova::after { content: none; }
+  .tarefas-page[data-selecionando] .tf-excesso { display: none; }
+  /* Por pessoa a faixa já leva quatro coisas: o número basta, sem os quadradinhos. */
+  .tf-rol[data-por='responsavel'] .tf-vagas { display: none; }
+}
