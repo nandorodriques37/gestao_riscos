@@ -258,97 +258,74 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   sem dono" do título; linha legada só com `responsavel` em texto cai ali, e
   não vira um segundo "Derylson". Ordem dos grupos: atrasadas, risco crítico
   (`sinais`), nome; "Sem dono" sempre no fim, em `--coral-texto`.
-  - **Filtro de pessoas** (`FiltroPessoas`): lista vazia = todas, como o de
-    status; `alternarDono` faz "todas menos ela" e volta ao vazio quando todas
-    ficam marcadas (por isso não há "Limpar"). Vive em `useSessionState`, não
-    na URL. "Só as minhas" casa o autor com a ficha por `chaveDoNome` e some
-    quando o autor não tem ficha. Ficha mesclada ou excluída sai do recorte.
-  - **Lista agrupada** (`listGroupBy`, `riskMatrix.tasks.listGroupBy.v1`): um
-    `<tbody>` por pessoa com `<th scope="rowgroup">` e botão de recolher
-    (`GrupoCabecalho`, o mesmo nos cartões do celular); a coluna Responsável
-    sai. O cabeçalho conta as linhas NA TELA ("6 tarefas"), não as abertas — o
-    filtro de status pode mostrar concluídas. Sem "Carga %": `cargaPorPessoa`
-    mede iniciativas, não tarefas. Agrupar é só apresentação: CSV, busca e
-    filtros seguem `visibleRows`.
+  - **Filtro de pessoas** (`FiltroPessoas`, no painel "Filtros"): lista vazia =
+    todas; `alternarDono` faz "todas menos ela" e volta ao vazio quando todas
+    ficam marcadas (por isso não há "Limpar"). A caixa SOMA e o NOME escolhe só
+    aquela pessoa. Vive em `useSessionState`, não na URL. Ficha mesclada ou
+    excluída sai do recorte. "Minhas" é pílula da barra: casa o autor com a
+    ficha por `chaveDoNome` e some quando o autor não tem ficha.
+  - **Lista agrupada** (`listGroupBy`): a faixa conta as linhas NA TELA, não as
+    abertas. Sem "Carga %": `cargaPorPessoa` mede iniciativas, não tarefas.
+    Agrupar é só apresentação: CSV, busca e filtros seguem `visibleRows`.
   - **Quadro por responsável** (`KanbanGroupBy = 'responsavel'`): coluna por
     pessoa que TEM tarefa na tela; quem não tem recebe pelo menu ⋯, que vira
     "Passar para" com todo o cadastro ativo e ganha "Mudar status" (o arraste
     passou a trocar o dono). Soltar em outra coluna passa por
     `useConfirmacao` com `perigo: false`, nomeando as duas pessoas, e grava
     `dono_id` pelo `updateTaskById` de sempre.
-  - **Compacto é linha única:** título, selo de anexo e chip do risco dividem
-    a linha em `.tarefa-cell-corpo` (flex com `min-width: 0`). O título não é
-    mais bloco que empurra os selos para baixo.
-  - **Linha da tarefa (Fase 2, 12/2026):** colunas Concluir · Tarefa · Fila ·
-    Prazo · Responsável (`columns.ts`, larguras em `colWidths.v2`). Sem coluna
-    Status: o estado é o `GlifoEstadoTarefa` do botão de concluir (atrasada
-    vence andamento; cancelada fica no círculo vazio, com a palavra no nome
-    acessível). Tipo é sobrelinha do título, Detalhes uma linha em `--ink-3`
-    (as duas somem no Compacto). **Excluir só no modal** — o × saiu da linha.
-    O `<tr>` não é mais `role="button"` (tinha select e botões dentro): o
-    TÍTULO é o botão "Editar tarefa: X"; o clique na linha segue abrindo para
-    o mouse. Fila é chip discreto de largura fixa, só o Agora com cor.
+  - **Linha da tarefa** (`ListaTarefas`, a mesma na Lista e na Semana): glifo de
+    concluir · nome · Fila · Prazo · Responsável · ⋯. O que a faixa do grupo já
+    diz não se repete: por fila sai a Fila, por pessoa sai o Responsável, na
+    Semana saem as duas. Sem coluna Status: o estado é o `GlifoEstadoTarefa` do
+    botão de concluir (atrasada vence andamento; cancelada fica no círculo
+    vazio, com a palavra no nome acessível). Sob o nome, UMA linha (`Apoio`):
+    há quanto tempo parada, quem aguarda, a frente e o detalhe, que saem nas
+    linhas compactas e no celular; na busca, o trecho que casou, que fica
+    sempre. **Excluir só no modal.** A linha não é `role="button"` (tem controles dentro): o NOME é o
+    botão "Editar tarefa: X", em que 1 · 2 · 3 movem a fila, e o clique na linha
+    abre para o mouse.
     Aberta sem prazo (fora rotina) mostra **"definir prazo →"**
     (`DefinirPrazo`), que abre na própria célula, sem popover: data e atalhos
     Hoje · Sexta · +7 dias (`lib/prazoAtalhos.ts`; "Sexta" é a próxima a
     partir de hoje). Grava na hora por `gravarJa`, como fila e dono; digitando,
-    só grava com ano ≥ 2000 (o Chrome entrega o ano aos pedaços).
-  - **Cabeçalho do grupo é `FaixaGrupo`** (`GrupoCabecalho`), o mesmo do resto
-    do app: o botão do nome recolhe e se estica sobre a faixa; contagem na
-    pílula, vagas do Agora e alertas à direita. Cor: sem dono laranja, Agora
-    petróleo, Encerradas verde, o resto trabalho. A barra de status de um
-    segmento saiu.
+    só grava com ano ≥ 2000 (o Chrome entrega o ano aos pedaços). Fica quieto
+    até o ponteiro chegar: com 41 das 50 abertas sem prazo, seria a cor mais
+    forte da tela.
+  - **Faixa do grupo** (`GrupoTarefas`, sobre `GrupoRecolhivel`): o botão do nome
+    recolhe e se estica sobre a faixa; à direita vem só o que pede decisão (quem
+    passou do Agora, vagas, check-in, atrasadas, risco crítico, sem prazo quando
+    fechada) e "+ Nova". Cor: sem dono e atrasadas laranja, Agora petróleo,
+    Encerradas verde, o resto trabalho.
   - **Modal da tarefa (Fase 2, Lote C):** `.modal-card--tarefa`, 720px (o
     `--editor` de 1040px fica só para o risco). Ordem: vínculo, título
     (`.modal-textarea--titulo`), faixa de estado `.modal-estado` (Status · Fila
-    · Responsável · Prazo, avisos numa linha embaixo), Tipo, Detalhes,
-    Observações, Imagens. Linha com `risco_id` chama-se **"Mitigação"** (título
+    · Responsável · Prazo, avisos numa linha embaixo), Frente (o campo `tipo`),
+    Detalhes, Observações, Imagens. Linha com `risco_id` chama-se **"Mitigação"** (título
     e nome do diálogo), exclui como "Excluir mitigação" e leva a "Abrir o risco
     →" (`onAbrirRisco`, pelo `navegarGuardado` do `App` — o rascunho pergunta
-    antes). Criando, "Criar e adicionar outra" grava e recomeça com o mesmo
-    tipo, fila, prazo, status e dono; a base do diff volta ao rascunho de
+    antes). Criando, "Criar e adicionar outra" grava e recomeça com a mesma
+    frente, fila, prazo, status e dono; a base do diff volta ao rascunho de
     partida, senão o que ficou igual à tarefa recém-criada não iria no envio.
-  - **Cabeçalho da aba e rolagem (Fase 2, Lote B):** o subtítulo é
-    `apoioDeTarefas` (a mais antiga em atraso e de quem é), nunca o número que o
-    KPI Abertas já mostra. Os quatro KPIs são
-    `<KpiRow linha>` — cifra, rótulo e apoio numa linha, como no Painel.
-    A barra só filtra, numa fileira: busca, situação, pessoas, agrupar (select),
-    Selecionar e **"Mais filtros"** (origem, tipo, densidade), com selo dos
-    recortes escondidos e aberto de saída quando um deles vem da sessão. Vistas,
-    CSV e "+ Nova tarefa" são do cabeçalho; o CSV sai com as linhas da vista. A
-    contagem ("50 de 233 · Recolher todos", `ContagemTarefas`) mora no cabeçalho
-    da coluna Tarefa e, onde ela não existe (celular, Quadro, Planilha), na
-    barra. **Uma rolagem só:** `.tarefas-table-wrap` sem `max-height`; a ≥1101px é `overflow: clip`
-    (clip não vira contêiner de rolagem, então o sticky mede a página) e o
-    cabeçalho das colunas fixa sob a barra de filtros, o do grupo sob ele. A
-    altura da barra é medida (`--filtros-h`, `ResizeObserver` em
-    `TarefasTab`). **Busca:** `useDeferredValue`, texto de busca normalizado
-    uma vez por linha (sem acento e sem caixa, `normalizarBusca`), linhas em
-    `memo` com handlers estáveis (`hooks/useEstavel.ts`) e, quando o termo não
-    está no título, o trecho que casou no lugar do detalhe ("Observações:
-    …ajustar **lead** time…", `lib/trechoBusca.ts`).
-  - **Celular e tablet (Fase 2, Lote D):** o cartão (`TarefaCard`) tem
-    ~110px: glifo de estado (`estadoDaLinha`, o mesmo da linha), título em
-    duas linhas como botão "Editar tarefa: X" (o cartão não é mais
-    `role="button"`), meta numa linha (fila, prazo, anexo, dono à direita ou
-    "Declarar dono") e, na mitigação, risco crítico + chip do risco. Tipo e
-    pílula de status saíram do cartão. Fila e "Declarar dono" têm teto de
-    largura: o `<select>` mede a opção mais longa. Abaixo de 760px o título da
-    aba cai a `--fs-xl` e o apoio dos KPIs some só da vista. A tabela é
-    fluida em toda largura (`width: 100%`, `table-layout: fixed`): a coluna
-    Tarefa fica com o que sobra e não tem alça de redimensionar; as outras
-    guardam a largura em `--col-w`. Com larguras somadas ela passava da área
-    útil (tablet, e 1200px com o rail aberto) e o `overflow: clip` cortava o
-    Responsável. De 761 a 1100px os KPIs de uma linha ficam 2×2.
-- **Recortes da aba Tarefas** (`src/lib/recorteTarefas.ts`): a aba abre em
-  **Abertas** (segmentado Abertas · Encerradas · Todas, `riskMatrix.tasks.situacao.v1`;
-  as pílulas de status saíram). O grupo "Encerradas" abre recolhido. Os KPIs
-  Atrasadas, Sem dono e Sem prazo **são o filtro**: clicar recorta a lista às
-  linhas que o número conta (`noRecorteKpi`, a régua de `saudeTrabalho`) e
-  clicar de novo limpa; "Abertas" volta ao começo. Sem pílula que repete o
-  rótulo. Tipos do filtro casam por `chaveDoNome` (`tiposDoRecorte`, só os que
-  têm linha na situação). No painel de pessoas, a caixa SOMA e o NOME escolhe só
-  aquela pessoa; "Minhas" fica na barra.
+  - **Cabeçalho e barra:** o subtítulo é `apoioDeTarefas` (a mais antiga em
+    atraso e de quem é), nunca um número que a barra já mostra. A barra é
+    `BarraTarefas`, sobre a `BarraDeLista`: pílulas, busca e "Filtros" (Pessoas,
+    Frente, Origem e, na Lista, Linhas) em cima; a contagem ("50 de 233 ·
+    Recolher todos") e Agrupar · Selecionar embaixo. A Planilha não tem a segunda
+    fileira: a contagem mora no pé da grade. Vistas, CSV e "+ Nova tarefa" são do
+    cabeçalho; o CSV sai com as linhas da vista.
+  - **Busca:** `useDeferredValue`, texto de busca normalizado uma vez por linha
+    (sem acento e sem caixa, `normalizarBusca`), linhas em `memo` com handlers
+    estáveis (`hooks/useEstavel.ts`) e, quando o termo não está no nome, o trecho
+    que casou no lugar do detalhe ("Observações: …ajustar **lead** time…",
+    `lib/trechoBusca.ts`).
+- **Recortes da aba Tarefas** (`src/lib/recorteTarefas.ts`): sete pílulas, uma
+  pergunta cada — **Abertas** (o padrão) · Atrasadas · Sem dono · Sem prazo ·
+  Minhas · Encerradas · Todas. `naPilula` conta e filtra pela MESMA regra, a de
+  `saudeTrabalho`, sobre o que já passou pela busca e pelos filtros: o número
+  nunca depende da própria pílula. A escolhida fica na sessão
+  (`tarefas.pilula`); entre sessões só a situação
+  (`riskMatrix.tasks.situacao.v1`), nunca uma falta. Frentes do filtro casam por
+  `chaveDoNome` (`tiposDoRecorte`, só as que têm linha na situação).
 - **Fase 3 de Tarefas, Lote A (12/2026):**
   - **Aviso ao concluir mitigação** (`lib/efeitoConclusao.ts`): o snackbar de
     "Concluída" diz o que muda no risco — "Era a última aberta: X fica pronto
@@ -358,40 +335,44 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     aviso o snackbar dura 10 s.
   - **Agrupar por frente** (Lista e Quadro): frente é o `tipo`, casado por
     `chaveDoNome` (`lib/agrupamentoFrente.ts`), nome pela grafia da maioria,
-    "Sem frente" no fim. Arrastar no Quadro grava `tipo`; "+ Nova tarefa" da
-    coluna nasce com ele. Agrupada por frente, a sobrelinha do tipo some.
-  - **Escolher 3** (`EscolherAgoraModal`, aberto por `EscolherAgoraContext`):
-    só no cabeçalho de pessoa ACIMA do limite. Pré-marca as 3 primeiras de
-    `compararNaFaixa`, não deixa marcar uma quarta e move o resto para Próximo
-    uma por uma por `gravarJa` (a recusa de uma não desfaz as outras). Em
-    produção, 12/2026, ninguém passava do limite: o excesso só entra por fora
-    da API (semeadura, SQL direto). O botão fica acima do `::after` esticado
-    do nome da faixa (`z-index`), senão o clique recolhia o grupo.
+    "Sem frente" no fim. Arrastar no Quadro grava `tipo`; "+ Nova" da
+    coluna nasce com ele. Agrupada por frente, ela sai da linha.
+  - **Escolher 3** (`EscolherAgoraModal`, aberto por `EscolherAgoraContext`): só
+    para pessoa ACIMA do limite, pelo botão na faixa dela ou pelo nome dela na
+    faixa do Agora (`ExcessoDoAgora`, Lista e Quadro por fila). Pré-marca as 3
+    primeiras de `compararNaFaixa`, não deixa marcar uma quarta e move o resto
+    para Próximo uma por uma por `gravarJa` (a recusa de uma não desfaz as
+    outras). O excesso só entra por fora da API (semeadura, SQL direto); em
+    12/2026 duas pessoas passavam do limite em produção. O botão fica acima do
+    `::after` esticado do nome da faixa (`z-index`), senão o clique recolhia o
+    grupo.
 - **Fase 3 de Tarefas, Lote B (12/2026):**
-  - **Minha semana** (`lib/minhaSemana.ts`): terceira vista (Semana · Lista ·
-    Quadro), só para quem tem ficha (`pessoaDoAutor`). Três seções da pessoa:
-    Agora (aparece mesmo vazia), Atrasadas, Vence em 7 dias — uma linha numa
-    seção só, o Agora vence, pelas réguas da Lista (`atrasada`, `sinais`).
-    Sem KPIs, sem Triagem, sem filtros; título "Sua semana: N tarefas, M
+  - **Minha semana** (`lib/minhaSemana.ts`): a vista Semana, só para quem tem
+    ficha (`pessoaDoAutor`). Cinco seções da pessoa: Agora (aparece mesmo
+    vazia), Atrasadas, Vence em 7 dias, Aguardam de você e Sem prazo — uma linha
+    numa seção só, na primeira que servir, pelas réguas da Lista (`atrasada`,
+    `sinais`). "Sem prazo" fica fora da conta do título (não é da semana) e abre
+    sozinha só até 5 linhas; sem ela, a faixa do check-in cobrava 14 e a tela
+    mostrava 6. Sem Triagem e sem filtros; título "Sua semana: N tarefas, M
     atrasadas" (a atrasada do Agora conta). É o PADRÃO de quem tem ficha e não
     escolheu vista: por isso a chave é `riskMatrix.tasks.view.v2`, gravada só
     no clique (a v1 era gravada a cada montagem e não distinguia escolha de
-    padrão). "Quem aguarda de mim" entra com o campo, no Lote E.
-  - **Criação em linha** (`NovaTarefaEmLinha`, `CriarEmLinhaContext`): "+ Nova
-    tarefa" no topo de cada grupo aberto, na tabela e nos cartões. Título,
-    prazo (Hoje · Sexta · +7 dias ou data) e Enter; fila, dono e frente vêm do
-    grupo (`presetDoGrupo`). Grupo que não diz o dono (fila, frente) usa a
-    ficha de quem usa o app ou pede o dono. Não aparece em Encerradas, Sem
-    dono, Atrasadas da semana nem no Agora cheio. O prazo continua
-    obrigatório. Depois de criar, o título limpa e o prazo fica.
+    padrão).
+  - **Criação em linha** (`NovaTarefaEmLinha`, `CriarEmLinhaContext`): o
+    "+ Nova" da faixa abre o formulário curto no topo do grupo. Título, prazo
+    (Hoje · Sexta · +7 dias ou data) e Enter; fila, dono e frente vêm do grupo
+    (`presetDoGrupo`). Grupo que não diz o dono (fila, frente) usa a ficha de
+    quem usa o app ou pede o dono. Não aparece em Encerradas, Sem dono, no
+    Agora cheio nem nas seções da Semana que não dizem o que a tarefa seria. O
+    prazo continua obrigatório. Depois de criar, o título limpa e o prazo fica.
 - **Fase 3 de Tarefas, Lote C (12/2026):**
   - **Tempo parado** (`lib/tempoParado.ts`): `tasks.fila_desde` (só leitura
     no cliente, fora de `TASK_FIELDS`) nasce `now()` e o PATCH o zera só
     quando a fila MUDA (`case when fila is distinct from …` — à direita do
     SET é o valor de antes). Linha de antes da coluna recebeu `updated_at`:
-    a conta sai por baixo, nunca inventa tempo. A linha, o cartão e o card do
-    Quadro mostram "há N dias" sob a fila a partir de 7 dias no Agora e 14 no
-    Próximo (`LIMITE_PARADO`); Depois, encerrada e rotina não contam. Não é
+    a conta sai por baixo, nunca inventa tempo. A linha e o card do
+    Quadro dizem há quanto tempo a partir de 7 dias no Agora e 14 no Próximo
+    (`LIMITE_PARADO`); Depois, encerrada e rotina não contam. Não é
     sinal de `sinaisDaTarefa`: não mexe na ordem da faixa.
   - **Check-in de prazo** (`lib/checkinPrazo.ts`, `CheckinPrazoModal`): por
     dono, as atrasadas (da mais velha) e as sem prazo, fora rotina, uma por
@@ -403,14 +384,14 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     7 dias a faixa diz quando foi e o que sobrou, em vez de pedir de novo.
 - **Fase 3 de Tarefas, Lote D (12/2026) — seleção múltipla:**
   - "Selecionar" na barra da **Lista** (não no Quadro nem na Semana) liga o
-    modo: a frente da linha e do cartão vira caixa de marcar (`MarcarTarefa`),
-    o clique na linha marca em vez de abrir (o título continua editando),
-    Shift marca o intervalo na ordem da tela (grupos abertos) e o cabeçalho do
-    grupo ganha "Marcar N". Esc ou "Sair" desligam. Estado em `SelecaoContext`
+    modo: o glifo da linha vira caixa de marcar (`MarcarTarefa`), o clique na
+    linha marca em vez de abrir (o nome continua editando), Shift marca o
+    intervalo na ordem da tela (grupos abertos) e a faixa do grupo ganha "Marcar
+    as N". Esc ou "Sair" desligam. No celular, ligar fecha os filtros. Estado em `SelecaoContext`
     (`TarefasTab/selecao.ts`); regras puras em `lib/loteTarefas.ts`.
   - A ação vale só para as marcadas **na tela**: o filtro pode esconder uma
     marcada, e ela não recebe nada. `BarraLote` (sticky na base da página, não
-    fixed): Mover para · Passar para · Prazo (Hoje · Sexta · +7 dias ou data +
+    fixed): Mover · Passar · Prazo (Hoje · Sexta · +7 dias ou data +
     "Definir") · Concluir (confirma, e avisa quando há mitigação) · Sair.
     A ≤760px a barra tem duas linhas (contagem, marcar, Concluir, Sair;
     Mover · Passar · "Prazo ▾") e os atalhos de prazo só abrem pelo botão:
@@ -431,11 +412,11 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
 - **Fase 3 de Tarefas, Lote E (12/2026) — quem aguarda e origem:**
   - `tasks.quem_aguarda` e `tasks.origem` são texto livre (`text not null
     default ''`, criadas em `ensureColunasDeVinculo`), em `TASK_FIELDS`: o
-    modal edita na fileira do Tipo e grava pelo PATCH de sempre. A linha e o
-    cartão mostram "Aguarda X" sob o título, só em tarefa aberta (some no
-    Compacto). Busca, trecho da busca e CSV leem os dois.
+    modal edita na fileira da Frente e grava pelo PATCH de sempre. A linha
+    mostra "Aguarda X" sob o nome, só em tarefa aberta. Busca, trecho da busca e
+    CSV leem os dois.
   - A Semana ganhou a seção **"Aguardam de você"**: aberta, com
-    `quem_aguarda` preenchido e fora das outras três seções; conta no título.
+    `quem_aguarda` preenchido e fora das três anteriores; conta no título.
     Não tem criação em linha.
   - **Conversão das Observações:** o parser é um só, `lib/camposDaObs.ts`
     (trechos "Quem aguarda: …" e "Origem: …" separados por `;` ou linha), lido
@@ -461,7 +442,7 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     por faixa (Atrasada, Vence em 7 dias, Mais adiante, Sem prazo, Rotina,
     Encerrada — encerrada não atrasa nem vence, e caía em "Mais adiante").
     Filtros e ordem em `useSessionState`. Valem SOBRE o recorte da aba
-    (busca, situação, pessoas, KPIs): `linhasDaPlanilha(visibleRows, …)`, e a
+    (pílula, busca, "Filtros"): `linhasDaPlanilha(visibleRows, …)`, e a
     contagem e o **CSV da Planilha** (`planilhaParaCSV`, as onze colunas na
     ordem da tela) saem dessas mesmas linhas.
   - **Edição na célula:** clique, Enter ou F2 edita; digitar numa célula de
@@ -476,12 +457,12 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     abre o modal (anexos, vínculo, excluir).
   - **Teclado:** setas, Home/End (com Ctrl, a grade), PageUp/PageDown; só a
     célula ativa tem `tabIndex=0`, então Tab sai da grade.
-  - **Grade:** rola dentro de si nos dois sentidos (altura medida como a do
-    Quadro, `--planilha-offset`), cabeçalho e Tarefa fixos (`sticky`), texto
+  - **Grade:** rola dentro de si nos dois sentidos e termina na janela, com o pé
+    (criar e contagem) sempre à vista; cabeçalho e Tarefa fixos (`sticky`), texto
     corta em três linhas com o inteiro no `title`, larguras ajustáveis em
     `riskMatrix.tasks.planilha.colWidths.v1`. No celular não vira cartão: a
     Tarefa estreita a 168px e a grade rola de lado.
-  - **"+ Nova tarefa"** no fim: título, frente, prazo e dono (o autor por
+  - **"+ Nova tarefa"** no pé: título, frente, prazo e dono (o autor por
     padrão), fila Depois; o título limpa e o resto fica.
 - **Agora não se oferece quando vai ser recusado:** `SemAgoraContext`
   (`TarefasTab/semAgora.ts`) diz por que a tarefa não pode ir ao Agora ("cheio,
@@ -491,7 +472,7 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   servidor vai para o aviso fixo na base (`role="alert"`, "Tentar novamente"
   reenvia a gravação que falhou) e a linha recusada pisca (`data-recusada`).
   Concluir pela linha oferece "Desfazer"; reabrir devolve o status de antes.
-  "+ Nova tarefa" da coluna do quadro nasce nela (fila, status ou dono). O Quadro
+  "+ Nova" da coluna do quadro nasce nela (fila, status, dono ou frente). O Quadro
   por fila não mistura encerradas nas faixas: elas vão para a coluna
   "Encerradas", só leitura. No modal, o erro é o DESTA tarefa; a recusa do
   Agora aparece junto do campo Fila e só o conflito oferece "Recarregar".
@@ -676,8 +657,9 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
 
 ### Lote 4 da revisão de design (12/2026): Riscos em três modos e Pessoas pela carga
 - **O rol é uma peça só** (`rol.css`, `common/BarraDeLista`, `common/GrupoRecolhivel`):
-  Iniciativas, Riscos e Pessoas têm o mesmo cartão, cabeçalho de colunas e linha; as
-  duas primeiras, também a barra (pílulas com contagem, busca com `/`, "Filtros"). A
+  Tarefas, Iniciativas, Riscos e Pessoas têm o mesmo cartão, cabeçalho de colunas e
+  linha; as três primeiras, também a barra (pílulas com contagem, busca com `/`,
+  "Filtros"). A
   folha da aba declara `--rol-cols` e o que vai dentro das células, mais nada. As
   formas seguem a largura da PÁGINA (container `rol`), não a da janela: o menu aberto
   tira 160px. A barra conta a própria altura (`--barra-h`), porque o cabeçalho das
@@ -707,12 +689,47 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
   só, a um clique. Conta as tarefas do `App`, não uma leitura própria.
 - **Número clicável abre exatamente o que contou:** `recorteDaPessoa` põe
   `iniciativas_de:<id>` ou `tarefas_de:<id>` na URL e `itensDoRecorte` refaz a mesma
-  conta. O filtro deixado na aba não tira linha do recorte: em Iniciativas ele sai na
-  chegada, em Tarefas e na Tabela o recorte vale sozinho. O link `objetivo=<id>` abre
+  conta. O filtro deixado na aba não tira linha do recorte: em Iniciativas e em Tarefas
+  ele sai na chegada (o que se filtrar depois vale por cima), na Tabela o recorte vale
+  sozinho. O link `objetivo=<id>` abre
   a linha do objetivo no Plano, uma vez por chegada.
 - **Toque:** o link curto cresce por `::after` até `--tap-min` (`.links-curtos`), e o de
   baixo não pode cobrir o de cima. Botão fora da vista sai também do teclado
   (`visibility: hidden`), senão o foco some nele.
+
+### Lote 5 da revisão de design (12/2026): Tarefas numa barra só, celular e tema escuro
+- **Tarefas é mais um rol**, e a mesma linha serve o computador e o celular: quem a
+  rearruma é o CSS (`tarefas.css`), pela largura da página, sem segunda lista de
+  cartões. Os quatro números do topo viraram pílulas. A largura ajustável de coluna
+  só existe na Planilha.
+- **A primeira tela é do que está em jogo:** "Depois" e "Encerradas" abrem recolhidos
+  (`tarefas.gruposFechados.v2`). Com busca, filtro, recorte ou pílula que não seja
+  Abertas nem Todas, os grupos abrem e nenhum recolhe: esconder o que o filtro achou
+  seria um segundo filtro.
+- **Quadro e Planilha terminam na janela** (`useSobraDaJanela`): rola o conteúdo deles,
+  nunca a página junto. Moram FORA de `.rol-pagina`, que é contêiner de medida e
+  prenderia o que é `fixed`, como a cópia do card arrastado. No celular o Quadro volta a
+  rolar com a página.
+- **Card do Quadro:** glifo · nome em até três linhas, quando, quem e a frente · ⋯. A
+  data nunca perde o "há quantos dias", e o card não repete o que a coluna já diz.
+- **O menu ⋯ sai por portal com lugar calculado** (`lib/lugarDoMenu.ts`): nunca cobre o
+  botão que o abriu nem sai da janela. No celular ele é o caminho para mudar a fila,
+  que na linha vira só leitura.
+- **Quem passou do Agora tem nome e número** ("acima do limite de 3: Fulano 9"), e o
+  nome é o link que resolve. "Cheio" escondia um 9 de 3.
+- **Topo do celular:** o nome da aba, se gravou e os botões da página
+  (`AcoesNoTopo`, por portal), numa barra só; "+ Nova tarefa" vira "+ Nova", com o
+  nome inteiro no `aria-label`. A busca geral mora na folha "Mais", porque telefone não
+  tem Ctrl+K. Nos formulários, "Cancelar" sai (`.modal-cancelar`): o × fecha igual e
+  pergunta antes de descartar.
+- **`useEstreito()` só para o que o CSS não resolve:** mudar um elemento de lugar no DOM
+  ou uma medida calculada. O resto é `@media` ou `@container`.
+- **No escuro, o que está por cima é mais claro:** página, poço (`--poco`, fundo que
+  contém cartões), cartão, trilho e segmento escolhido (`--segmento-ativo`), nesta
+  ordem. Fundo de aviso não brilha mais que o conteúdo. O claro não mudou.
+- **Área de toque invisível não cobre o vizinho:** o `::after` que cresce até `--tap-min`
+  cresce para o lado livre. Para cima, "Marcar as 17" cobria o nome do grupo, e tocar em
+  "Agora" marcava as 17.
 
 ### Identidade Pague Menos (redesign de 10/2026 — superada pelo Atlas onde divergir)
 A tese: o app é um **registro de governança** — guarda decisões, cobra donos e
@@ -769,7 +786,9 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   tudo que tem dígito: `.lista-nota` às vezes é prosa, `.acao-prazo` é o
   contêiner de um campo de data, `.marco-num` são glifos. Texto de tabela é 14px.
 - **Anel de foco sólido**, 2px com vão de 2px (`--focus-w`, `--focus-offset`),
-  em todo interativo. O anterior era alpha de 24–32%, invisível sobre papel.
+  em todo interativo; no CAMPO ele encosta na borda (`base.css`), porque com o vão
+  cobria o rótulo, que mora a 4px. O anterior era alpha de 24–32%, invisível
+  sobre papel.
 - **Texto ≤13px nunca abaixo de `--ink-3`** (5,5:1 no claro, 6,8–7,6:1 no
   escuro). `--ink-4` é o degrau reservado a ≥14px e ao que é decorativo.
 - **Vocabulário de vazio, duas formas só** (`.nao-preenchido` em
@@ -796,8 +815,8 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
 - **Shell:** o rail azul (`--rail-bg`) vai de ponta a ponta e leva a marca
   (`common/Marca.tsx`) no topo; o header é só da direita (migalha `Grupo ·
   Seção`, busca "Buscar ou ir para…", sync, tema, autor) e **não navega** — a
-  fita de abas saiu: com nove destinos ela não cabia. A marca volta ao header
-  só ≤760px, onde o rail sai. Entre 761 e 900px o chip de autor vira o círculo
+  fita de abas saiu: com nove destinos ela não cabia. O glifo da marca volta ao
+  header só ≤760px, onde o rail sai, com o topo do Lote 5. Entre 761 e 900px o chip de autor vira o círculo
   das iniciais (nome no `title` e no nome acessível): a folha "Mais", onde ele
   mora no celular, não existe nessa faixa. As regras de cor do rail são
   escopadas em `.nav-rail` porque a folha "Mais" reusa `.rail-item` e continua
@@ -820,8 +839,8 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   (Plano, Iniciativas, Fila, Pessoas) tem UM cabeçalho de colunas: repetido a cada
   grupo, pesava mais que informava.
 - **Título de Riscos, Tarefas, Pessoas e Triagem** afirma o achado: "20 dos 46
-  riscos ainda estão sem nota", "4 tarefas atrasadas, 55 sem dono", "Paulo Mendes é
-  dono de 12 das 20 iniciativas ativas", "5 itens do plano antigo esperam destino".
+  riscos ainda estão sem nota", "4 tarefas atrasadas, 55 sem dono", "Paulo Mendes
+  responde por 12 das 20 iniciativas ativas", "5 itens do plano antigo esperam destino".
   Cada um sai de uma regra que já existe (`linhasDeRisco`, `saudeTrabalho`,
   `concentracaoDeIniciativas`, a fila da Triagem) — o título e a lista nunca contam a
   mesma coisa por duas contas.
@@ -893,7 +912,7 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   três componentes de KPI quase idênticos e dois seletores CSS com as mesmas
   regras (`.kpi-card` e `.kpi-tile`) — o resultado eram tamanhos de número
   diferentes para o mesmo papel, dependendo da aba. A faixa é
-  `<KpiRow colunas={4}>`, auto-ajuste, ou `linha` (Painel e Tarefas), em que o
+  `<KpiRow colunas={4}>`, auto-ajuste, ou `linha` (Painel), em que o
   número é caminho para a lista e a lista é o conteúdo. A barra empilhada tem 28px (`--viz-bar-h`) e escreve o valor dentro do segmento que tem
   largura para ele; a legenda continua, porque é ela que identifica. Cabeçalho
   é sempre `<CabecalhoAba>`, e toda aba tem um. O título **afirma o
@@ -909,16 +928,15 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   chip de vínculo — esticava a coluna de 288px para 600px, empurrando as outras
   quatro para fora da tela. Com o piso zerado quem cede é o texto, com
   reticências. Vale para todo item de flex-row que contém texto livre.
-- A largura da coluna é **um token só** (`--kanban-col-w`), porque três lugares
-  precisam da mesma medida: a coluna, a cópia levantada no arraste e a
-  redefinição de 82vw do celular. Eram dois literais (288px e 272px) e já
-  divergiam.
+- A largura da coluna é **um token só** (`--kanban-col-w`), redefinido para 82vw
+  no celular; a cópia levantada no arraste tem a largura do próprio card. Eram
+  dois literais (288px e 272px) e já divergiam.
 - **A coluna do quadro ocupa o que sobra da viewport** (`100dvh -
-  --kanban-offset`, medido pelo componente), com piso de três cards
+  --kanban-offset`, medido por `useSobraDaJanela`), com piso de três cards
   (`--kanban-col-h`, derivado de `--kanban-card-h`); numa janela baixa quem
   rola é a página. Era uma janela fixa de cinco cards de 172px (984px), mais
   alta que a tela. O card **não tem altura mínima** — o piso de 172px deixava
-  32 a 49px vazios em todo card. `--kanban-card-h` (136px) é o card
+  32 a 49px vazios em todo card. `--kanban-card-h` (86px) é o card
   REPRESENTATIVO; não travar a altura do card com ele. Até quatro colunas
   (fila, status), elas dividem a largura (`flex: 1`, teto de 480px); por
   responsável continua a largura fixa e o quadro rola na horizontal.
@@ -967,8 +985,9 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   `title` e no `aria-label`) e barra inferior (≤760). As regras de visibilidade
   ficam juntas no fim de `styles/rail.css` — separadas, duas formas aparecem ao
   mesmo tempo numa faixa que ninguém olhou. A barra inferior tem 4 destinos
-  fixos (um por camada da cadeia) + "Mais", que abre a folha com os grupos
-  inteiros, o chip de autor e o botão de tema. Tema e autor moram no `App`,
+  fixos (`DESTINOS_BARRA`: Painel, Iniciativas, Riscos e Tarefas; o Plano se lê em
+  reunião) + "Mais", que abre a folha com a busca geral, os grupos inteiros, o
+  chip de autor e o botão de tema. Tema e autor moram no `App`,
   como `useTasks`: dois `useState` dariam duas verdades sobre o mesmo tema.
 - **A adaptação a toque é um bloco só** — `@media (pointer: coarse) and
   (max-width: 1100px)` em `tokens.css`, que troca três valores. Todo controle já
@@ -983,16 +1002,14 @@ decisão própria do produto. Consequências, todas em `tokens.css`:
   sai sem pílula: não é severidade. Na Tabela de riscos, em Iniciativas e em Pessoas a
   linha inteira abre o item; na Fila ela abre o caminho, e o nome abre o risco. No
   celular o botão da Fila vai para dentro da linha aberta, depois da evidência.
-- **A tabela de tarefas vira cartão a ≤760px** (`TarefaCardList`, em `.risk-card`). As
-  duas formas ficam no DOM e o `@media` decide — montar por largura em JS quebraria o
-  modo salvo. O `EmptyState` fica FORA do envelope da tabela, senão some junto com ela.
+- **Nenhuma lista tem segunda forma para o celular.** É a mesma linha, rearrumada pelo
+  CSS: montar por largura em JS quebraria o modo salvo, e duas formas no DOM divergiam.
 - **A tabela dos marcos (`.marcos-tabela`) empilha** com `data-rotulo` + `::before`.
 - **Chrome acima do conteúdo é o inimigo:** faixa de KPI deita (rótulo e número
-  na mesma linha, via `:has()` — só o tile sem barra/subtítulo), filtros
-  secundários se dobram atrás de "Filtros" (com selo de quantos recortes estão
-  ativos; `common/BarraDeLista` ou, em Tarefas, `common/FiltrosDobraveis`), o subtítulo da página sai e o botão principal
-  divide a primeira linha com o kicker (`responsive.css`). Sem isso o primeiro
-  cartão da aba Tarefas nascia a 850px.
+  na mesma linha, via `:has()` — só o tile sem barra/subtítulo), a barra
+  da lista é uma fileira (pílulas que rolam de lado, lupa e "Filtros", com selo de
+  quantos recortes estão ativos), o subtítulo da página sai e o nome da aba e os botões
+  sobem para a barra do topo. Sem isso o primeiro cartão da aba Tarefas nascia a 850px.
 - **Lista → detalhe:** Iniciativas em toda largura ("← Voltar ao portfólio"
   devolve a rolagem e o foco à linha aberta, uma vez); Anotações a ≤960px
   ("‹ Páginas", `DUAS_COLUNAS`; o porquê está em "Aba Anotações").
