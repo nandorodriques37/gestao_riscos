@@ -502,6 +502,29 @@ it('imagem de outra página que não existe mais vira recusa: âmbar, sem "Tenta
   }
 });
 
+it('a guarda de saída cai junto com o aviso de recusa, não um instante depois', async () => {
+  const { canNavigate } = await import('../../lib/navigation');
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+  try {
+    const { container } = render(<EditorNota nota={nota(doc('Linha'))} recarregar={0} onChange={vi.fn()} />);
+    await aposCriar();
+    // Pergunta no instante em que a recusa chega à tela, antes de qualquer outra tarefa.
+    let saida: Promise<boolean> | null = null;
+    const olheiro = new MutationObserver(() => {
+      if (!saida && container.querySelector('[data-fase="recusada"]')) saida = canNavigate();
+    });
+    olheiro.observe(container, { childList: true, subtree: true, attributes: true });
+    colarHtml(editorDe(container), `<p>Print</p><img src="/api/notas/${OUTRA_ID}/imagens/${IMG_ID}" alt="print.png">`);
+    await screen.findByText('A imagem da outra página não existe mais.');
+    olheiro.disconnect();
+    expect(saida).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Esperar' })).toBeNull();
+    expect(await Promise.race([saida, new Promise(r => setTimeout(() => r('perguntou'), 300))])).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it('falha de rede ao buscar a imagem de outra página mostra a mensagem em português, nunca a do navegador', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
   try {

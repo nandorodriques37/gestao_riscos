@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { EditorContent, useEditor, type Editor, type JSONContent, type UseEditorOptions } from '@tiptap/react';
 import { StarterKit } from '@tiptap/starter-kit';
@@ -747,7 +747,9 @@ export function EditorNota({ nota, recarregar, onChange, onUploads, autoFocus, f
   }, [emAndamento]);
 
   // Sair com imagem subindo (ou que não subiu e só existe nesta tela) pergunta antes.
-  useEffect(() => {
+  // No layout, junto com a tela: num efeito comum a guarda sobrevivia um instante à
+  // imagem já resolvida, e a pergunta vinha sobre um envio que não existia mais.
+  useLayoutEffect(() => {
     if (emAndamento === 0 && falhas === 0) return;
     const total = emAndamento + falhas;
     const titulo = emAndamento > 0
