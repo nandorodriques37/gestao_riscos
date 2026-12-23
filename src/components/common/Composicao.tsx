@@ -42,9 +42,11 @@ interface ComposicaoProps {
   vazio: string;
   /** Esconde a legenda — só para onde ela já existe logo ao lado. */
   semLegenda?: boolean;
+  /** Legenda numa linha, só com o que está na barra: onde a barra é resumo, não estudo. */
+  compacta?: boolean;
 }
 
-export function Composicao({ fatias, vazio, semLegenda }: ComposicaoProps) {
+export function Composicao({ fatias, vazio, semLegenda, compacta }: ComposicaoProps) {
   const total = fatias.reduce((s, f) => s + f.valor, 0);
   if (total === 0) return <div className="bento-sub">{vazio}</div>;
 
@@ -73,8 +75,8 @@ export function Composicao({ fatias, vazio, semLegenda }: ComposicaoProps) {
         ))}
       </div>
       {!semLegenda && (
-        <div className="lista-linhas">
-          {fatias.map(f => {
+        <div className="lista-linhas" data-compacta={compacta || undefined}>
+          {fatias.filter(f => !compacta || f.valor > 0).map(f => {
             const conteudo = (
               <>
                 <span className="serie-dot" data-serie={f.serie} aria-hidden="true" />

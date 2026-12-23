@@ -52,8 +52,12 @@
   --surface: var(--surface-1);
   --surface-raised: var(--surface-2);
   --surface-sunken: var(--surface-2);
-  /* Trilho cinza dos controles segmentados e das barras de progresso. */
-  --trilho: light-dark(#E7EBEF, #252D37);
+  /* Fundo que CONTÉM cartões (a coluna do Quadro): abaixo do cartão nos dois temas. */
+  --poco: light-dark(#F2F5F7, #10141A);
+  /* Trilho cinza dos controles segmentados e das barras de progresso; o
+     segmento escolhido sobe dele, também no escuro. */
+  --trilho: light-dark(#E7EBEF, #1F262F);
+  --segmento-ativo: light-dark(#FFFFFF, #3A4552);
   /* Fundo do visualizador de imagem em tela cheia. Escuro nos dois temas. */
   --scrim: light-dark(rgba(10, 16, 20, 0.88), rgba(2, 4, 6, 0.9));
   --scrim-ink: #F2F4F6;
@@ -64,6 +68,10 @@
   --line-border: light-dark(#C8D0D8, #323C48);
   --line-strong: light-dark(#7C8893, #66727F);
   --line: var(--line-hairline);
+
+  /* A seta do <select>, uma só no app. Imagem não troca com o tema: o cinza é
+     o mesmo nos dois e passa de 3:1 em ambos. */
+  --seta-select: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%236B7A8D' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
   --grid-line: transparent;
 
   /* ---------- Tinta ----------
@@ -83,13 +91,14 @@
      tinta --brand-ink. No escuro o preenchimento sobe para um petróleo claro
      (11,3:1 com a tinta escura), porque petróleo sobre #151A21 não se vê.
      --brand-text é o AZUL de link (iniciativa): o texto clicável do app. */
-  --brand-core: light-dark(#0F2A30, #0A0C0F);
   --brand: light-dark(#0F2A30, #CFE3E6);
   --brand-hover: light-dark(#1D434B, #E3EEF0);
   --brand-soft: light-dark(#E1ECEE, #1A2B30);
   --brand-ink: light-dark(#FFFFFF, #0F2A30);
+  /* Nome antigo, alias: barra de faixa e marcador de seleção. Tinha valor
+     próprio no escuro, quase o do cartão, e a marca sumia. */
+  --brand-core: var(--brand);
   --brand-text: light-dark(#2D639A, #6AA8E8);
-  --ink-on-brand-core: #FFFFFF;
   --brand-mark-bg: transparent;
 
   /* ---------- Alerta (laranja) ----------
@@ -97,7 +106,7 @@
      preenche e dá cifra grande; texto corrido usa --alerta-texto. */
   --alerta: light-dark(#C8401A, #FF7A4D);
   --alerta-texto: light-dark(#A8361A, #FF9A75);
-  --alerta-fundo: light-dark(#FCEDE6, #2A1712);
+  --alerta-fundo: light-dark(#FCEDE6, #241814);
   --alerta-borda: light-dark(#F2C9B8, #5A2D1E);
   /* Aliases históricos do coral: seguem existindo, agora resolvem ao alerta. */
   --brand-red: var(--alerta);
@@ -107,8 +116,8 @@
   /* ---------- "Faltam dados" ----------
      Painel âmbar-claro: campo em branco que impede a medição. Não é alarme
      (não é laranja) — é pendência de cadastro. */
-  --faltam-fundo: light-dark(#FFF6E5, #211B10);
-  --faltam-borda: light-dark(#F1D9A8, #4A3A1A);
+  --faltam-fundo: light-dark(#FFF6E5, #1C1A15);
+  --faltam-borda: light-dark(#F1D9A8, #3D3320);
 
   /* ---------- Marca-texto (destaque da aba Anotações) ---------- */
   --marca-texto: light-dark(#FFF0A3, #5B4B12);
@@ -141,7 +150,7 @@
      ok (concluído), risco (alarme). */
   --badge-neutro: light-dark(#5E6973, #8E99A5);
   --badge-atencao: light-dark(#2D639A, #6AA8E8);
-  --badge-ok: light-dark(#2F7A55, #5CC08C);
+  --badge-ok: light-dark(#2B724F, #5CC08C);
   --badge-risco: var(--alerta-texto);
 
   /* ---------- Camadas da cadeia ----------
@@ -153,11 +162,13 @@
   /* Âmbar escurecido, para o raro texto na cor da camada (>= 4,5:1). */
   --camada-trabalho-texto: light-dark(#7A5110, #E3A94A);
 
-  /* ---------- Quadrantes da matriz esforço × impacto ---------- */
-  --quad-qw: var(--camada-iniciativa);
-  --quad-ga: var(--camada-risco);
-  --quad-bp: var(--tier-null);
-  --quad-rv: var(--camada-trabalho);
+  /* ---------- Estado do risco ----------
+     Uma cor só para cada estado: a da faixa do grupo na Fila é a mesma dos
+     riscos de cada objetivo, no Plano. */
+  --fila-sem_tratamento: var(--alerta);
+  --fila-em_tratamento: var(--camada-risco);
+  --fila-mitigado: var(--camada-objetivo);
+  --fila-aceito: var(--brand);
 
   /* ---------- Estado ---------- */
   --danger: var(--alerta-texto);
@@ -177,6 +188,10 @@
   /* Pílula de pendência no rail: laranja só quando é alarme. */
   --rail-alarme-bg: light-dark(#4A2A22, #3A1F16);
   --rail-alarme-ink: #FFB59A;
+  /* Na barra do topo do celular: o ponto de "gravado" (o verde da camada some
+     no petróleo) e o botão principal, que inverte com o fundo. */
+  --sync-ok-no-topo: #5CC08C;
+  --acao-no-topo: light-dark(#FFFFFF, #CFE3E6);
 
   /* ---------- Espaçamento ---------- */
   --sp-1: 4px;
@@ -255,11 +270,12 @@
   --rail-w-mini: 76px;
   --nav-bottom-h: 60px;
   --kanban-col-w: 288px;
-  /* Card REPRESENTATIVO (título de 2 linhas, selos, dono): mede o piso da
+  /* Card REPRESENTATIVO (título de 2 linhas, data, dono): mede o piso da
      coluna, não trava a altura do card — o card tem a altura do conteúdo. */
-  --kanban-card-h: 136px;
+  --kanban-card-h: 86px;
   --kanban-visible-cards: 3;
-  --kanban-col-h: calc(var(--kanban-visible-cards) * var(--kanban-card-h) + 2 * var(--sp-2) + var(--control-h) + var(--sp-7) + var(--sp-2));
+  /* Cada card com o seu vão, mais o cabeçalho de duas linhas. */
+  --kanban-col-h: calc(var(--kanban-visible-cards) * (var(--kanban-card-h) + var(--sp-2)) + var(--sp-7) + var(--sp-4));
 
   /* ---------- Controles ----------
      --control-h e --tap-min são a ÚNICA porta de entrada da adaptação a toque;

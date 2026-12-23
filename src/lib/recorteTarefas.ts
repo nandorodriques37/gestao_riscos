@@ -1,10 +1,10 @@
 // Recortes da aba Tarefas que não dependem de tela: a situação (abertas,
-// encerradas, todas), o recorte que os KPIs aplicam ao serem clicados e a lista
-// de tipos do filtro.
+// encerradas, todas), o que falta (dono, prazo, atraso), as pílulas da barra e a
+// lista de tipos do filtro.
 //
 // Funções puras, como o resto de `lib/`. A régua de "sem dono", "sem prazo" e
-// "atrasada" é a de `saudeTrabalho` (`portfolioMetrics.ts`): o KPI conta por
-// ela e o clique no KPI tem de recortar exatamente as mesmas linhas.
+// "atrasada" é a de `saudeTrabalho` (`portfolioMetrics.ts`): o título da aba e o
+// Painel contam por ela, e a pílula tem de abrir as mesmas linhas.
 import type { EnrichedTaskRow } from './taskRows';
 import { chaveDoNome } from './nomes';
 
@@ -15,9 +15,11 @@ import { chaveDoNome } from './nomes';
 export type Situacao = 'abertas' | 'encerradas' | 'todas';
 export const SITUACOES: readonly Situacao[] = ['abertas', 'encerradas', 'todas'];
 
-/** Recorte que um KPI aplica quando clicado. */
-export type RecorteKpi = 'atrasadas' | 'semDono' | 'semPrazo';
-export const RECORTES_KPI: readonly RecorteKpi[] = ['atrasadas', 'semDono', 'semPrazo'];
+/** O que falta numa tarefa aberta, a mesma pergunta das lacunas do Painel. */
+export type FaltaDaTarefa = 'atrasadas' | 'semDono' | 'semPrazo';
+
+/** As pílulas da barra: uma pergunta cada, no lugar dos quatro números e da situação. */
+export type PilulaTarefas = Situacao | FaltaDaTarefa | 'minhas';
 
 function estaAberta(row: Pick<EnrichedTaskRow, 'normSt'>): boolean {
   return row.normSt !== 'Concluída' && row.normSt !== 'Cancelada';
@@ -29,11 +31,18 @@ export function naSituacao(row: Pick<EnrichedTaskRow, 'normSt'>, situacao: Situa
 }
 
 /** Mesma régua de `saudeTrabalho`: só trabalho aberto; rotina não tem prazo. */
-export function noRecorteKpi(row: EnrichedTaskRow, recorte: RecorteKpi): boolean {
+export function comFalta(row: EnrichedTaskRow, falta: FaltaDaTarefa): boolean {
   if (!estaAberta(row)) return false;
-  if (recorte === 'atrasadas') return row.atrasada;
-  if (recorte === 'semDono') return !row.task.dono_id;
+  if (falta === 'atrasadas') return row.atrasada;
+  if (falta === 'semDono') return !row.task.dono_id;
   return row.task.triagem !== 'rotina' && !row.task.prazo;
+}
+
+/** A mesma regra conta a pílula e filtra a lista: o número é o de linhas que ela abre. */
+export function naPilula(row: EnrichedTaskRow, pilula: PilulaTarefas, autorId: string | null): boolean {
+  if (pilula === 'minhas') return autorId != null && estaAberta(row) && row.task.dono_id === autorId;
+  if (pilula === 'abertas' || pilula === 'encerradas' || pilula === 'todas') return naSituacao(row, pilula);
+  return comFalta(row, pilula);
 }
 
 /**

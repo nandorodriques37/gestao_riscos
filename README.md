@@ -9,13 +9,12 @@ ações: `objetivo ← iniciativa ← ação ← risco`.
 
 | Destino | O que permite fazer |
 | --- | --- |
-| Painel | Acompanhar saúde da cadeia, lacunas, atrasos e capacidade; abrir a lista dos itens que precisam de atenção e baixar backup. |
-| Objetivos | Cadastrar indicador, baseline e meta; registrar medições ao longo do tempo; acompanhar progresso e iniciativas relacionadas. |
-| Iniciativas | Organizar o portfólio por objetivo, responsável e situação; acompanhar marcos, prazos, replanejamentos, benefícios e riscos cobertos. |
-| Priorização | Comparar iniciativas e riscos por esforço, impacto, gravidade e retorno, conforme o modo selecionado. |
-| Riscos | Cadastrar, filtrar e exportar registros; avaliar criticidade; editar o plano de tratamento; consultar histórico e indicadores no modo Análise. |
-| Tarefas | Gerir tarefas livres e mitigações na mesma lista ou quadro; acompanhar situação, responsável, prazo, GUT e anexos de imagem. |
-| Pessoas | Gerir responsáveis, capacidade e situação ativa/inativa; mesclar cadastros duplicados. |
+| Painel | Acompanhar saúde da cadeia, lacunas e atrasos; abrir a lista dos itens que precisam de atenção, imprimir em uma folha e baixar backup. |
+| Plano | Definir objetivos e resultados-chave (partida, meta e prazo); registrar leituras; ver a confiança de cada KR e a pauta da revisão. |
+| Iniciativas | Na Lista, organizar o portfólio por objetivo, responsável, origem ou recurso e acompanhar KR, marcos e prazos. Na Matriz, comparar esforço e impacto e seguir a fila de prioridade. |
+| Riscos | Na Fila, decidir o que fechar, tratar ou acompanhar e ver que objetivo cada ação protege. Na Tabela, filtrar e ordenar todos os riscos. Na Análise, ver onde eles se concentram. Cadastro, plano e histórico no formulário; CSV do registro inteiro. |
+| Tarefas | Gerir tarefas livres e mitigações juntas, em quatro vistas: Semana, Lista, Quadro e Planilha. Acompanhar fila (Agora, Próximo, Depois), prazo, responsável e anexos de imagem. |
+| Pessoas | Ver quem é dono das iniciativas e quanto cada um carrega no mês; gerir capacidade e situação ativa/inativa; mesclar cadastros duplicados. |
 | Triagem | Converter e classificar planos legados durante a migração; aparece enquanto há itens pendentes. |
 
 A navegação se adapta a desktop, tablet e celular. O tema claro/escuro e a

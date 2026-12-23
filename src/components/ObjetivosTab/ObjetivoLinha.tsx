@@ -4,10 +4,12 @@ import {
   ROTULO_STATUS_OBJETIVO, formatarData, formatarMoeda, formatarMoedaCheia, plural,
 } from '../../lib/portfolioLabels';
 import { ROTULO_AMEACA } from '../../lib/portfolioUi';
+import { listarFaltas } from '../../lib/planoUi';
 import { Sparkline } from './Sparkline';
 import { KrBarra, PilulaConfianca } from './KrBarra';
 import {
-  BADGE_STATUS_OBJETIVO, ROTULO_TENDENCIA, SETA_TENDENCIA, numeroIndicador, type LinhaObjetivo,
+  BADGE_STATUS_OBJETIVO, ROTULO_TENDENCIA, SETA_TENDENCIA, caminhoDoKr, numeroIndicador, pedidoDeHoje, valorDoKr,
+  type LinhaObjetivo,
 } from './objetivosUi';
 
 /** Quadradinhos de risco por linha antes do "+N". */
@@ -35,8 +37,11 @@ interface ObjetivoLinhaProps {
   onMover: (delta: -1 | 1, origem: OrigemMovimento) => void;
   /** Onde o item arrastado cairia se fosse solto aqui. */
   alvo: 'acima' | 'abaixo' | null;
-  /** Sem KR, leva a definir o primeiro; com KR e sem leitura, à 1ª leitura. */
-  onMedir: () => void;
+  /** O próximo passo do KR 1: definir o primeiro, completar a régua ou medir. */
+  onPassoKr: () => void;
+  /** Colunas que só existem quando há dado: alguém declarou valor, algum KR tem duas leituras. */
+  comImpacto: boolean;
+  comTendencia: boolean;
   /** O detalhe expandido, montado por quem conhece os callbacks dele. */
   children?: ReactNode;
 }
@@ -61,9 +66,9 @@ function Travessao() {
 }
 
 /**
- * Uma linha da lista de objetivos: a pergunta inteira em uma faixa — o número
- * andou, quanto rendeu, o que ameaça, para onde vai — e o detalhe logo abaixo
- * quando aberta.
+ * Uma linha da lista de objetivos: quem responde e se alguém trabalha nele, o
+ * KR 1 e onde ele está, a confiança e o que ainda ameaça. O detalhe abre logo
+ * abaixo.
  *
  * O arraste é do `@dnd-kit/core`, como no quadro de tarefas: a linha toda é
  * alvo de soltura, mas só a alça levanta. A alça também é o caminho do
@@ -72,9 +77,10 @@ function Travessao() {
  */
 export function ObjetivoLinha({
   linha, posicao, total, aberto, onAlternar, onAbrir, escalaImpacto, podeReordenar, reordenando,
-  onMover, alvo, onMedir, children,
+  onMover, alvo, onPassoKr, comImpacto, comTendencia, children,
 }: ObjetivoLinhaProps) {
-  const { objetivo: o, nome, balde, orfao, dono, progresso, pronto, sufixo, impacto, ameacas } = linha;
+  const { objetivo: o, nome, balde, orfao, dono, progresso, pronto, impacto, ameacas } = linha;
+  const kr1 = linha.krs[0]?.kr;
   const arrastavel = podeReordenar && !balde;
   // O papel padrão do dnd-kit é "draggable", em inglês, e o leitor de tela o
   // anuncia junto do rótulo da alça.
@@ -117,7 +123,7 @@ export function ObjetivoLinha({
             {...listeners}
             disabled={!arrastavel}
             aria-label={`Reordenar ${nome}. Setas movem.`}
-            title={arrastavel ? 'Arraste, ou use ↑ ↓' : 'Reordenar só no critério Manual'}
+            title={arrastavel ? 'Arraste, ou use ↑ ↓. A ordem vale para todos.' : 'Reordenar só na ordem Manual'}
             onKeyDown={teclaNaAlca}
           >
             <GlifoAlca />
@@ -165,17 +171,15 @@ export function ObjetivoLinha({
             <div className="objetivo-meta">
               <span>{dono ?? 'Sem dono'}</span>
               {o.prazo && <span>até <span className="tabular">{formatarData(o.prazo)}</span></span>}
+              {o.status === 'ativo' && (orfao
+                ? <span className="objetivo-orfao"><span aria-hidden="true">▲</span> sem iniciativa ativa</span>
+                : <span>{plural(linha.emCurso.length, 'iniciativa ativa', 'iniciativas ativas')}</span>)}
               {o.status !== 'ativo' && (
                 <span className="badge" data-badge={BADGE_STATUS_OBJETIVO[o.status] ?? 'neutro'}>
                   {ROTULO_STATUS_OBJETIVO[o.status]}
                 </span>
               )}
               {pronto && <span className="badge" data-badge="atencao">Pronto para declarar atingido</span>}
-            </div>
-          )}
-          {orfao && !reordenando && (
-            <div className="bento-lacuna">
-              <span aria-hidden="true">▲</span> Sem iniciativa ativa
             </div>
           )}
         </div>
@@ -209,11 +213,9 @@ export function ObjetivoLinha({
           </div>
         ) : (
           <>
-            <div className="objetivo-cel" data-area="ind" data-rotulo="KR">
-              <CelulaIndicador linha={linha} onMedir={onMedir} />
-            </div>
+            <CelulasKr linha={linha} onPasso={onPassoKr} />
 
-            <div className="objetivo-cel" data-area="imp" data-rotulo="Impacto">
+            {comImpacto && <div className="objetivo-cel" data-area="imp" data-rotulo="Impacto">
               {/* "Sem valor" é campo em branco, não soma zero: um impacto_rs = 0
                   declarado (entrega de conformidade) sai como R$ 0, como no
                   detalhe e no KPI. */}
@@ -260,24 +262,23 @@ export function ObjetivoLinha({
                     )}
                   </div>
                   {impacto.semValor > 0 && (
-                    <span className="objetivo-nota">
-                      {plural(impacto.semValor, 'iniciativa sem valor', 'iniciativas sem valor')}
+                    <span className="objetivo-nota" title={`${plural(impacto.semValor, 'iniciativa', 'iniciativas')} sem valor de impacto: o total é piso`}>
+                      {impacto.semValor} sem valor
                     </span>
                   )}
                 </>
               )}
-            </div>
+            </div>}
 
-            <div className="objetivo-cel" data-area="risc" data-rotulo="Riscos neutralizados">
+            <div className="objetivo-cel" data-area="risc">
               {ameacas.total === 0 ? (
                 <Travessao />
               ) : (
                 <>
                   <span className="objetivo-valores">
-                    <span className="objetivo-cifra">
-                      {ameacas.neutralizados} de {ameacas.total}
-                      <span className="sr-only"> neutralizados</span>
-                    </span>
+                    <span className="objetivo-cifra">{ameacas.neutralizados} de {ameacas.total}</span>
+                    {/* No cartão do celular não há cabeçalho de coluna: a palavra aparece. */}
+                    <span className="objetivo-risc-rotulo"> riscos neutralizados</span>
                     {ameacas.semTratamento > 0 && (
                       <span className="objetivo-sem-trat">· {ameacas.semTratamento} sem trat.</span>
                     )}
@@ -301,12 +302,12 @@ export function ObjetivoLinha({
               )}
             </div>
 
-            <div className="objetivo-cel" data-area="tend" data-rotulo="Tendência">
+            {comTendencia && <div className="objetivo-cel" data-area="tend">
               {balde || progresso.serie.length === 0 ? (
                 <Travessao />
               ) : (
                 <>
-                  <Sparkline compacta serie={progresso.serie} baseline={linha.krs[0]?.kr.baseline ?? null} meta={linha.krs[0]?.kr.meta ?? null} unidade={sufixo} />
+                  <Sparkline compacta serie={progresso.serie} baseline={kr1?.baseline ?? null} meta={kr1?.meta ?? null} unidade={kr1?.unidade ?? ''} />
                   {progresso.tendencia ? (
                     <span className="tendencia" data-t={progresso.tendencia}>
                       <span aria-hidden="true">{SETA_TENDENCIA[progresso.tendencia]}</span>
@@ -317,7 +318,7 @@ export function ObjetivoLinha({
                   )}
                 </>
               )}
-            </div>
+            </div>}
           </>
         )}
       </div>
@@ -327,41 +328,49 @@ export function ObjetivoLinha({
   );
 }
 
-function CelulaIndicador({ linha, onMedir }: { linha: LinhaObjetivo; onMedir: () => void }) {
+/**
+ * O KR 1 em três células: o que é, onde está e o juízo. A que tem um passo
+ * pendente (definir, completar a régua, medir) leva a ele; os outros KRs contam
+ * no "+N" e abrem no detalhe.
+ */
+function CelulasKr({ linha, onPasso }: { linha: LinhaObjetivo; onPasso: () => void }) {
   const { krs, balde } = linha;
-  if (balde) return <Travessao />;
-  if (krs.length === 0) {
-    return <button type="button" className="nao-preenchido" onClick={onMedir}>Definir KR</button>;
+  if (balde || krs.length === 0) {
+    return (
+      <div className="objetivo-cel" data-area="ind" data-sem-kr>
+        {balde ? <Travessao /> : <button type="button" className="link-ini" onClick={onPasso}>Definir KR →</button>}
+      </div>
+    );
   }
 
-  // A linha mostra o KR 1; os outros contam no "+N" e abrem no detalhe.
-  const { kr, ritmo, sufixo } = krs[0];
+  const { kr, ritmo } = krs[0];
+  const outros = krs.length > 1 ? `+${plural(krs.length - 1, 'KR', 'KRs')}` : null;
+  const pedido = pedidoDeHoje(kr, ritmo);
   return (
     <>
-      <span className="objetivo-ind-nome" title={kr.titulo}>{kr.titulo || 'KR sem título'}</span>
-      {ritmo.atual == null ? (
-        ritmo.faltam.length === 0 && (
-          <button type="button" className="link-ini objetivo-medir" onClick={onMedir} aria-label="Registrar 1ª leitura do KR 1">+ 1ª leitura</button>
-        )
-      ) : (
-        <span className="objetivo-valores">
-          <span className="objetivo-cifra">{numeroIndicador(ritmo.atual)}{sufixo}</span>
-          {/* Seta e meta quebram juntas: sozinha no fim da linha, a seta
-              apontava para o nada ("131 linhas/h →" / "160 linhas/h"). */}
-          {kr.meta != null && (
-            <span className="objetivo-alvo">
-              <span className="objetivo-seta-meta" aria-hidden="true">→</span>
-              <span className="sr-only">, meta </span>
-              <span className="objetivo-cifra-meta">{numeroIndicador(kr.meta)}{sufixo}</span>
-            </span>
-          )}
-        </span>
-      )}
-      <KrBarra ritmo={ritmo} />
-      <span className="objetivo-kr-estado">
-        <PilulaConfianca ritmo={ritmo} />
-        {krs.length > 1 && <span className="objetivo-nota">+{krs.length - 1} {krs.length === 2 ? 'KR' : 'KRs'}</span>}
-      </span>
+      <div className="objetivo-cel" data-area="ind">
+        <span className="objetivo-kr-nome" title={kr.titulo}>{kr.titulo || 'KR sem título'}</span>
+        <span className="objetivo-nota">{[caminhoDoKr(kr), outros].filter(Boolean).join(' · ')}</span>
+      </div>
+      <div className="objetivo-cel" data-area="regua">
+        <KrBarra ritmo={ritmo} />
+        {ritmo.faltam.length > 0 ? (
+          <button type="button" className="link-ini" onClick={onPasso}>
+            {/* A seta não fica sozinha na última linha. */}
+            Falta {listarFaltas(ritmo.faltam)}{'\u00A0'}→
+          </button>
+        ) : ritmo.atual == null ? (
+          <button type="button" className="link-ini" onClick={onPasso} aria-label="Registrar 1ª leitura do KR 1">
+            Registrar 1ª leitura{'\u00A0'}→
+          </button>
+        ) : (
+          <span className="objetivo-nota">
+            <b>{valorDoKr(ritmo.atual, kr.unidade)}</b> em {formatarData(ritmo.data).slice(0, 5)}
+            {pedido != null && ` · hoje pede ${numeroIndicador(pedido)}`}
+          </span>
+        )}
+      </div>
+      <div className="objetivo-cel" data-area="conf"><PilulaConfianca ritmo={ritmo} /></div>
     </>
   );
 }

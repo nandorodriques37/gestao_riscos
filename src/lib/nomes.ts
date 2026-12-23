@@ -15,3 +15,10 @@ export function chaveDoNome(nome: string): string {
     .toLowerCase()
     .replace(/\s+/g, ' ');
 }
+
+/** O primeiro nome basta, salvo quando outra pessoa tem o mesmo: aí o sobrenome vai junto. */
+export function nomeCurto(nome: string, todos: readonly string[]): string {
+  const primeiro = (n: string) => n.trim().split(/\s+/)[0];
+  const repetido = todos.filter(o => chaveDoNome(primeiro(o)) === chaveDoNome(primeiro(nome))).length > 1;
+  return repetido ? nome.trim().split(/\s+/).slice(0, 2).join(' ') : primeiro(nome);
+}

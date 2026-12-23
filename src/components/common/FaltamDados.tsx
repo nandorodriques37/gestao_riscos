@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 /**
  * Painel "Faltam dados": os campos em branco que IMPEDEM a medição, cada linha
@@ -8,6 +8,10 @@ import type { ReactNode } from 'react';
  * Âmbar-claro, não laranja — é pendência de cadastro, não alarme. Cada linha
  * mostra `preenchidos/total` (algarismos tabulares) e uma seta; o texto da
  * linha é o campo, e a linha toda é o botão.
+ *
+ * Tem duas formas: o quadro, ao lado do que ele explica (Painel), e a `linha`,
+ * no pé das listas, com os campos lado a lado. No celular as duas viram "Faltam
+ * dados em N campos ▾": pendência não empurra a lista para fora da tela.
  */
 export interface ItemFaltaDado {
   /** O campo: "Data nos marcos", "Valor de impacto". */
@@ -24,19 +28,37 @@ interface FaltamDadosProps {
   titulo?: string;
   /** Uma frase sobre o que o painel não consegue medir sem estes campos. */
   apoio?: ReactNode;
+  /** Uma linha só, no pé da tela, com os campos lado a lado. */
+  linha?: boolean;
+  /** O quadro que, no celular, nasce dobrado (a `linha` já nasce). */
+  dobraNoCelular?: boolean;
 }
 
-const APOIO_PADRAO = 'Sem estes campos, parte da tela não consegue medir. Cada linha leva a quem preenche.';
+const APOIO_PADRAO = 'Sem estes campos, parte da tela não consegue medir.';
 
-export function FaltamDados({ itens, titulo = 'Faltam dados', apoio = APOIO_PADRAO }: FaltamDadosProps) {
+export function FaltamDados({ itens, titulo = 'Faltam dados', apoio, linha, dobraNoCelular }: FaltamDadosProps) {
+  const [aberto, setAberto] = useState(false);
+  const dobra = linha || dobraNoCelular;
   // Linha completa não falta nada: sai. Sem linha nenhuma, o painel inteiro some
   // — "tudo preenchido" não precisa de cartão.
   const pendentes = itens.filter(i => i.feitos < i.total);
   if (pendentes.length === 0) return null;
   return (
-    <aside className="faltam-dados" aria-label={titulo}>
+    <aside
+      className="faltam-dados" aria-label={titulo}
+      data-linha={linha || undefined} data-dobra={dobra || undefined} data-aberto={aberto || undefined}
+    >
       <h2 className="faltam-dados-titulo">{titulo}</h2>
-      <p className="faltam-dados-apoio">{apoio}</p>
+      {/* Só no celular (primitives.css): lá ele faz as vezes do título. */}
+      {dobra && (
+        <button type="button" className="faltam-dados-dobra" aria-expanded={aberto} onClick={() => setAberto(v => !v)}>
+          {titulo} em {pendentes.length} {pendentes.length === 1 ? 'campo' : 'campos'}
+          <span className="seta-menu" aria-hidden="true" />
+        </button>
+      )}
+      <p className="faltam-dados-apoio">
+        {apoio ?? `${APOIO_PADRAO}${pendentes.some(i => i.onAbrir) ? ' Cada linha leva a quem preenche.' : ''}`}
+      </p>
       <ul className="faltam-dados-lista">
         {pendentes.map(i => {
           const conteudo = (

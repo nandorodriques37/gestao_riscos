@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { Fila } from '../../lib/filaTarefas';
-import type { GrupoLista } from './GrupoCabecalho';
+import type { GrupoLista } from './gruposDaLista';
 
 /**
  * O que a criação em linha herda do grupo onde nasce: a fila, o dono e a
@@ -14,7 +14,7 @@ export interface PresetRapido {
 }
 
 export interface CriarEmLinha {
-  /** Nulo quando o grupo não aceita tarefa nova (Encerradas, Sem dono, Agora cheio). */
+  /** Nulo quando o grupo não aceita tarefa nova (Encerradas, Sem dono, Sem prazo, Agora cheio). */
   presetDoGrupo: (grupo: GrupoLista) => PresetRapido | null;
   /** Grava. Devolve a mensagem de erro, ou nulo quando criou. */
   criar: (preset: PresetRapido, titulo: string, prazo: string, donoId: string) => Promise<string | null>;
@@ -22,10 +22,7 @@ export interface CriarEmLinha {
   pessoas: readonly { id: string; nome: string }[];
 }
 
-/**
- * Contexto e não prop, como `SemAgoraContext`: o topo do grupo está na
- * tabela e nos cartões do celular, a dois componentes de quem cria.
- */
+/** Contexto e não prop, como `SemAgoraContext`: a faixa do grupo está a dois componentes de quem cria. */
 export const CriarEmLinhaContext = createContext<CriarEmLinha | null>(null);
 
 export function useCriarEmLinha(): CriarEmLinha | null {

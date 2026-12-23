@@ -124,7 +124,7 @@ export function IniciativaModal({
                 Priorização {String(round2(prioriz)).replace('.', ',')}
               </span>
             )}
-            <button className="btn btn-ghost" onClick={fechar}>Cancelar</button>
+            <button className="btn btn-ghost modal-cancelar" onClick={fechar}>Cancelar</button>
             <button
               className="btn modal-btn-save"
               onClick={() => { void salvar(); }}

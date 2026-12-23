@@ -1,5 +1,5 @@
 /* ============================================================================
-   Data viz — heatmap, donuts, barras, matriz de quadrantes, ranking.
+   Data viz — heatmap, donuts e barras.
 
    Regras aplicadas (skill `dataviz`):
    - Vão de 2px de superfície entre preenchimentos adjacentes (--viz-gap).
@@ -19,7 +19,7 @@
 
 .heatmap-yaxis-label span {
   font-size: var(--fs-2xs);
-  color: var(--viz-axis);
+  color: var(--ink-3);
   font-weight: var(--fw-medium);
   letter-spacing: 0.04em;
   writing-mode: vertical-rl;
@@ -30,7 +30,7 @@
 .heatmap-xlabel,
 .heatmap-ylabel {
   font-size: var(--fs-2xs);
-  color: var(--viz-axis);
+  color: var(--ink-3);
   font-weight: var(--fw-medium);
   font-variant-numeric: tabular-nums;
 }
@@ -118,7 +118,7 @@
 .heatmap-score {
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .heatmap-cell[role='button'] {
@@ -176,7 +176,7 @@
 
 .donut-center-label {
   font-size: var(--fs-3xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   font-weight: var(--fw-medium);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -226,11 +226,12 @@
   background: var(--c);
 }
 
-.legend-swatch[data-tier='baixo'], .color-legend-swatch[data-tier='baixo'] { --c: var(--tier-baixo); }
-.legend-swatch[data-tier='medio'], .color-legend-swatch[data-tier='medio'] { --c: var(--tier-medio); }
-.legend-swatch[data-tier='alto'], .color-legend-swatch[data-tier='alto'] { --c: var(--tier-alto); }
-.legend-swatch[data-tier='critico'], .color-legend-swatch[data-tier='critico'] { --c: var(--tier-critico); }
-.legend-swatch[data-tier='null'], .color-legend-swatch[data-tier='null'] { --c: var(--tier-null); }
+:is(.legend-swatch, .color-legend-swatch, .stack-parte)[data-tier='baixo'] { --c: var(--tier-baixo); }
+:is(.legend-swatch, .color-legend-swatch, .stack-parte)[data-tier='medio'] { --c: var(--tier-medio); }
+:is(.legend-swatch, .color-legend-swatch, .stack-parte)[data-tier='alto'] { --c: var(--tier-alto); }
+:is(.legend-swatch, .color-legend-swatch, .stack-parte)[data-tier='critico'] { --c: var(--tier-critico); }
+/* Sem nota não é uma faixa da escala: hachura, para ler como falta e não como cor. */
+:is(.color-legend-swatch, .stack-parte)[data-tier='null'] { background: repeating-linear-gradient(135deg, var(--ink-3) 0 1.5px, transparent 1.5px 4.5px); }
 
 .legend-label {
   font-size: var(--fs-sm);
@@ -248,41 +249,9 @@
 
 .legend-pct {
   font-size: var(--fs-xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   width: 38px;
   text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.legend-status-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-6);
-  flex-wrap: wrap;
-}
-
-.legend-status-col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-
-.legend-status-label {
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
-  min-width: 120px;
-}
-
-.legend-status-count {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  color: var(--ink-1);
-  font-variant-numeric: tabular-nums;
-}
-
-.legend-status-pct {
-  font-size: var(--fs-xs);
-  color: var(--ink-4);
   font-variant-numeric: tabular-nums;
 }
 
@@ -290,6 +259,11 @@
   display: flex;
   gap: var(--sp-3);
   flex-wrap: wrap;
+}
+
+/* Quando desce para baixo do título, não gruda na primeira barra. */
+.section-header-row > .color-legend-row {
+  margin-bottom: var(--sp-4);
 }
 
 .color-legend-item {
@@ -359,7 +333,7 @@
 
 .bar-meta {
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
   flex: none;
   font-variant-numeric: tabular-nums;
 }
@@ -372,20 +346,6 @@
   overflow: hidden;
 }
 
-.bar-fill {
-  --c: var(--tier-null);
-  height: 100%;
-  min-width: 3px;
-  border-radius: var(--r-full);
-  background: var(--c);
-  transition: width var(--dur) var(--ease);
-}
-
-.bar-fill[data-tier='baixo'] { --c: var(--tier-baixo); }
-.bar-fill[data-tier='medio'] { --c: var(--tier-medio); }
-.bar-fill[data-tier='alto'] { --c: var(--tier-alto); }
-.bar-fill[data-tier='critico'] { --c: var(--tier-critico); }
-
 /* Barra empilhada: vão de 2px de superfície entre segmentos. */
 .stack-fill-wrap {
   height: 100%;
@@ -395,577 +355,34 @@
   overflow: hidden;
 }
 
-.seg-ni,
-.seg-ea,
-.seg-cc {
+.stack-parte {
   height: 100%;
-}
-
-.seg-ni { background: var(--tier-null); }
-.seg-ea { background: var(--tier-alto); }
-.seg-cc { background: var(--tier-baixo); }
-
-/* ---------- Banner de filtro cruzado ---------- */
-
-.filter-banner {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-  background: var(--bg-selected);
-  border: 1px solid color-mix(in oklab, var(--brand) 25%, transparent);
-  border-radius: var(--r-card);
-  padding: var(--sp-2) var(--sp-3);
-  font-size: var(--fs-sm);
-}
-
-.filter-banner-label {
-  font-weight: var(--fw-semibold);
-  color: var(--brand);
-}
-
-.filter-banner-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 var(--sp-2);
-  border-radius: var(--r-full);
-  background: var(--bg-surface);
-  border: 1px solid var(--line-border);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-  color: var(--ink-1);
-}
-
-.filter-banner-desc {
-  color: var(--ink-3);
-  font-size: var(--fs-xs);
-}
-
-.filter-banner-clear {
-  margin-left: auto;
-  border: none;
-  background: none;
-  color: var(--brand);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--r-xs);
-}
-
-.filter-banner-clear:hover {
-  background: color-mix(in oklab, var(--brand) 12%, transparent);
-}
-
-/* ---------- Priorização: filtro de status ---------- */
-
-.prio-filter-row {
-  position: sticky;
-  z-index: 10;
-  top: calc(var(--header-h) + var(--sp-2));
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-  padding: var(--sp-2);
-  border: 1px solid var(--line-border);
-  border-radius: var(--r-card);
-  background: var(--bg-surface);
-  box-shadow: var(--elev-1);
-}
-
-.prio-filter-label {
-  font-size: var(--fs-xs);
-  color: var(--ink-3);
-}
-
-.prio-filter-count {
-  font-size: var(--fs-xs);
-  color: var(--ink-4);
-}
-
-/* ---------- Matriz esforço × impacto ---------- */
-
-.matrix-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr);
-  gap: var(--sp-4);
-  align-items: start;
-}
-
-.matrix-plot-row {
-  position: sticky;
-  top: calc(var(--header-h) + 68px);
-  align-self: start;
-  display: flex;
-  gap: var(--sp-2);
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--line-border);
-  border-radius: var(--r-card);
-  background: var(--bg-surface);
-}
-
-.matrix-plot-col {
-  flex: 1;
-  min-width: 0;
-}
-
-.matrix-plot {
-  position: relative;
-  aspect-ratio: 1 / 0.85;
-  border: 1px solid var(--line-border);
-  border-radius: 0;
-  overflow: hidden;
-  background: var(--bg-surface);
-}
-
-/* Tintas de quadrante muito mais fracas — as anteriores competiam com as
-   próprias bolhas que deveriam emoldurar. */
-.matrix-quadrant-tint {
-  --c: var(--tier-null);
-  position: absolute;
-  width: 50%;
-  height: 50%;
-  background: color-mix(in oklab, var(--c) 6%, transparent);
-}
-
-.quad-tint-qw { --c: var(--quad-qw); left: 0; top: 0; background: var(--brand-soft); }
-/* Só o Ganho rápido leva cor (azul): os outros três quadrantes ficam sem tinta,
-   senão a matriz vira um arco-íris e o quadrante que manda se perde. */
-.quad-tint-ga { --c: var(--quad-ga); right: 0; top: 0; background: transparent; }
-.quad-tint-bp { --c: var(--quad-bp); left: 0; bottom: 0; background: transparent; }
-.quad-tint-rv { --c: var(--quad-rv); right: 0; bottom: 0; background: transparent; }
-
-.matrix-divider-v,
-.matrix-divider-h {
-  position: absolute;
-  background: var(--line-border);
-}
-
-.matrix-divider-v {
-  left: 50%;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-}
-
-.matrix-divider-h {
-  top: 50%;
-  left: 0;
-  right: 0;
-  height: 1px;
-}
-
-/* Rótulo de quadrante como texto discreto no canto. Antes era uma pílula
-   branca com sombra, que flutuava por cima dos dados. */
-.quadrant-pill {
-  --c: var(--tier-null);
-  position: absolute;
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--r-xs);
-  border: 1px solid transparent;
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: 0.03em;
-  color: var(--ink-3);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
-}
-
-.quadrant-pill:hover {
-  background: color-mix(in oklab, var(--c) 10%, transparent);
-}
-
-.quadrant-pill.active {
-  background: color-mix(in oklab, var(--c) 14%, transparent);
-  border-color: color-mix(in oklab, var(--c) 40%, transparent);
-}
-
-.quadrant-pill-sub {
-  font-size: var(--fs-3xs);
-  font-weight: var(--fw-regular);
-  letter-spacing: 0;
-  color: var(--ink-4);
-  margin-top: 1px;
-}
-
-.qp-qw { --c: var(--quad-qw); color: var(--brand-text); }
-.qp-ga { --c: var(--quad-ga); }
-.qp-bp { --c: var(--quad-bp); }
-.qp-rv { --c: var(--quad-rv); }
-
-/* Ancorado no CANTO de cada quadrante, fora da nuvem de pontos, e em tinta
-   secundária: o rótulo é referência de leitura, não dado — a cor da faixa
-   fica para o hover e o estado ativo. */
-.qp-pos-qw { left: var(--sp-2); top: var(--sp-2); text-align: left; }
-.qp-pos-ga { right: var(--sp-2); top: var(--sp-2); text-align: right; }
-.qp-pos-bp { left: var(--sp-2); bottom: var(--sp-2); text-align: left; }
-.qp-pos-rv { right: var(--sp-2); bottom: var(--sp-2); text-align: right; }
-
-/* Nome escrito EMBAIXO da bolha (em cima, perto da borda inferior), para as
-   primeiras do ranking e para a que está sob o mouse. Não captura o ponteiro:
-   a bolha continua clicável. A largura máxima é a distância mínima entre dois
-   rótulos vizinhos que o componente aceita antes de suprimir um deles. */
-.matrix-rotulo {
-  position: absolute;
-  transform: translateX(-50%);
-  max-width: 15%;
-  padding: 1px var(--sp-1);
-  border-radius: var(--r-xs);
-  background: color-mix(in oklab, var(--bg-surface) 82%, transparent);
-  font-size: var(--fs-2xs);
-  line-height: 1.3;
-  color: var(--ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: none;
-}
-
-.matrix-rotulo[data-acima] {
-  transform: translate(-50%, -100%);
-}
-
-.matrix-tick {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--fs-2xs);
-  color: var(--ink-4);
-}
-
-/* Eixos 1–5: grade fina, limite 2,5 mais firme e tracejado. */
-.matrix-grade {
-  position: absolute;
-  background: var(--line-hairline);
-  pointer-events: none;
-}
-
-.matrix-grade-v { top: 0; bottom: 0; width: 1px; }
-.matrix-grade-h { left: 0; right: 0; height: 1px; }
-
-.matrix-limite {
-  position: absolute;
-  left: calc(50% + var(--sp-1));
-  bottom: var(--sp-1);
-  font-size: var(--fs-3xs);
-  color: var(--ink-3);
-  pointer-events: none;
-}
-
-.matrix-tick-y {
-  z-index: 1;
-  position: absolute;
-  left: var(--sp-1);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
-.matrix-xaxis {
-  position: relative;
-  height: var(--sp-4);
-}
-
-.matrix-tick-x {
-  position: absolute;
-  top: var(--sp-1);
-  transform: translateX(-50%);
-}
-
-.matrix-axis-top {
-  padding: var(--sp-1) var(--sp-2);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-medium);
-  letter-spacing: 0.04em;
-  color: var(--viz-axis);
-}
-
-/* Selo de contagem da bolha que reúne vários itens no mesmo ponto. */
-.matrix-bubble-n {
-  position: absolute;
-  top: -4px;
-  right: -6px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 var(--sp-1);
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-full);
-  background: var(--ink-1);
-  color: var(--bg-surface);
-  font-size: var(--fs-3xs);
-  font-weight: var(--fw-bold);
-  box-shadow: 0 0 0 2px var(--bg-surface);
-}
-
-.matrix-rotulo[data-borda='dir'] { transform: translateX(-85%); }
-.matrix-rotulo[data-borda='esq'] { transform: translateX(-15%); }
-.matrix-rotulo[data-borda='dir'][data-acima] { transform: translate(-85%, -100%); }
-.matrix-rotulo[data-borda='esq'][data-acima] { transform: translate(-15%, -100%); }
-
-/* Bolha com anel de superfície de 2px — regra para marcas sobrepostas. */
-.matrix-bubble {
-  --c: var(--tier-null);
-  position: absolute;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: var(--ink-on-solid);
-  font-weight: var(--fw-semibold);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  background: var(--c);
-  box-shadow: 0 0 0 2px var(--bg-surface);
-  opacity: var(--bubble-opacity, 0.92);
-  transition: opacity var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
-}
-
-.matrix-bubble[data-tier='baixo'] { --c: var(--tier-baixo); }
-.matrix-bubble[data-tier='medio'] { --c: var(--tier-medio); }
-.matrix-bubble[data-tier='alto'] { --c: var(--tier-alto); }
-.matrix-bubble[data-tier='critico'] { --c: var(--tier-critico); }
-
-.matrix-bubble.dimmed {
-  --bubble-opacity: 0.22;
-}
-
-.matrix-bubble.selected {
-  --bubble-opacity: 1;
-  box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--ink-1);
-  z-index: 10;
-}
-
-.matrix-bubble.hover {
-  --bubble-opacity: 1;
-  box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--brand);
-  z-index: 9;
-}
-
-.ranked-item.hover {
-  background: var(--bg-hover);
-}
-
-.matrix-axis-hint {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
-  margin-top: var(--sp-2);
-}
-
-.matrix-axis-hint-main {
-  font-size: var(--fs-2xs);
-  color: var(--viz-axis);
-  font-weight: var(--fw-medium);
-  letter-spacing: 0.04em;
-}
-
-.matrix-axis-hint-edge {
-  font-size: var(--fs-3xs);
-  color: var(--ink-4);
-}
-
-/* ---------- Ranking ---------- */
-
-/* Acompanha a altura da matriz ao lado; o corpo é que rola. Com altura fixa
-   sobrava um vão morto embaixo do painel em telas largas. */
-.ranked-list-panel {
-  border: 1px solid var(--line-border);
-  border-radius: var(--r-card);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  min-height: 0;
-  max-height: min(650px, calc(100dvh - var(--header-h) - 116px));
-}
-
-.ranked-list-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-3);
-  background: var(--bg-sunken);
-  border-bottom: 1px solid var(--line-border);
-}
-
-.ranked-list-title {
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-
-.ranked-list-clear {
-  border: none;
-  background: none;
-  color: var(--brand);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--r-xs);
-}
-
-.ranked-list-clear:hover {
-  background: color-mix(in oklab, var(--brand) 12%, transparent);
-}
-
-.ranked-list-body {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  flex: 1;
-  min-height: 0;
-}
-
-.ranked-item {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--sp-3);
-  width: 100%;
-  border: none;
-  background: transparent;
-  text-align: left;
-  padding: var(--sp-2) var(--sp-3);
-  border-bottom: 1px solid var(--line-hairline);
-  border-radius: 0;
-  transition: background var(--dur-fast) var(--ease);
-}
-
-.ranked-item:hover {
-  background: var(--bg-hover);
-}
-
-.ranked-item.selected {
-  background: var(--bg-selected);
-}
-
-.ranked-item.selected::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--brand);
-}
-
-.ranked-item-num {
-  --c: var(--tier-null);
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-on-solid);
-  background: var(--c);
-}
-
-.ranked-item-num[data-tier='baixo'] { --c: var(--tier-baixo); }
-.ranked-item-num[data-tier='medio'] { --c: var(--tier-medio); }
-.ranked-item-num[data-tier='alto'] { --c: var(--tier-alto); }
-.ranked-item-num[data-tier='critico'] { --c: var(--tier-critico); }
-
-.ranked-item-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.ranked-item-action {
-  font-size: var(--fs-sm);
-  color: var(--ink-1);
-  line-height: 1.4;
-}
-
-.ranked-item-eig {
-  font-size: var(--fs-2xs);
-  color: var(--ink-4);
-  margin-top: 2px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---------- Resumo por recurso ---------- */
-
-.priority-groups {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-}
-
-.priority-group {
-  border: 1px solid var(--line-border);
-  border-radius: var(--r-card);
-  overflow: hidden;
-}
-
-.priority-group-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  flex-wrap: wrap;
-  padding: var(--sp-2) var(--sp-3);
-  background: var(--bg-sunken);
-  border-bottom: 1px solid var(--line-border);
-}
-
-.priority-group-name {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  color: var(--ink-1);
-}
-
-.priority-group-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  flex-wrap: wrap;
-}
-
-.priority-group-avg {
-  font-size: var(--fs-xs);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.priority-group-table-wrap {
-  overflow-x: auto;
-}
-
-/* Cabeçalho de tabela: o da base (rótulo em caixa alta, filete embaixo). */
-.priority-group thead th {
-  border-bottom: 1px solid var(--line-border);
-}
-
-/* Larguras de coluna: geometria da tabela, não decisão visual. */
-.priority-group th.col-contexto { width: 190px; }
-.priority-group th.col-num { width: 72px; }
-.priority-group th.col-grav { width: 84px; }
-.priority-group th.col-prio { width: 96px; }
-
-/* O subtítulo da matriz fecha o cabeçalho; sem margem sobrando abaixo dele. */
-.priority-workspace .section-header-row .section-subtitle {
-  margin-bottom: 0;
-}
-
-.priority-workspace .section-header-row .actions-row {
-  padding-top: var(--sp-1);
-}
-
-/* Legenda de marca redonda (bolhas da matriz). O formato vem por atributo,
-   como a cor — nenhum dos dois volta para style inline. */
-.color-legend-swatch[data-redondo] {
-  border-radius: 50%;
-}
-
-/* Celular: 24 bolhas em ~330px não deixam espaço para nome. Menores e sem rótulo
-   embaixo (a lista logo abaixo traz o nome; o hover cruzado continua). */
-@media (max-width: 760px) {
-  .matrix-bubble { scale: 0.72; }
-  .matrix-rotulo { display: none; }
+  background: var(--c, var(--tier-null));
+}
+
+/* ---------- Análise ---------- */
+.analise-lado { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.analise-lado > .card:first-child { flex: 1; }
+.analise-fatos.card { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); margin: 0; padding: var(--sp-4) var(--sp-5); }
+/* O número em cima, a pergunta embaixo; para o leitor de tela a ordem é a do texto. */
+.analise-fatos > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; min-width: 0; }
+.analise-fatos dt { font-size: var(--fs-sm); line-height: 1.35; color: var(--ink-3); }
+.analise-fatos dd { margin: 0; font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-bold); color: var(--ink-1); }
+.analise-fatos small { font-family: var(--font-sans); font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--ink-3); }
+
+.analise-colunas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5) var(--sp-7); margin-top: var(--sp-4); }
+.analise-grafico + .analise-grafico { margin-top: var(--sp-5); }
+.analise-titulo { margin: 0 0 var(--sp-2); font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--ink-1); }
+
+/* Os nomes do que foi clicado: param sob a barra de filtros, que está presa. */
+.analise-nomes.card { padding-bottom: var(--sp-3); scroll-margin-top: calc(var(--rol-topo) + var(--sp-3)); }
+.analise-nomes-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); margin-bottom: var(--sp-2); }
+.analise-nome { display: grid; grid-template-columns: minmax(0, 1fr) 118px 190px; align-items: center; gap: var(--sp-4); width: 100%; min-height: 44px; padding: var(--sp-2); border: 0; border-top: 1px solid var(--line-hairline); background: transparent; color: var(--ink-1); font: inherit; font-size: var(--fs-md); text-align: left; cursor: pointer; }
+.analise-nome:hover { background: var(--bg-hover); }
+.analise-sem-nota { color: var(--ink-3); }
+
+@container rol (max-width: 799px) {
+  .analise-colunas { grid-template-columns: minmax(0, 1fr); }
+  .analise-nome { grid-template: 'n n' 'c t' / auto minmax(0, 1fr); gap: var(--sp-1) var(--sp-4); }
+  .analise-nome > :first-child { grid-area: n; }
 }

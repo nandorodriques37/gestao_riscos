@@ -28,25 +28,15 @@ export function normStatus(status: string | null | undefined): string {
   return status;
 }
 
-/** Rótulo de criticidade — a faixa de scoreTier, por extenso. */
-export function criticidadeLabel(score: number | null): 'Crítico' | 'Alto' | 'Médio' | 'Baixo' | null {
-  if (score == null) return null;
-  return ROTULO_TIER[scoreTier(score)] as 'Crítico' | 'Alto' | 'Médio' | 'Baixo';
-}
-
 export type TierKind = 'baixo' | 'medio' | 'alto' | 'critico' | 'null';
 
-/**
- * Nome de cada faixa. Fonte única: quem tem o score chama `criticidadeLabel`,
- * quem já tem a faixa lê este mapa. Antes o Painel, os Gráficos e esta função
- * escreviam "Crítico/Alto/Médio/Baixo" cada um por conta própria.
- */
+/** Nome de cada faixa. Fonte única: quem tem a nota passa por `scoreTier`. */
 export const ROTULO_TIER: Record<TierKind, string> = {
   critico: 'Crítico',
   alto: 'Alto',
   medio: 'Médio',
   baixo: 'Baixo',
-  null: 'Sem score',
+  null: 'Sem nota',
 };
 
 /** Faixa de criticidade do score: ≤4 baixo · 5–9 médio · 10–14 alto · >14 crítico. */
@@ -64,14 +54,6 @@ export function priorizTier(p: number | null): TierKind {
   if (p >= 6) return 'critico';
   if (p >= 4.5) return 'alto';
   if (p >= 3) return 'medio';
-  return 'baixo';
-}
-
-/** Faixa relativa ao maior valor do grupo (barras de Categoria/Área/Rotina): ≥0.75 crítico · ≥0.5 alto · ≥0.25 médio · abaixo, baixo. */
-export function barTier(ratio: number): TierKind {
-  if (ratio >= 0.75) return 'critico';
-  if (ratio >= 0.5) return 'alto';
-  if (ratio >= 0.25) return 'medio';
   return 'baixo';
 }
 
@@ -97,28 +79,4 @@ export function respostaKind(v: string): BadgeKind {
   if (v === 'Evitar') return 'risco';
   if (v === 'Aceitar' || v === 'Transferir') return 'atencao';
   return 'neutro';
-}
-
-export function statusKind(norm: string): BadgeKind {
-  if (norm === 'Em andamento') return 'atencao';
-  if (norm === 'Concluído') return 'ok';
-  return 'neutro';
-}
-
-/** Campos considerados no cálculo de completude (KPI da aba Registro). */
-export const COMPLETUDE_FIELDS: (keyof RiskRecord)[] = [
-  'risco', 'probab', 'impact', 'acoes', 'esforco', 'impacto2', 'gravidade', 'recurso', 'responsavel', 'status',
-];
-
-export function computeCompletude(records: RiskRecord[]): number {
-  const total = records.length * COMPLETUDE_FIELDS.length;
-  if (!total) return 0;
-  let filled = 0;
-  records.forEach(r => {
-    COMPLETUDE_FIELDS.forEach(f => {
-      const v = r[f];
-      if (v != null && v !== '') filled++;
-    });
-  });
-  return Math.round((filled / total) * 100);
 }

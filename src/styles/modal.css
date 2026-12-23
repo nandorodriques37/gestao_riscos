@@ -51,13 +51,20 @@
   max-width: 720px;
 }
 
-/* Confirmação: curta, centralizada, nunca cobre a tela. */
+/* Confirmação: curta, centralizada, nunca cobre a tela. Nem no celular vira
+   folha da base (responsive.css), então fica com os quatro cantos. */
 .modal-card[data-compact='true'] {
   width: min(440px, calc(100% - var(--sp-5) * 2));
   max-width: none;
   height: auto;
   max-height: calc(100dvh - var(--sp-6));
   margin: auto;
+  border: 1px solid var(--line-border);
+  border-radius: var(--r-float);
+}
+
+.modal-card[data-compact='true'] .modal-header {
+  align-items: center;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -169,7 +176,9 @@
   gap: var(--sp-3);
 }
 
+/* Em bloco: em linha a margem de baixo não vale, e o rótulo colava no campo. */
 .modal-field-label {
+  display: block;
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   color: var(--ink-3);
@@ -184,18 +193,17 @@
   padding: 0 var(--sp-3);
   height: var(--control-h);
   font-size: var(--fs-field);
+  /* O texto que não cabe termina em reticências, não no meio da letra. */
+  text-overflow: ellipsis;
   color: var(--ink-1);
   background: var(--bg-surface);
-  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+  transition: border-color var(--dur-fast) var(--ease);
 }
 
 select.modal-input {
   appearance: none;
   padding-right: 28px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%236B7A8D' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 9px center;
-  background-size: 12px;
+  background: var(--bg-surface) var(--seta-select) no-repeat right 9px center / 12px;
 }
 
 .modal-textarea {
@@ -206,12 +214,9 @@ select.modal-input {
   line-height: 1.45;
 }
 
-/* Foco com anel visível — antes o foco mudava só a cor da borda, o que quase
-   não se percebia. */
 .modal-input:focus,
 .modal-textarea:focus {
   border-color: var(--focus);
-  box-shadow: 0 0 0 var(--focus-w) var(--focus-ring);
 }
 
 /* ---------- Plano de ação ----------
@@ -477,15 +482,23 @@ select.modal-input {
   cursor: not-allowed;
 }
 
+/* "Salvar" sem sair: secundário. O botão cheio é o que termina ("Salvar e
+   fechar"), como nos demais formulários do app. */
 .modal-btn-done {
   background: var(--bg-surface);
-  color: var(--ink-2);
+  color: var(--ink-1);
   border: 1px solid var(--line-border);
 }
 
-.modal-btn-done:hover {
+.modal-btn-done:hover:not(:disabled) {
   background: var(--bg-hover);
   border-color: var(--line-strong);
+}
+
+.modal-btn-done:disabled {
+  background: transparent;
+  color: var(--ink-4);
+  cursor: not-allowed;
 }
 
 /* ---------- Anexos de imagem (aba Tarefas) ----------
@@ -603,7 +616,7 @@ select.modal-input {
 }
 
 .anexo-tamanho {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .anexos-vazio {
@@ -779,7 +792,7 @@ select.modal-input {
   font-weight: var(--fw-medium);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .modal-vinculo-nome {
@@ -864,24 +877,54 @@ select.modal-input {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* Três botões não cabem numa linha: "Criar tarefa" sobe, inteiro, e os
-     outros dois dividem a linha de baixo. */
-  .modal-footer-actions[data-criar] {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+}
+
+/* Celular: cabeçalho e rodapé numa fileira cada um, e o resto da tela é do
+   formulário. "Cancelar" sai: o × do alto fecha do mesmo jeito, e pergunta
+   antes de descartar o que foi escrito. Sem "Excluir", as ações dividem a
+   largura toda. */
+@media (max-width: 760px) {
+  .modal-header > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--sp-3);
+    min-width: 0;
   }
 
-  .modal-footer-actions[data-criar] .modal-btn-save {
-    order: -1;
-    grid-column: 1 / -1;
+  .modal-title {
+    font-size: var(--fs-card);
+  }
+
+  .modal-subtitle {
+    margin: 0;
+  }
+
+  .detail-context {
+    padding-block: var(--sp-2) 0;
+  }
+
+  .modal-cancelar {
+    display: none;
+  }
+
+  .modal-btn-delete {
+    padding-inline: 0;
+  }
+
+  .modal-footer:not(:has(> .modal-btn-delete)) > .modal-footer-actions {
+    flex: 1;
+  }
+
+  .modal-footer:not(:has(> .modal-btn-delete)) > .modal-footer-actions > button {
+    flex: 1 1 auto;
   }
 }
 
 .modal-field-hint {
   margin-top: var(--sp-1);
   font-size: var(--fs-2xs);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 /* ============================================================================
@@ -894,6 +937,10 @@ select.modal-input {
   font-size: var(--fs-md);
   line-height: 1.5;
   color: var(--ink-2);
+}
+
+.confirmacao-texto > p {
+  margin: 0;
 }
 
 .confirmacao-texto b,
@@ -954,7 +1001,7 @@ select.modal-input {
 }
 
 .paleta-campo::placeholder {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .paleta-lista {
@@ -1051,6 +1098,13 @@ select.modal-input {
   background: var(--bg-sunken);
   font-size: var(--fs-xs);
   color: var(--ink-3);
+}
+
+/* Sem teclado, a dica de teclas não serve. */
+@media (hover: none) {
+  .paleta-dica {
+    display: none;
+  }
 }
 
 .paleta-dica kbd,

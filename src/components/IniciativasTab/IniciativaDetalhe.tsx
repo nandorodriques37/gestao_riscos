@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type {
   AcaoRisco, Iniciativa, Marco, Objetivo, Pessoa, StoredRiskRecord,
 } from '../../types';
@@ -11,12 +11,13 @@ import {
   ROTULO_CONFIANCA, formatarData, formatarMoeda, formatarMoedaCheia,
   formatarNumero, formatarPct, nomeRisco, plural,
 } from '../../lib/portfolioLabels';
-import { estadoDoMarco, formaDoMarco, ROTULO_FORMA_MARCO } from '../../lib/marcos';
+import { dataPlanoMarco, estadoDoMarco, formaDoMarco, ROTULO_FORMA_MARCO } from '../../lib/marcos';
 import { TrilhaMarcos, LegendaTrilha } from './TrilhaMarcos';
 import { MarcoModal } from './MarcoModal';
+import { AcoesNoTopo } from '../common/AcoesNoTopo';
 import { EmptyState } from '../common/EmptyState';
 import { VincularRiscoModal } from './VincularRiscoModal';
-import { proximoMarco, dataPlanoMarco } from './iniciativasUi';
+import { proximoMarco } from './iniciativasUi';
 import { OBJETIVO_BALDE } from '../../lib/portfolioUi';
 import { Historico } from '../common/Historico';
 import { useConfirmacao } from '../common/Confirmacao';
@@ -31,6 +32,28 @@ interface IniciativaDetalheProps {
   pf: UsePortfolio;
   onEditar: () => void;
   onAbrirRisco: (id: string) => void;
+}
+
+/** A descrição: no celular o CSS a corta em três linhas, e só a cortada oferece "Ler tudo". */
+function Descricao({ texto }: { texto: string }) {
+  const corpo = useRef<HTMLDivElement>(null);
+  const [aberta, setAberta] = useState(false);
+  const [cortada, setCortada] = useState(false);
+
+  useLayoutEffect(() => {
+    if (aberta) return;
+    const medir = () => setCortada((corpo.current?.scrollHeight ?? 0) > (corpo.current?.clientHeight ?? 0));
+    medir();
+    window.addEventListener('resize', medir);
+    return () => window.removeEventListener('resize', medir);
+  }, [texto, aberta]);
+
+  return (
+    <div className="ini-descricao">
+      <div className="bento-sub" data-aberta={aberta || undefined} ref={corpo}>{texto}</div>
+      {cortada && <button type="button" className="link-ini" aria-expanded={aberta} onClick={() => setAberta(v => !v)}>{aberta ? 'Recolher' : 'Ler tudo'}</button>}
+    </div>
+  );
 }
 
 export function IniciativaDetalhe({
@@ -138,14 +161,12 @@ export function IniciativaDetalhe({
               {iniciativa.recurso && <><span>·</span><span>{iniciativa.recurso}</span></>}
             </div>
             <div className="ini-hero-titulo">{iniciativa.nome || 'Iniciativa sem nome'}</div>
-            {iniciativa.descricao && (
-              <div className="bento-sub" style={{ maxWidth: '70ch' }}>{iniciativa.descricao}</div>
-            )}
+            {iniciativa.descricao && <Descricao texto={iniciativa.descricao} />}
           </div>
-          <div className="actions-row">
+          <AcoesNoTopo className="actions-row">
             <button className="btn btn-ghost" onClick={onEditar}>Editar</button>
             <button className="btn btn-navy" onClick={() => setCriandoMarco(true)}>+ Marco</button>
-          </div>
+          </AcoesNoTopo>
         </div>
 
         <div className="stat-grid" style={{ marginTop: 'var(--sp-4)' }}>
@@ -360,7 +381,7 @@ export function IniciativaDetalhe({
             Cada uma sai de um registro de risco. Enquanto esta iniciativa não concluir, o
             risco de origem continua contando como em tratamento — mesmo que a ação esteja marcada.
           </div>
-          <div className="rastro-grid">
+          <div className="mitigacoes-grade">
             {minhasAcoes.map(a => {
               const risco = a.risco_id ? riscos.find(r => r.id === a.risco_id) : undefined;
               return (

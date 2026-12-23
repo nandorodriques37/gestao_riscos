@@ -70,34 +70,19 @@ export interface StoredRiskRecord extends RiskRecord {
  * ao lado, e como aba interrompiam a jornada entre risco e tarefa.
  */
 export type Tab =
-  | 'painel' | 'objetivos' | 'iniciativas' | 'priorizacao'
+  | 'painel' | 'objetivos' | 'iniciativas'
   | 'registro'
   | 'tarefas' | 'pessoas' | 'anotacoes' | 'triagem';
 
 /**
- * As leituras do registro de risco: a fila de decisão, a tabela, o rastro e a análise. Não é destino de menu: é a mesma
- * seção vista pelo cadastro (tabela), pelo tratamento (rastro) ou pela
- * distribuição (análise).
+ * As leituras do registro de risco. Não é destino de menu: é a mesma seção
+ * vista pela decisão (fila), risco a risco (tabela) ou pela distribuição
+ * (análise).
  */
-export type ModoRisco = 'fila' | 'tabela' | 'rastro' | 'analise';
-export const MODOS_RISCO: readonly ModoRisco[] = ['fila', 'tabela', 'rastro', 'analise'];
-
-export type StatusFilterValue = 'Todos' | 'Não iniciado' | 'Em andamento' | 'Concluído';
-
-/** Status "reais" da aba Registro (sem "Todos"), usados na seleção múltipla do filtro. */
-export type RegistroStatus = 'Não iniciado' | 'Em andamento' | 'Concluído';
-export const REGISTRO_STATUSES: readonly RegistroStatus[] = ['Não iniciado', 'Em andamento', 'Concluído'];
+export type ModoRisco = 'fila' | 'tabela' | 'analise';
+export const MODOS_RISCO: readonly ModoRisco[] = ['fila', 'tabela', 'analise'];
 
 export type Quadrant = 'qw' | 'ga' | 'bp' | 'rv';
-
-export type SortKey = 'probab' | 'impact' | 'score' | 'prioriz' | null;
-
-export type SortDir = 'asc' | 'desc';
-
-export type GraphFilter =
-  | { type: 'categoria' | 'area' | 'rotina' | 'recurso' | 'status' | 'criticidade'; value: string }
-  | { type: 'heat'; prob: number; imp: number }
-  | null;
 
 export type ColWidths = Record<string, number>;
 

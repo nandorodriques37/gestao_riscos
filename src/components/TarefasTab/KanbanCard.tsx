@@ -1,116 +1,93 @@
 import { useDraggable } from '@dnd-kit/core';
-import type { EnrichedTaskRow } from '../../lib/taskRows';
-import { initials } from '../../lib/taskRows';
-import { taskStatusKind } from '../../lib/taskCalculations';
-import { onActivateKey } from '../../lib/a11y';
-import { MoveMenu, type MoveOption } from './MoveMenu';
-import { AnexosBadge } from './AnexosBadge';
-import { VinculoChip } from './VinculoChip';
-import { PrazoCell } from './PrazoCell';
-import { useSemAgora } from './semAgora';
-import { DeclararDono, ParadoNaFila, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
-import { DICA_ATALHOS_FILA, filaDaTecla, ROTULO_FILA } from '../../lib/filaRotulos';
 import type { Pessoa, TaskStatus } from '../../types';
+import { onActivateKey } from '../../lib/a11y';
+import { DICA_ATALHOS_FILA, filaDaTecla, ROTULO_FILA, rotuloAtraso, rotuloVencimento } from '../../lib/filaRotulos';
+import { dataCurta } from '../../lib/portfolioLabels';
+import { hojeISO } from '../../lib/portfolioMetrics';
+import { diasDeAtraso, type EnrichedTaskRow } from '../../lib/taskRows';
+import type { KanbanGroupBy } from '../../lib/uiPrefs';
+import { AnexosBadge } from './AnexosBadge';
+import { BotaoConcluir } from './BotaoConcluir';
+import { DeclararDono, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
+import { MoveMenu, type MoveOption } from './MoveMenu';
+import { useSemAgora } from './semAgora';
+import { VinculoChip } from './VinculoChip';
 
 interface KanbanCardProps {
   row: EnrichedTaskRow;
+  /** O que a coluna é: o card não repete o que ela já diz. */
+  por: KanbanGroupBy;
   /** Coluna onde o card está — o menu desabilita esta opção. */
   currentColumnId: string;
   moveOptions: readonly MoveOption[];
   onMove: (idx: number, columnId: string) => void;
-  /** Título do menu ⋯ — "Passar para" quando as colunas são pessoas. */
-  moveTitulo?: string;
-  /** Presente quando a coluna não é o status: o menu ganha "Mudar status". */
-  onStatus?: (idx: number, status: TaskStatus) => void;
+  /** Por responsável o arraste troca o dono: o status muda pelo menu ⋯. */
+  onStatus: (idx: number, status: TaskStatus) => void;
   onOpen: (idx: number) => void;
   onToggleConcluida: (idx: number) => void;
   /** Mover para a fila: pelo menu ⋯ e pelas teclas 1, 2 e 3 no card focado. */
   onFila: AoMudarFila;
-  /** "Declarar dono" no rodapé do card sem dono. */
   onDono: AoDeclararDono;
   pessoas: readonly Pessoa[];
-  /**
-   * Coluna é a fila: o card não repete a faixa (a coluna já diz) e o menu usa
-   * as próprias colunas como destinos. Nos outros agrupamentos o card mostra a
-   * faixa e o menu ganha a seção "Mover para a fila".
-   */
-  porFila?: boolean;
 }
 
-/**
- * Frente do card. Mesmo vocabulário visual da linha da tabela (`.type-tag`,
- * `.tier-chip`, `.badge`, `.owner-avatar`) — o Kanban é outra disposição dos
- * mesmos dados, não outra linguagem.
- */
+/** O nome, quando vence, de quem é e a frente. O estado é o glifo; a palavra só entra quando não é "A fazer". */
 export function KanbanCardFace({
-  row, currentColumnId, moveOptions, onMove, onToggleConcluida, moveTitulo, onStatus, onFila, onDono, pessoas,
-  porFila = false,
+  row, por, currentColumnId, moveOptions, onMove, onStatus, onToggleConcluida, onFila, onDono, pessoas,
 }: Omit<KanbanCardProps, 'onOpen'>) {
-  const { task: t, normSt, idx, vinculo, dono, atrasada, venceEmDias } = row;
-  const concluida = normSt === 'Concluída';
+  const { task: t, normSt, idx, vinculo, dono, parado } = row;
+  const encerrada = normSt === 'Concluída' || normSt === 'Cancelada';
   const titulo = t.tarefa || 'sem título';
   const semAgora = useSemAgora(row);
+  const porPessoa = por === 'responsavel';
 
   return (
     <>
-      <div className="kanban-card-top">
-        {t.tipo ? <span className="type-tag">{t.tipo}</span> : <span className="kanban-card-sem-tipo">—</span>}
-        <span className="badge" data-badge={taskStatusKind(normSt)}>{normSt}</span>
-      </div>
-
-      <div className="kanban-card-title"><span className="clamp-3">{titulo}</span></div>
-
-      {vinculo && <div className="kanban-card-vinculo"><VinculoChip vinculo={vinculo} /></div>}
-
-      <div className="kanban-card-badges">
-        {/* Fora do agrupamento por fila a coluna não diz a faixa: o card diz. */}
-        {!porFila && normSt !== 'Concluída' && normSt !== 'Cancelada' && (
-          <span className="fila-chip" data-fila={row.fila}>{ROTULO_FILA[row.fila]}</span>
-        )}
-        <SinaisChips row={row} />
-        <ParadoNaFila row={row} />
-        {(t.prazo || vinculo?.rotina) && (
-          <PrazoCell prazo={t.prazo} atrasada={atrasada} rotina={!!vinculo?.rotina} venceEm={venceEmDias} />
-        )}
-        <AnexosBadge quantidade={t.anexos?.length ?? 0} />
-      </div>
-
-      <div className="kanban-card-foot">
-        {dono ? (
-          <div className="owner-cell" title={dono}>
-            <span className="owner-avatar" aria-hidden="true">{initials(dono)}</span>
-            <span className="owner-name">{dono}</span>
-          </div>
-        ) : (
-          <>
-            <span className="kanban-card-sem-resp">Sem responsável</span>
-            <DeclararDono row={row} pessoas={pessoas} onDono={onDono} />
-          </>
-        )}
-        <div className="kanban-card-actions">
-          <MoveMenu
-            options={moveOptions}
-            currentId={currentColumnId}
-            onMove={col => onMove(idx, col)}
-            taskLabel={titulo}
-            titulo={moveTitulo}
-            status={onStatus ? { atual: normSt, onEscolher: st => onStatus(idx, st) } : undefined}
-            fila={porFila ? undefined : { atual: row.fila, onEscolher: f => { void onFila(idx, f); } }}
-            semAgora={row.fila === 'agora' ? null : semAgora}
-          />
-          <button
-            className="done-btn"
-            onClick={e => { e.stopPropagation(); onToggleConcluida(idx); }}
-            onKeyDown={e => e.stopPropagation()}
-            aria-pressed={concluida}
-            aria-label={concluida ? `Reabrir tarefa: ${titulo}` : `Concluir tarefa: ${titulo}`}
-            title={concluida ? 'Reabrir tarefa' : 'Concluir tarefa'}
-          >
-            <span className="done-check" aria-hidden="true" />
-          </button>
+      <BotaoConcluir row={row} onToggle={onToggleConcluida} />
+      <div className="kc-corpo">
+        <div className="kanban-card-title"><span className="clamp-3">{titulo}</span></div>
+        <div className="kc-meta">
+          <Quando row={row} />
+          {por !== 'status' && normSt !== 'A fazer' && normSt !== 'Concluída' && <span className="kc-dono">{normSt}</span>}
+          {por === 'fila' && parado && <span title={`Está ${parado.texto} sem mudar de fila`}>há {parado.dias} dias</span>}
+        </div>
+        <div className="kc-meta">
+          {t.dono_id || encerrada
+            ? !porPessoa && dono && <span className="kc-dono" title={dono}>{dono}</span>
+            : <DeclararDono row={row} pessoas={pessoas} onDono={onDono} />}
+          {por !== 'fila' && !encerrada && <span className="kc-dono">{parado ? parado.texto : ROTULO_FILA[row.fila]}</span>}
+          {por !== 'frente' && t.tipo && <span className="kc-frente" title={t.tipo}>{t.tipo}</span>}
+        </div>
+        <div className="kanban-card-badges">
+          {vinculo && <VinculoChip vinculo={vinculo} />}
+          <SinaisChips row={row} />
+          <AnexosBadge quantidade={t.anexos?.length ?? 0} />
         </div>
       </div>
+      <MoveMenu
+        options={moveOptions}
+        currentId={currentColumnId}
+        onMove={col => onMove(idx, col)}
+        taskLabel={titulo}
+        titulo={porPessoa ? 'Passar para' : 'Mover para'}
+        status={porPessoa ? { atual: normSt, onEscolher: st => onStatus(idx, st) } : undefined}
+        fila={por === 'fila' ? undefined : { atual: row.fila, onEscolher: f => { void onFila(idx, f); } }}
+        semAgora={row.fila === 'agora' ? null : semAgora}
+      />
     </>
+  );
+}
+
+/** "31/08 · venceu há 113 dias", numa peça só: a data nunca perde o quanto. */
+function Quando({ row }: { row: EnrichedTaskRow }) {
+  const { task: { prazo }, vinculo, atrasada, venceEmDias } = row;
+  if (vinculo?.rotina) return <span title="Controle contínuo, sem prazo">contínuo</span>;
+  if (!prazo) return null;
+  const quanto = atrasada ? rotuloAtraso(diasDeAtraso(prazo)) : venceEmDias != null ? rotuloVencimento(venceEmDias) : null;
+  return (
+    <span className="kc-quando tabular" data-alerta={atrasada || undefined}>
+      {[dataCurta(prazo, hojeISO()), quanto].filter(Boolean).join(' · ')}
+    </span>
   );
 }
 

@@ -8,7 +8,7 @@ import { useBloqueioDeRolagem } from '../../hooks/useBloqueioDeRolagem';
 /**
  * Paleta de comando: Ctrl/⌘+K.
  *
- * Um app com oito destinos (nove enquanto a Triagem da migração existe),
+ * Um app com sete destinos (oito enquanto a Triagem da migração existe),
  * dezenas de iniciativas, sessenta riscos e mais de cem tarefas não tinha
  * busca global — cada aba tinha a sua, e ir de um risco a uma iniciativa era
  * três cliques. A paleta indexa os destinos (a mesma lista do trilho,
@@ -37,10 +37,20 @@ export interface ItemPaleta {
  */
 export type AberturaPorTipo = Record<TipoItemPaleta, (id: string) => void>;
 
+/** Uma vista que se procura pelo nome, sem ser um destino do menu. */
+export interface AtalhoPaleta {
+  chave: string;
+  rotulo: string;
+  /** A aba onde ela mora. */
+  sub: string;
+  acao: () => void;
+}
+
 interface PaletaComandoProps {
   aberta: boolean;
   onFechar: () => void;
   grupos: Grupo[];
+  atalhos?: AtalhoPaleta[];
   itens: ItemPaleta[];
   onIrPara: (tab: Tab) => void;
   abrir: AberturaPorTipo;
@@ -97,7 +107,9 @@ interface Resultado {
   acao: () => void;
 }
 
-export function PaletaComando({ aberta, onFechar, grupos, itens, onIrPara, abrir }: PaletaComandoProps) {
+const SEM_ATALHOS: AtalhoPaleta[] = [];
+
+export function PaletaComando({ aberta, onFechar, grupos, atalhos = SEM_ATALHOS, itens, onIrPara, abrir }: PaletaComandoProps) {
   const [busca, setBusca] = useState('');
   const [ativo, setAtivo] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -117,9 +129,12 @@ export function PaletaComando({ aberta, onFechar, grupos, itens, onIrPara, abrir
   const resultados = useMemo<Resultado[]>(() => {
     const q = chaveDoNome(busca);
     const bate = (texto: string) => !q || chaveDoNome(texto).includes(q);
-    const destinos: Resultado[] = grupos.flatMap(g => g.itens)
-      .filter(s => bate(s.label) || bate(`ir para ${s.label}`))
-      .map(s => ({ chave: `ir:${s.id}`, grupo: 'Ir para', rotulo: s.label, acao: () => onIrPara(s.id) }));
+    const destinos: Resultado[] = [
+      ...grupos.flatMap(g => g.itens).map(s => ({ chave: s.id, rotulo: s.label, acao: () => onIrPara(s.id) })),
+      ...atalhos,
+    ]
+      .filter(d => bate(d.rotulo) || bate(`ir para ${d.rotulo}`))
+      .map(d => ({ ...d, chave: `ir:${d.chave}`, grupo: 'Ir para' }));
     if (!q) return destinos;
     const registros: Resultado[] = ORDEM_TIPO.flatMap(tipo => itens
       .filter(i => i.tipo === tipo && (bate(i.rotulo) || (i.sub ? bate(i.sub) : false)))
@@ -129,7 +144,7 @@ export function PaletaComando({ aberta, onFechar, grupos, itens, onIrPara, abrir
         camada: TIPOS[tipo].camada, etiqueta: TIPOS[tipo].etiqueta, acao: () => abrirItem(i, abrir),
       })));
     return [...destinos, ...registros];
-  }, [busca, grupos, itens, onIrPara, abrir]);
+  }, [busca, grupos, atalhos, itens, onIrPara, abrir]);
 
   useEffect(() => { setAtivo(0); }, [busca]);
 

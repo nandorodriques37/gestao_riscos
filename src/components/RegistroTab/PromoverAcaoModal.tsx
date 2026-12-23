@@ -38,7 +38,7 @@ export function PromoverAcaoModal({ acao, risco, objetivos, pf, onClose, onPromo
   }
   return <><ModalShell titulo="Vincular iniciativa" subtitulo="Escolha onde esta ação será executada."
     onClose={fechar} busy={salvando} error={pf.error} rodape={<div className="modal-footer-actions">
-      <button className="btn btn-ghost" onClick={fechar}>Cancelar</button>
+      <button className="btn btn-ghost modal-cancelar" onClick={fechar}>Cancelar</button>
       <button className="btn modal-btn-save" disabled={salvando || (modo === 'nova' ? !objetivoId || !nome.trim() : !iniciativaId)}
         onClick={() => { void confirmar(); }}>{salvando ? 'Salvando…' : modo === 'nova' ? 'Criar e vincular' : 'Confirmar vínculo'}</button>
     </div>}>

@@ -26,7 +26,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--sp-4);
+  gap: var(--sp-2) var(--sp-4);
   flex-wrap: wrap;
 }
 
@@ -125,24 +125,6 @@
    Tudo na mesma altura de 32px. Antes busca (10px), pills (7px) e selects
    (8px) tinham paddings diferentes e não alinhavam na linha. */
 
-.filter-row {
-  position: sticky;
-  z-index: 10;
-  top: calc(var(--header-h) + var(--sp-2));
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-  min-height: calc(var(--control-h) + var(--sp-3));
-  padding: var(--sp-2);
-  border: 1px solid var(--line-border);
-  border-radius: var(--r-card);
-  background: var(--bg-surface);
-  /* Fixa a `--sp-2` do header: sem isto a lista rolada aparecia na fresta
-     entre o header e a barra. A sombra é uma faixa da cor da página. */
-  box-shadow: 0 calc(-1 * var(--sp-2)) 0 var(--bg);
-}
-
 .search-input {
   flex: 1;
   min-width: 220px;
@@ -152,9 +134,11 @@
   border-radius: var(--r-control);
   border: 1px solid var(--line-strong);
   font-size: var(--fs-field);
+  /* O exemplo que não cabe termina em reticências, não no meio da palavra. */
+  text-overflow: ellipsis;
   background: var(--bg-surface);
   color: var(--ink-1);
-  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+  transition: border-color var(--dur-fast) var(--ease);
 
   /* Glifo de lupa desenhado no próprio campo — mantém a regra de não usar
      biblioteca de ícones, sem exigir um elemento extra no TSX. */
@@ -165,20 +149,12 @@
 }
 
 .search-input::placeholder {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
-.search-input:focus {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 var(--focus-w) var(--focus-ring);
-}
-
-/* Mesmo motivo do `.actions-row`: o grupo de status soma 394px a 390 de tela e
-   alargava o documento. A linha que o contém (`.filter-row`) já quebra; o grupo
-   também precisa, senão ele quebra como bloco e vaza inteiro. */
-/* Controle segmentado (Lista | Matriz, os filtros de status, as visões
-   salvas): trilho cinza com o segmento ativo em branco e filete — nunca um
-   botão colorido. */
+/* Controle segmentado: trilho cinza com o segmento ativo em superfície e filete
+   — nunca um botão colorido. Quebra pelo mesmo motivo do `.actions-row`: o grupo
+   soma mais que os 390px da tela e alargava o documento. */
 .filter-pills {
   display: inline-flex;
   gap: 2px;
@@ -206,7 +182,7 @@
 }
 
 .filter-pill.active {
-  background: var(--bg-surface);
+  background: var(--segmento-ativo);
   color: var(--ink-1);
   box-shadow: inset 0 0 0 1px var(--line-border);
 }
@@ -219,12 +195,8 @@
   font-size: var(--fs-field);
   font-weight: var(--fw-medium);
   color: var(--ink-2);
-  background: var(--bg-surface);
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%236B7A8D' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 9px center;
-  background-size: 12px;
+  background: var(--bg-surface) var(--seta-select) no-repeat right 9px center / 12px;
   transition: border-color var(--dur-fast) var(--ease);
 }
 
@@ -232,8 +204,8 @@
   border-color: var(--ink-3);
 }
 
-/* Ação dentro da linha de contagem ("Recolher todos"): texto azul, sem caixa,
-   do tamanho da própria linha. */
+/* Ação dentro de uma linha de texto ("Limpar" do filtro de coluna): azul, sem
+   caixa, do tamanho da própria linha. */
 .filter-count-acao {
   padding: 0;
   border: 0;
@@ -249,48 +221,25 @@
 }
 
 /* ---------- Filtro de pessoas (aba Tarefas) ----------
-   Gatilho com a mesma régua do .select-filter; com recorte ativo ganha a borda
-   da marca e o selo de contagem do botão "Filtros", para filtro escondido não
-   parecer lista curta. */
+   Um campo dos "Filtros", com a régua do .select-filter: rótulo em cima e, no
+   gatilho, quantas pessoas estão no recorte. */
 .filtro-pessoas {
   position: relative;
-  display: inline-flex;
-  gap: var(--sp-2);
-}
-
-/* "Minhas": atalho ao lado do gatilho, com o mesmo corpo de controle. */
-.filtro-pessoas-minhas {
-  height: var(--control-h);
-  min-height: var(--tap-min);
-  padding: 0 var(--sp-3);
-  border-radius: var(--r-control);
-  border: 1px solid var(--line-strong);
-  background: var(--bg-surface);
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--fs-field);
-  font-weight: var(--fw-medium);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.filtro-pessoas-minhas:hover {
-  border-color: var(--ink-3);
-}
-
-.filtro-pessoas-minhas[aria-pressed='true'] {
-  border-color: var(--brand);
-  background: var(--brand-soft);
-  color: var(--brand-text);
-  font-weight: var(--fw-semibold);
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
 }
 
 .filtro-pessoas-gatilho {
   height: var(--control-h);
   min-height: var(--tap-min);
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--sp-2);
+  min-width: 0;
   padding: 0 var(--sp-3);
   border-radius: var(--r-control);
   border: 1px solid var(--line-strong);
@@ -299,9 +248,15 @@
   font: inherit;
   font-size: var(--fs-field);
   font-weight: var(--fw-medium);
-  white-space: nowrap;
   cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease);
+}
+
+.filtro-pessoas-gatilho > .tabular {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .filtro-pessoas-gatilho:hover,
@@ -335,7 +290,9 @@
   right: 0;
 }
 
+/* O painel é uma coluna: o "flex: 1" do campo ali mede altura, e o espremia. */
 .filtro-pessoas-painel .search-input {
+  flex: none;
   width: 100%;
 }
 
@@ -438,45 +395,8 @@
   color: var(--ink-3);
 }
 
-.filtro-pessoas-etiquetas {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--sp-1);
-  margin: 0 var(--sp-2) 0 0;
-  padding: 0;
-  list-style: none;
-  vertical-align: middle;
-}
-
-.filtro-pessoas-etiquetas li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  padding: 0 var(--sp-1) 0 var(--sp-2);
-  border-radius: var(--r-full);
-  background: var(--brand-soft);
-  color: var(--brand-text);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-}
-
-.filtro-pessoas-etiquetas button {
-  min-width: max(20px, var(--tap-min));
-  min-height: max(20px, var(--tap-min));
-  border: 0;
-  border-radius: var(--r-full);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.filtro-pessoas-etiquetas button:hover {
-  background: var(--bg-hover);
-}
-
-/* Campo nativo em qualquer lugar: borda de controle (3:1), cantos do papel
-   "controle" e anel de foco sólido. */
+/* Campo nativo em qualquer lugar: borda de controle (3:1) e cantos do papel
+   "controle". O anel de foco é o de base.css; aqui só a borda muda de cor. */
 input,
 select,
 textarea {
@@ -488,10 +408,9 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus,
-.search-input:focus-within,
+.search-input:focus,
 .select-filter:focus {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 var(--focus-w) var(--focus-ring);
+  border-color: var(--focus);
 }
 
 .density-toggle,
@@ -525,7 +444,7 @@ textarea:focus,
 
 .density-toggle button.active,
 .view-toggle button.active {
-  background: var(--bg-surface);
+  background: var(--segmento-ativo);
   color: var(--ink-1);
   /* O segmento ativo não flutua: ele se distingue pela superfície e pela
      tinta, e o filete só desenha a borda dele. Sombra aqui era o único
@@ -533,56 +452,65 @@ textarea:focus,
   box-shadow: inset 0 0 0 1px var(--line-border);
 }
 
-.filter-count {
-  font-size: var(--fs-xs);
-  color: var(--ink-4);
-  margin-left: auto;
+/* ---------- Ações ocasionais do cabeçalho (`<MenuAcoes>`) ----------
+   Uma ação é o próprio botão; duas ou mais, um menu. No celular, sempre "⋯"
+   (responsive.css). As formas ficam no DOM e a largura decide. */
+
+.menu-acoes {
+  position: relative;
+  display: inline-flex;
 }
 
-/* ---------- Filtros dobráveis ----------
-   Em tela larga não existem: o botão some e `.filtros-dobra` se dissolve na
-   linha, deixando os controles exatamente onde sempre estiveram. Toda a
-   dobra é a faixa de celular, em responsive.css. */
-
-.filtros-toggle {
+.menu-acoes:where([data-unica]) > .menu-acoes-gatilho,
+.menu-acoes-tres {
   display: none;
-  align-items: center;
-  gap: var(--sp-2);
-  height: var(--control-h);
-  padding: 0 var(--sp-3);
-  border-radius: var(--r-control);
+}
+
+.menu-acoes-painel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  min-width: 100%;
+  max-width: calc(100vw - 2 * var(--sp-3));
+  padding: var(--sp-2);
   border: 1px solid var(--line-border);
+  border-radius: var(--r-card);
   background: var(--bg-surface);
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
+  box-shadow: var(--elev-2);
 }
 
-/* Filtro dobrado que continua filtrando encurta a lista sem dizer por quê —
-   o selo é o que impede isso, e leva o número junto do rótulo, nunca só cor. */
-.filtros-toggle-count {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-full);
-  background: var(--brand);
-  color: var(--brand-ink);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
+.menu-acoes-painel .move-menu-item {
+  min-height: var(--tap-min);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-md);
 }
 
-.filtros-toggle-seta {
-  font-size: var(--fs-3xs);
-  color: var(--ink-4);
+.menu-acoes-painel .move-menu-item:focus {
+  background: var(--bg-hover);
+  color: var(--ink-1);
 }
 
-/* `display: contents` é o que faz o invólucro sumir do layout: em tela larga a
-   linha continua sendo UMA flexbox com os controles como filhos diretos, e
-   nada muda de posição. */
-.filtros-dobra {
-  display: contents;
+/* A seta de "isto abre": uma só, no desenho da do <select>, para o botão e a
+   caixa de seleção da mesma fileira não parecerem controles diferentes. Em CSS
+   porque assim acompanha o tema; aberta, vira para cima. */
+.seta-menu {
+  flex: none;
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px;
+  border: solid var(--ink-3);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+[aria-expanded='true'] > .seta-menu {
+  transform: translateY(2px) rotate(-135deg);
 }
 
 /* Caixa de seleção nativa. Não tem classe em lugar nenhum — quem a envolve é um
@@ -611,26 +539,26 @@ textarea:focus,
 
 
 /* ---------- Vocabulário de vazio ----------
-   Duas formas, e só duas. O travessão, em --ink-4, para o campo que NÃO se
-   aplica ao registro. "Não preenchido", em --ink-3, itálico e sempre
-   clicável (leva ao campo), para o que se aplica e falta alguém preencher.
+   Duas formas, e só duas. O travessão, em --ink-3, para o campo que NÃO se
+   aplica ao registro. "Não preenchido", com cara de link e sempre clicável
+   (leva ao campo), para o que se aplica e falta alguém preencher.
    A régua: se preencher muda uma decisão, é "Não preenchido" e é link; se
    não muda, é travessão. Antes conviviam "Não avaliada", "sem teto", "Sem
    score" e "—" para dizer a mesma coisa. */
 .nao-preenchido {
   font: inherit;
-  font-style: italic;
-  color: var(--ink-3);
+  color: var(--brand-text);
   padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
   text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .nao-preenchido:hover {
-  color: var(--brand);
-  text-decoration: underline;
+  color: var(--ink-1);
 }
 
 /* ---------- Etiqueta ----------
@@ -765,13 +693,6 @@ textarea:focus,
   box-shadow: none;
 }
 
-.empty-state-overlay {
-  position: absolute;
-  inset: 0;
-  background: var(--bg-surface);
-  z-index: 3;
-}
-
 /* O glifo do estado vazio é a rede de decisão, com um nó em cada cor de camada. */
 .empty-state-icon {
   display: grid;
@@ -830,15 +751,19 @@ textarea:focus,
 }
 
 /* ---------- "Comece por aqui" (Insight) ----------
-   A conclusão da tela, uma por tela no máximo: fundo de alerta, seta, o número
-   que sustenta a frase em <b>. É a única chamada que usa o fundo laranja-claro
-   — é a decisão que a tela quer tomar, não um enfeite. */
+   A conclusão da aba, uma no máximo, sempre logo abaixo do cabeçalho: fundo de
+   alerta, seta, o número que sustenta a frase em <b> e o botão que resolve. É
+   a única chamada que usa o fundo laranja-claro — é a decisão que a tela quer
+   tomar, não um enfeite. As margens tiram 8px do vão da página: 16px em volta. */
 
 .insight {
+  position: relative;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4);
+  min-height: 52px;
+  margin-block: calc(-1 * var(--sp-2));
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
   border-radius: var(--r-lg);
   background: var(--alerta-fundo);
   color: var(--ink-1);
@@ -846,24 +771,79 @@ textarea:focus,
   line-height: 1.45;
 }
 
+.insight-frase {
+  flex: 1;
+  min-width: 0;
+}
+
 .insight-seta {
   flex: none;
   font-size: var(--fs-card);
   line-height: 1.2;
-  color: var(--alerta);
-}
-
-.insight-rotulo {
-  font-weight: var(--fw-bold);
+  color: var(--alerta-texto);
 }
 
 .insight b {
   font-weight: var(--fw-bold);
 }
 
+.insight-acao {
+  flex: none;
+  background: var(--bg-surface);
+}
+
+/* No celular a faixa inteira é o alvo: o botão vira link no fim da frase e a
+   área dele cobre a faixa. Um alvo grande no lugar de uma fileira a mais. */
 @media (max-width: 760px) {
   .insight {
+    display: block;
+    margin-block: 0;
+    padding: var(--sp-3) var(--sp-4) var(--sp-3) calc(var(--sp-4) + 28px);
     font-size: var(--fs-md);
+  }
+
+  .insight-seta {
+    position: absolute;
+    left: var(--sp-4);
+  }
+
+  .insight-frase {
+    display: inline;
+  }
+
+  .insight-acao,
+  .insight-acao:hover:not(:disabled) {
+    display: inline;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--brand-text);
+    font-size: inherit;
+    font-weight: var(--fw-bold);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .insight-acao::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--r-lg);
+  }
+
+  /* A seta diz que o link leva a algum lugar; o leitor de tela não a lê. */
+  .insight-acao::after {
+    content: ' →' / '';
+  }
+
+  .insight-acao:focus-visible {
+    outline: none;
+  }
+
+  .insight-acao:focus-visible::before {
+    outline: var(--focus-w) solid var(--focus);
+    outline-offset: var(--focus-offset);
   }
 }
 
@@ -871,7 +851,12 @@ textarea:focus,
 
 .criticidade-palavra {
   font-weight: var(--fw-medium);
-  color: var(--ink-2);
+  color: var(--ink-1);
+}
+
+.criticidade-valor {
+  font-weight: var(--fw-regular);
+  color: var(--ink-3);
 }
 
 /* ---------- Estado da tarefa: forma + palavra ----------
@@ -911,9 +896,11 @@ textarea:focus,
 .faixa-grupo {
   --faixa-cor: var(--brand-core);
   display: flex;
+  /* Sem lugar, a direita desce: o nome nunca vira coluna de letras. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sp-3);
+  gap: var(--sp-2) var(--sp-3);
   padding: var(--sp-2) var(--sp-3);
   background: var(--bg-sunken);
   border: 1px solid var(--line-hairline);
@@ -983,6 +970,100 @@ textarea:focus,
   color: var(--ink-3);
 }
 
+/* A faixa inteira recolhe: o botão do nome se estica sobre ela (::after). */
+.grupo-faixa {
+  position: relative;
+}
+
+.grupo-faixa:hover {
+  background: var(--bg-hover);
+}
+
+.grupo-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.grupo-toggle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.grupo-toggle:focus-visible {
+  outline: none;
+}
+
+.grupo-toggle:focus-visible::after {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.grupo-seta {
+  flex: none;
+  width: var(--sp-3);
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+
+/* Iniciais no círculo da faixa: texto em tinta, não na cor da camada — o
+   âmbar do trabalho não passa como texto. Sem dono, laranja de texto. */
+.grupo-iniciais {
+  font-family: var(--font-sans);
+  font-size: var(--fs-3xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-rotulo);
+  color: var(--ink-2);
+}
+
+.faixa-grupo[data-cor='alerta'] .grupo-iniciais {
+  color: var(--alerta-texto);
+}
+
+/* ---------- Seção que nasce recolhida (`<Dobra>`) ----------
+   A mesma faixa, sobre a página e não dentro de um cartão: por isso branca. O
+   resumo à direita diz o que há dentro sem abrir. */
+
+.dobra .faixa-grupo {
+  background: var(--bg-surface);
+}
+
+.dobra .faixa-grupo:hover {
+  background: var(--bg-hover);
+}
+
+.dobra-resumo {
+  color: var(--ink-2);
+}
+
+/* Encosta na faixa: os dois são um cartão só, aberto. */
+.dobra-corpo {
+  margin-top: calc(-1 * var(--sp-1));
+  padding: var(--sp-4) var(--sp-5);
+  border: 1px solid var(--line-hairline);
+  border-radius: 0 0 var(--r-card) var(--r-card);
+  background: var(--bg-surface);
+}
+
+@media (max-width: 760px) {
+  .dobra-resumo {
+    display: none;
+  }
+
+  .dobra-corpo {
+    padding: var(--sp-4);
+  }
+}
+
 /* ---------- Faltam dados ----------
    Painel âmbar-claro: o campo em branco que impede a medição, cada linha
    levando a quem preenche. Não é alarme (não é laranja). */
@@ -995,6 +1076,14 @@ textarea:focus,
   background: var(--faltam-fundo);
   border: 1px solid var(--faltam-borda);
   border-radius: var(--r-card);
+}
+
+/* `align-self: start` encolhe o quadro ao texto; no celular ele ocupa a mesma
+   largura dos outros cartões. */
+@media (max-width: 760px) {
+  .faltam-dados {
+    align-self: stretch;
+  }
 }
 
 .faltam-dados-titulo {
@@ -1046,41 +1135,109 @@ button.faltam-dados-linha:hover .faltam-dados-seta { color: var(--ink-1); }
   color: var(--ink-3);
 }
 
-/* ---------- "Mais" da barra de filtros (Tarefas) ----------
-   Origem, tipo, densidade e CSV atrás de um botão, numa segunda fileira que só
-   existe quando aberta. O selo conta os recortes que estão lá dentro. */
-.filtros-mais-toggle {
+/* No pé das listas, uma linha: os campos lado a lado, sem a frase de apoio. */
+.faltam-dados[data-linha] {
+  flex-direction: row;
+  align-items: center;
   align-self: stretch;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  height: var(--control-h);
-  padding: 0 var(--sp-3);
-  border-radius: var(--r-control);
-  border: 1px solid var(--line-border);
-  background: var(--bg-surface);
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  cursor: pointer;
+  gap: var(--sp-1) var(--sp-4);
+  padding: var(--sp-1) var(--sp-4);
 }
 
-.filtros-mais-toggle:hover,
-.filtros-mais-toggle[aria-expanded='true'] {
-  background: var(--bg-hover);
+.faltam-dados[data-linha] .faltam-dados-titulo {
+  flex: none;
+  font-size: var(--fs-lg);
 }
 
-.filtros-mais {
-  flex-basis: 100%;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  padding-top: var(--sp-2);
-  border-top: 1px solid var(--line-hairline);
-}
-
-.filtros-mais[hidden] {
+.faltam-dados[data-linha] .faltam-dados-apoio {
   display: none;
+}
+
+.faltam-dados[data-linha] .faltam-dados-lista {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+  gap: 0 var(--sp-5);
+}
+
+.faltam-dados[data-linha] .faltam-dados-linha {
+  width: auto;
+  gap: var(--sp-2);
+  border-top: 0;
+}
+
+.faltam-dados-dobra {
+  display: none;
+}
+
+/* "Faltam dados em 5 campos ▾": o quadro de 334px vira uma linha de 52px. */
+@media (max-width: 760px) {
+  .faltam-dados[data-dobra] {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0 var(--sp-4);
+  }
+
+  .faltam-dados[data-dobra] .faltam-dados-dobra {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 52px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-1);
+    font: inherit;
+    font-weight: var(--fw-semibold);
+    text-align: left;
+  }
+
+  .faltam-dados[data-dobra] > .faltam-dados-titulo,
+  .faltam-dados[data-dobra] > .faltam-dados-apoio,
+  .faltam-dados[data-dobra]:not([data-aberto]) > .faltam-dados-lista {
+    display: none;
+  }
+
+  .faltam-dados[data-dobra] .faltam-dados-lista {
+    display: block;
+    padding-bottom: var(--sp-2);
+  }
+
+  .faltam-dados[data-dobra] .faltam-dados-linha {
+    width: 100%;
+    border-top: 1px solid var(--faltam-borda);
+  }
+}
+
+/* No papel não se clica: a lista dobrada sai inteira, sem a frase que manda
+   abrir, e a seção recolhida não sai. Em duas colunas, para o Painel caber numa
+   folha com folga. */
+@media print {
+  .dobra:not([data-aberta]),
+  .faltam-dados-seta,
+  .faltam-dados[data-dobra] > .faltam-dados-apoio,
+  .faltam-dados[data-dobra] .faltam-dados-dobra {
+    display: none;
+  }
+
+  .faltam-dados[data-dobra] {
+    padding-block: var(--sp-2) 0;
+  }
+
+  .faltam-dados[data-dobra] > .faltam-dados-titulo {
+    display: block;
+    margin-bottom: var(--sp-1);
+  }
+
+  .faltam-dados[data-dobra]:not([data-aberto]) > .faltam-dados-lista,
+  .faltam-dados[data-dobra] > .faltam-dados-lista {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--sp-6);
+  }
+
+  .faltam-dados[data-dobra] .faltam-dados-linha {
+    min-height: 30px;
+  }
 }

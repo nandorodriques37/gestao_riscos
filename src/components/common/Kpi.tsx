@@ -4,11 +4,9 @@ import type { BadgeKind, TierKind } from '../../lib/calculations';
 /**
  * O tile de indicador do app inteiro.
  *
- * Existia em três cópias quase idênticas — `RegistroTab/KpiCards`,
- * `GraficosTab/KpiStrip` e `TarefasTab/TarefasKpiCards` — mais dois grids
- * escritos à mão no Rastro e na Triagem. No CSS a coisa era pior: `.kpi-card` e
- * `.kpi-tile` eram a MESMA regra com dois nomes, o que dava dois tamanhos de
- * número para o mesmo papel dependendo da aba em que se estava.
+ * Existia em cinco cópias quase idênticas, uma por aba, e no CSS `.kpi-card` e
+ * `.kpi-tile` eram a MESMA regra com dois nomes: dois tamanhos de número para o
+ * mesmo papel, dependendo da aba em que se estava.
  *
  * O acento é semântico e viaja por atributo (`data-accent`), nunca por style
  * inline — é o que mantém o tema escuro fora dos componentes.
@@ -115,18 +113,18 @@ export function Kpi({
 interface KpiRowProps {
   children: ReactNode;
   /**
-   * Número fixo de colunas. Sem isto a faixa se ajusta sozinha a partir de
-   * 160px por tile, que é o que quase toda aba quer.
+   * Quatro colunas fixas, que quebram em 2 × 2. Sem isto a faixa se ajusta
+   * sozinha, a partir de 200px por tile.
    *
    * Vai por atributo, não por `style` inline: inline venceria a media query
    * que reduz a faixa a duas colunas em tela estreita, e os quatro tiles
    * ficariam espremidos em 320px.
    */
-  colunas?: 3 | 4 | 5;
+  colunas?: 4;
   /**
-   * Faixa de uma linha: cifra, rótulo e apoio lado a lado, num tile baixo.
-   * Exceção da aba Tarefas (Fase 2), onde o indicador é caminho para a lista e
-   * a lista é o conteúdo: quatro tiles em pé custavam ~130px antes da 1ª tarefa.
+   * Faixa de uma linha: cifra, rótulo e apoio lado a lado, num tile baixo. É a de
+   * Tarefas e do Painel, onde o indicador é caminho para a lista e a lista é o
+   * conteúdo: em pé, os tiles custavam ~130px antes dela.
    */
   linha?: boolean;
 }

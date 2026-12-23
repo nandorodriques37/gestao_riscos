@@ -14,8 +14,8 @@ export function Criticidade({ tier, valor }: { tier: TierKind; valor?: string | 
   return (
     <span className="tier-chip criticidade" data-tier={tier}>
       <span className="tier-dot" aria-hidden="true" />
-      {valor != null && <span className="criticidade-valor tabular">{valor}</span>}
       <span className="criticidade-palavra">{rotulo}</span>
+      {valor != null && <span className="criticidade-valor tabular">{valor}</span>}
     </span>
   );
 }

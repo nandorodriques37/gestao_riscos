@@ -3,7 +3,8 @@ import { useState } from 'react';
 import type { Kr, Medicao, Objetivo } from '../../types';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
 import { hojeISO, leiturasPorKr, progressoDeSerie } from '../../lib/portfolioMetrics';
-import { formatarData, formatarNumero } from '../../lib/portfolioLabels';
+import { formatarData } from '../../lib/portfolioLabels';
+import { valorDoKr } from './objetivosUi';
 import { ModalShell } from '../common/ModalShell';
 import { useConfirmacao } from '../common/Confirmacao';
 import { CampoTexto, CampoNumero } from '../common/Campo';
@@ -37,7 +38,6 @@ export function MedicaoModal({ objetivo, kr, krs, rotulo, medicoes, pf, onClose 
   const [fechar, dialogoDescarte] = useDraftGuard(valor !== null || !!obs, salvando || pf.saving, onClose);
   const progresso = progressoDeSerie(leiturasPorKr(krs, medicoes).get(kr.id) ?? [], kr.baseline, kr.meta);
   const serie = progresso.serie;
-  const unidade = kr.unidade ? ` ${kr.unidade}` : '';
 
   // A mesma regra de `leiturasPorKr`: leitura antiga, sem KR, é do KR 1.
   const ehPrimeiro = krs.find(k => k.objetivo_id === objetivo.id)?.id === kr.id;
@@ -82,17 +82,15 @@ export function MedicaoModal({ objetivo, kr, krs, rotulo, medicoes, pf, onClose 
       <div className="stat-grid">
         <div className="stat">
           <div className="stat-label">Partida</div>
-          <div className="stat-valor tabular">{formatarNumero(kr.baseline, 1)}{unidade}</div>
+          <div className="stat-valor tabular">{valorDoKr(kr.baseline, kr.unidade)}</div>
         </div>
         <div className="stat" data-destaque={progresso.atual != null}>
           <div className="stat-label">Hoje</div>
-          <div className="stat-valor tabular">
-            {progresso.atual == null ? '—' : `${formatarNumero(progresso.atual, 1)}${unidade}`}
-          </div>
+          <div className="stat-valor tabular">{valorDoKr(progresso.atual, kr.unidade)}</div>
         </div>
         <div className="stat">
           <div className="stat-label">Meta</div>
-          <div className="stat-valor tabular">{formatarNumero(kr.meta, 1)}{unidade}</div>
+          <div className="stat-valor tabular">{valorDoKr(kr.meta, kr.unidade)}</div>
         </div>
         <div className="stat">
           <div className="stat-label">Leituras</div>
@@ -153,7 +151,7 @@ export function MedicaoModal({ objetivo, kr, krs, rotulo, medicoes, pf, onClose 
             {daqui.map(m => (
               <tr key={m.id}>
                 <td className="num">{formatarData(m.data)}</td>
-                <td className="num" data-rotulo="Valor">{formatarNumero(m.valor, 1)}{unidade}</td>
+                <td className="num" data-rotulo="Valor">{valorDoKr(m.valor, kr.unidade)}</td>
                 <td data-rotulo="Observação">{m.obs || '—'}</td>
                 <td>
                   <button className="link-ini" onClick={() => { void apagar(m); }}>Apagar</button>

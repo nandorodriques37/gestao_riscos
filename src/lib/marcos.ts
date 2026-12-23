@@ -1,5 +1,10 @@
 import type { Marco } from '../types';
 
+/** A data que vale hoje: a do último replanejamento ou, se nunca houve, a original. */
+export function dataPlanoMarco(m: Marco | null | undefined): string | null {
+  return m?.data_plano_atual ?? m?.data_plano_original ?? null;
+}
+
 export type EstadoMarco = 'entregue' | 'atrasado' | 'previsto' | 'cancelado';
 
 /**
@@ -10,13 +15,13 @@ export type EstadoMarco = 'entregue' | 'atrasado' | 'previsto' | 'cancelado';
 export function estadoDoMarco(m: Marco, hoje: string): EstadoMarco {
   if (m.status === 'cancelado') return 'cancelado';
   if (m.status === 'entregue') return 'entregue';
-  const data = m.data_plano_atual ?? m.data_plano_original;
+  const data = dataPlanoMarco(m);
   return data != null && data < hoje ? 'atrasado' : 'previsto';
 }
 
 /** Data em que o marco de fato está hoje: a real, se houver; senão a planejada. */
 export function dataEfetiva(m: Marco): string | null {
-  return m.data_real ?? m.data_plano_atual ?? m.data_plano_original;
+  return m.data_real ?? dataPlanoMarco(m);
 }
 
 /**

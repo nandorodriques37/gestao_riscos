@@ -68,7 +68,7 @@ export function VirarTarefa({ texto, pessoas, criar, onCriada, onFechar }: Virar
       onClose={onFechar}
       rodape={
         <div className="modal-footer-actions">
-          <button type="button" className="btn btn-ghost" onClick={onFechar}>Cancelar</button>
+          <button type="button" className="btn btn-ghost modal-cancelar" onClick={onFechar}>Cancelar</button>
           <button type="button" className="btn modal-btn-save" onClick={() => { void confirmar(); }} disabled={criando}>
             {criando ? 'Criando…' : 'Criar tarefa'}
           </button>

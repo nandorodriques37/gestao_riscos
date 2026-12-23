@@ -27,7 +27,7 @@ interface AcoesEditorProps {
  * executada dentro de uma iniciativa.
  *
  * O plano vive só em `acoes_risco`. Antes existia uma segunda cópia dentro do
- * próprio registro de risco, e este editor mexia nela enquanto o Rastro e as
+ * próprio registro de risco, e este editor mexia nela enquanto as listas e as
  * métricas liam a outra. Continua sendo rascunho: nada vai ao servidor até o
  * modal salvar.
  */
@@ -107,8 +107,9 @@ export function AcoesEditor({
 
             <div className="modal-grid-3">
               <div>
-                <div className="modal-field-label">Responsável</div>
+                <label className="modal-field-label" htmlFor={`dono-${linha.id}`}>Responsável</label>
                 <input
+                  id={`dono-${linha.id}`}
                   className="modal-input"
                   list={responsavelListId}
                   aria-label={`Responsável pela ação ${i + 1}`}
@@ -118,9 +119,10 @@ export function AcoesEditor({
                 />
               </div>
               <div>
-                <div className="modal-field-label">Prazo</div>
+                <label className="modal-field-label" htmlFor={`prazo-${linha.id}`}>Prazo</label>
                 <div className="acao-prazo">
                   <input
+                    id={`prazo-${linha.id}`}
                     className="modal-input"
                     type="date"
                     aria-label={`Prazo da ação ${i + 1}`}
@@ -131,8 +133,9 @@ export function AcoesEditor({
                 </div>
               </div>
               <div>
-                <div className="modal-field-label">Status</div>
+                <label className="modal-field-label" htmlFor={`status-${linha.id}`}>Status</label>
                 <select
+                  id={`status-${linha.id}`}
                   className="modal-input"
                   aria-label={`Status da ação ${i + 1}`}
                   value={linha.status || 'aberta'}

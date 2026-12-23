@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import type { RiskRecord } from '../types';
 import {
   round1, round2, computeScore, computePrioriz, normStatus,
-  scoreTier, criticidadeLabel, priorizTier, barTier,
-  respostaKind, statusKind, computeCompletude, COMPLETUDE_FIELDS,
+  scoreTier, priorizTier,
+  respostaKind,
 } from './calculations';
 
 function rec(partial: Partial<RiskRecord> = {}): RiskRecord {
@@ -120,21 +120,6 @@ describe('scoreTier (limites de criticidade)', () => {
   });
 });
 
-describe('criticidadeLabel (limites estritos > para donut/heatmap)', () => {
-  it('null → null', () => {
-    expect(criticidadeLabel(null)).toBeNull();
-  });
-
-  it('faixas conforme os limites estritos', () => {
-    expect(criticidadeLabel(4)).toBe('Baixo');
-    expect(criticidadeLabel(5)).toBe('Médio'); // > 4
-    expect(criticidadeLabel(9)).toBe('Médio');
-    expect(criticidadeLabel(10)).toBe('Alto'); // > 9
-    expect(criticidadeLabel(14)).toBe('Alto');
-    expect(criticidadeLabel(15)).toBe('Crítico'); // > 14
-  });
-});
-
 describe('priorizTier (limites de priorização)', () => {
   it('null → sem faixa', () => {
     expect(priorizTier(null)).toBe('null');
@@ -161,18 +146,7 @@ describe('priorizTier (limites de priorização)', () => {
   });
 });
 
-describe('barTier (razão sobre o maior do grupo)', () => {
-  it('faixas por razão', () => {
-    expect(barTier(1)).toBe('critico');
-    expect(barTier(0.75)).toBe('critico');
-    expect(barTier(0.5)).toBe('alto');
-    expect(barTier(0.25)).toBe('medio');
-    expect(barTier(0.24)).toBe('baixo');
-    expect(barTier(0)).toBe('baixo');
-  });
-});
-
-describe('badges de resposta e status', () => {
+describe('badge de resposta', () => {
   it('só pinta a resposta que é exceção', () => {
     // "Mitigar" é a resposta da maioria absoluta das linhas: pintá-la repete o
     // mesmo pill tela abaixo sem informar nada. Evitar é o único que anuncia
@@ -182,48 +156,5 @@ describe('badges de resposta e status', () => {
     expect(respostaKind('Transferir')).toBe('atencao');
     expect(respostaKind('Mitigar')).toBe('neutro');
     expect(respostaKind('')).toBe('neutro');
-  });
-
-  it('statusKind mapeia o status normalizado', () => {
-    expect(statusKind('Em andamento')).toBe('atencao');
-    expect(statusKind('Concluído')).toBe('ok');
-    expect(statusKind('Não iniciado')).toBe('neutro');
-  });
-});
-
-describe('computeCompletude', () => {
-  it('0 registros → 0', () => {
-    expect(computeCompletude([])).toBe(0);
-  });
-
-  it('registro totalmente vazio → 0%', () => {
-    expect(computeCompletude([rec()])).toBe(0);
-  });
-
-  it('registro com todos os 10 campos preenchidos → 100%', () => {
-    const full = rec({
-      risco: 'r', probab: 3, impact: 4, acoes: 'a', esforco: 2,
-      impacto2: 3, gravidade: 1, recurso: 'x', responsavel: 'y', status: 'Concluído',
-    });
-    expect(computeCompletude([full])).toBe(100);
-  });
-
-  it('conta 0 numérico como preenchido, mas string vazia como vazio', () => {
-    // apenas probab=0 preenchido dentre os 10 campos → 10%
-    expect(computeCompletude([rec({ probab: 0 })])).toBe(10);
-    // risco='' não conta
-    expect(computeCompletude([rec({ risco: '' })])).toBe(0);
-  });
-
-  it('arredonda o percentual', () => {
-    // 5 de 10 campos → 50%
-    const half = rec({
-      risco: 'r', probab: 3, impact: 4, acoes: 'a', esforco: 2,
-    });
-    expect(computeCompletude([half])).toBe(50);
-  });
-
-  it('COMPLETUDE_FIELDS tem exatamente 10 campos (base do denominador)', () => {
-    expect(COMPLETUDE_FIELDS).toHaveLength(10);
   });
 });

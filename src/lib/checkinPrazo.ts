@@ -1,6 +1,7 @@
 import type { EnrichedTaskRow } from './taskRows';
 import { aberta } from './agrupamentoDono';
 import { compararNaFaixa } from './agrupamentoFila';
+import { rotuloAtraso } from './filaRotulos';
 import { hojeISO } from './portfolioMetrics';
 
 /**
@@ -40,7 +41,7 @@ export function situacaoDoPrazo(row: EnrichedTaskRow, hoje: string = hojeISO()):
   if (!prazo) return 'sem prazo';
   const dias = Math.round((Date.parse(hoje) - Date.parse(prazo)) / 86_400_000);
   if (dias <= 0) return 'no prazo';
-  return dias === 1 ? 'venceu ontem' : `venceu há ${dias} dias`;
+  return rotuloAtraso(dias);
 }
 
 /** Último check-in por pessoa, no navegador de quem conduz. */

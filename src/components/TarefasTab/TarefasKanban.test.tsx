@@ -4,6 +4,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Pessoa, StoredRiskRecord, StoredTask } from '../../types';
 import { buildTaskRows } from '../../lib/taskRows';
 import { SEM_DONO, opcoesDeDono } from '../../lib/agrupamentoDono';
+import { acimaDoLimite } from '../../lib/filaTarefas';
+import type { KanbanGroupBy } from '../../lib/uiPrefs';
+import { EscolherAgoraContext } from './escolherAgora';
 import { TarefasKanban } from './TarefasKanban';
 
 beforeAll(() => {
@@ -34,19 +37,22 @@ const ROWS = buildTaskRows([
   tarefa({ id: 'c', tarefa: 'Ruptura CD10', dono_id: null }),
 ], { riscos: [], iniciativas: [], pessoas: PESSOAS, hoje: '2026-11-23' });
 
-function montar(groupBy: 'responsavel' | 'fila' | 'status' = 'responsavel', rows = ROWS) {
+function montar(groupBy: KanbanGroupBy = 'responsavel', rows = ROWS) {
   const onMove = vi.fn();
   const onStatus = vi.fn();
   const onFila = vi.fn();
   const onDono = vi.fn();
+  const onAdd = vi.fn();
+  const onEscolher = vi.fn();
+  const onToggleConcluida = vi.fn();
   render(
     <TarefasKanban
       rows={rows}
       groupBy={groupBy}
       onMove={onMove}
       onOpen={() => {}}
-      onToggleConcluida={() => {}}
-      onAdd={() => {}}
+      onToggleConcluida={onToggleConcluida}
+      onAdd={onAdd}
       onDraggingChange={() => {}}
       pessoas={PESSOAS}
       opcoesDono={opcoesDeDono(rows, PESSOAS)}
@@ -54,12 +60,16 @@ function montar(groupBy: 'responsavel' | 'fila' | 'status' = 'responsavel', rows
       onFila={onFila}
       onDono={onDono}
       todas={rows}
+      excesso={acimaDoLimite(rows.map(r => r.task), PESSOAS)}
     />,
+    { wrapper: ({ children }) => <EscolherAgoraContext.Provider value={onEscolher}>{children}</EscolherAgoraContext.Provider> },
   );
-  return { onMove, onStatus, onFila, onDono };
+  return { onMove, onStatus, onFila, onDono, onAdd, onEscolher, onToggleConcluida };
 }
 
 const colunas = () => screen.getAllByRole('region').map(r => r.getAttribute('aria-label'));
+const coluna = (nome: string) => screen.getByRole('region', { name: new RegExp(`^${nome}:`) });
+const cartao = (nome: string) => screen.getByRole('button', { name: `Tarefa: ${nome}` });
 
 it('uma coluna por pessoa com tarefa, atrasadas primeiro e "Sem dono" no fim', () => {
   montar();
@@ -69,7 +79,9 @@ it('uma coluna por pessoa com tarefa, atrasadas primeiro e "Sem dono" no fim', (
     'Sem dono: 1 tarefa',
   ]);
   // Com as vagas do Agora ao lado: o quadro por pessoa diz quem ainda cabe no Agora.
-  expect(screen.getByText('1 atrasada · Agora 0 de 3')).toBeTruthy();
+  const hugo = coluna('Hugo Braga');
+  expect(within(hugo).getByText('1 atrasada').getAttribute('data-alerta')).toBe('true');
+  expect(within(hugo).getByText('Agora 0 de 3')).toBeTruthy();
 });
 
 it('o menu ⋯ passa para qualquer pessoa do cadastro, inclusive quem não tem coluna', () => {
@@ -202,5 +214,103 @@ describe('menu ⋯ fora do agrupamento por fila', () => {
     montar('status', ROWS_FILA);
     const card = screen.getByRole('button', { name: 'Tarefa: Plano de excessos' });
     expect(within(card).getByText('Agora')).toBeTruthy();
+  });
+});
+
+const CHEIO = buildTaskRows(
+  ['a', 'b', 'c', 'd'].map(id => tarefa({ id, tarefa: `Do Hugo ${id}`, dono_id: 'p2', fila: 'agora' }))
+    .concat(tarefa({ id: 'e', tarefa: 'Do João', dono_id: 'p1', fila: 'agora' })),
+  { riscos: [], iniciativas: [], pessoas: PESSOAS, hoje: '2026-11-23' },
+);
+
+describe('cabeçalho da coluna', () => {
+  it('"+ Nova" cria ali mesmo, e não aparece em Encerradas', () => {
+    const rows = buildTaskRows(
+      [tarefa({ id: 'z', tarefa: 'Feita', dono_id: 'p1', status: 'Concluída' })],
+      { riscos: [], iniciativas: [], pessoas: PESSOAS, hoje: '2026-11-23' },
+    );
+    const { onAdd } = montar('fila', rows);
+    fireEvent.click(screen.getByRole('button', { name: 'Nova tarefa em Próximo' }));
+    expect(onAdd).toHaveBeenCalledWith('proximo');
+    expect(screen.queryByRole('button', { name: 'Nova tarefa em Encerradas' })).toBeNull();
+  });
+
+  it('por fila, o Agora diz quem passou do limite e leva a escolher as 3', () => {
+    const { onEscolher } = montar('fila', CHEIO);
+    // O nome curto: só há um Hugo no cadastro.
+    fireEvent.click(within(coluna('Agora')).getByRole('button', { name: 'Escolher as 3 tarefas do Agora de Hugo, que tem 4' }));
+    expect(onEscolher).toHaveBeenCalledWith('p2');
+    // Quem está dentro do limite não é cobrado.
+    expect(within(coluna('Agora')).queryByRole('button', { name: /^Escolher .* João/ })).toBeNull();
+    expect(within(coluna('Próximo')).queryByText(/acima/)).toBeNull();
+  });
+
+  it('por responsável, as vagas viram o link de escolher só para quem passou', () => {
+    const { onEscolher } = montar('responsavel', CHEIO);
+    fireEvent.click(within(coluna('Hugo Braga')).getByRole('button', { name: 'Escolher as 3 tarefas do Agora de Hugo Braga, que tem 4' }));
+    expect(onEscolher).toHaveBeenCalledWith('p2');
+    expect(within(coluna('João Fernando')).getByText('Agora 1 de 3').tagName).not.toBe('BUTTON');
+  });
+});
+
+describe('card', () => {
+  const CARDS = buildTaskRows([
+    tarefa({ id: 'a', tarefa: 'Alfa', tipo: 'Dados', dono_id: 'p1', fila: 'proximo', status: 'Em andamento', prazo: '2026-11-01' }),
+    tarefa({ id: 'b', tarefa: 'Beta', tipo: 'Dados', dono_id: 'p1', fila: 'proximo', prazo: '2027-02-10' }),
+  ], { riscos: [], iniciativas: [], pessoas: PESSOAS, hoje: '2026-11-23' });
+
+  it('o estado é o botão de concluir, e a palavra só aparece fora do padrão', () => {
+    const { onToggleConcluida } = montar('fila', CARDS);
+    expect(within(cartao('Alfa')).getByRole('button', { name: 'Concluir tarefa: Alfa' }).getAttribute('data-estado')).toBe('atrasada');
+    expect(within(cartao('Alfa')).getAllByText('Em andamento').some(e => !e.classList.contains('sr-only'))).toBe(true);
+    expect(within(cartao('Beta')).getAllByText('A fazer').every(e => e.classList.contains('sr-only'))).toBe(true);
+    fireEvent.click(within(cartao('Beta')).getByRole('button', { name: 'Concluir tarefa: Beta' }));
+    expect(onToggleConcluida).toHaveBeenCalledWith(1);
+  });
+
+  it('a data diz há quanto venceu, e leva o ano quando não é o de agora', () => {
+    vi.useFakeTimers({ now: new Date('2026-11-23T12:00:00') });
+    try {
+      montar('fila', CARDS);
+      expect(within(cartao('Alfa')).getByText('01/11 · venceu há 22 dias').getAttribute('data-alerta')).toBe('true');
+      expect(within(cartao('Beta')).getByText('10/02/27')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('não repete o que a coluna já diz', () => {
+    const textos = (por: KanbanGroupBy) => {
+      montar(por, CARDS);
+      const card = cartao('Alfa');
+      const visivel = (t: string) => within(card).queryAllByText(t).some(e => !e.classList.contains('sr-only'));
+      const r = { dono: visivel('João Fernando'), fila: visivel('Próximo'), frente: visivel('Dados'), status: visivel('Em andamento') };
+      cleanup();
+      return r;
+    };
+    expect(textos('fila')).toEqual({ dono: true, fila: false, frente: true, status: true });
+    expect(textos('responsavel')).toEqual({ dono: false, fila: true, frente: true, status: true });
+    expect(textos('frente')).toEqual({ dono: true, fila: true, frente: false, status: true });
+    expect(textos('status')).toEqual({ dono: true, fila: true, frente: true, status: false });
+  });
+
+  it('por responsável, a coluna "Sem dono" também oferece declarar', () => {
+    const { onDono } = montar();
+    fireEvent.change(within(coluna('Sem dono')).getByRole('combobox', { name: 'Declarar dono de: Ruptura CD10' }), { target: { value: 'p3' } });
+    expect(onDono).toHaveBeenCalledWith(2, 'p3');
+  });
+
+  it('diz há quanto tempo está parada: só os dias quando a coluna é a fila, com o nome dela no resto', () => {
+    const paradas = buildTaskRows(
+      [tarefa({ id: 'a', tarefa: 'Parada', dono_id: 'p1', fila: 'agora', fila_desde: new Date(Date.now() - 12 * 86_400_000).toISOString() })],
+      { riscos: [], iniciativas: [], pessoas: PESSOAS },
+    );
+    montar('fila', paradas);
+    expect(within(cartao('Parada')).getByText('há 12 dias')).toBeTruthy();
+    expect(within(cartao('Parada')).queryByText(/no Agora/)).toBeNull();
+    cleanup();
+    montar('status', paradas);
+    expect(within(cartao('Parada')).getByText('há 12 dias no Agora')).toBeTruthy();
+    expect(within(cartao('Parada')).queryByText('Agora')).toBeNull();
   });
 });

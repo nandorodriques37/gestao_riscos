@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ObjetivosTab } from './ObjetivosTab';
 import type { UsePortfolio } from '../../hooks/usePortfolio';
-import type { AcaoRisco, Iniciativa, Objetivo, StoredRiskRecord } from '../../types';
+import type { AcaoRisco, Iniciativa, Kr, Medicao, Objetivo, StoredRiskRecord } from '../../types';
 import { OBJETIVO_BALDE } from '../../lib/portfolioUi';
 
 beforeEach(() => { sessionStorage.clear(); });
@@ -43,15 +43,21 @@ const riscos = [
 
 interface Opcoes {
   idsDoRecorte?: Set<string>;
+  objetivoPedido?: string;
+  objetivos?: Objetivo[];
   iniciativas?: Iniciativa[];
+  krs?: Kr[];
+  medicoes?: Medicao[];
   reordenarObjetivos?: (ordem: string[]) => Promise<boolean>;
 }
 
 function montar(opcoes: Opcoes = {}) {
   const reordenarObjetivos = vi.fn(opcoes.reordenarObjetivos ?? (async () => true));
+  const onIrPara = vi.fn();
   const pf = {
     portfolio: {
-      objetivos, iniciativas: opcoes.iniciativas ?? iniciativas, acoes_risco: acoes, krs: [], medicoes: [], marcos: [],
+      objetivos: opcoes.objetivos ?? objetivos, iniciativas: opcoes.iniciativas ?? iniciativas, acoes_risco: acoes,
+      krs: opcoes.krs ?? [], medicoes: opcoes.medicoes ?? [], marcos: [],
       pessoas: [{ id: 'p', nome: 'Ana' }],
     },
     loading: false, saving: false, error: null, clearError: vi.fn(),
@@ -60,12 +66,12 @@ function montar(opcoes: Opcoes = {}) {
   } as unknown as UsePortfolio;
   const tela = (ids?: Set<string>) => (
     <ObjetivosTab
-      riscos={riscos} pf={pf} idsDoRecorte={ids}
-      onIrPara={vi.fn()} onAbrirIniciativa={vi.fn()} onAbrirRisco={vi.fn()} onCriarIniciativa={vi.fn()}
+      riscos={riscos} pf={pf} idsDoRecorte={ids} objetivoPedido={opcoes.objetivoPedido}
+      onIrPara={onIrPara} onAbrirIniciativa={vi.fn()} onAbrirRisco={vi.fn()} onCriarIniciativa={vi.fn()}
     />
   );
   const { rerender } = render(tela(opcoes.idsDoRecorte));
-  return { reordenarObjetivos, trocarRecorte: (ids?: Set<string>) => rerender(tela(ids)) };
+  return { reordenarObjetivos, onIrPara, trocarRecorte: (ids?: Set<string>) => rerender(tela(ids)) };
 }
 
 /** Gravação que só termina quando o teste manda — para pôr duas em voo. */
@@ -82,6 +88,13 @@ function ordemNaTela(): string[] {
 }
 
 const alca = (nome: string) => screen.getByRole('button', { name: `Reordenar ${nome}. Setas movem.` });
+const ordenarPor = (criterio: string) => fireEvent.change(screen.getByRole('combobox', { name: 'Ordem' }), { target: { value: criterio } });
+/** A linha de um objetivo, pelo nome. */
+const linha = (nome: string) => screen.getByRole('button', { name: `Detalhe de ${nome}` }).closest('li') as HTMLElement;
+/** Os objetivos abertos, na ordem da tela. */
+const abertos = () => screen.queryAllByRole('button', { name: /^Detalhe de /, expanded: true })
+  .map(b => (b.getAttribute('aria-label') ?? '').replace('Detalhe de ', ''));
+const celula = (nome: string, area: string) => linha(nome).querySelector<HTMLElement>(`[data-area="${area}"]`);
 
 it('abre recolhido e o chevron expande o detalhe', () => {
   montar();
@@ -114,8 +127,7 @@ it('trocar o critério para Impacto reordena a vista e desabilita a alça', () =
   expect(ordemNaTela()).toEqual(['Disponibilidade', 'Margem', 'Capital de giro', OBJETIVO_BALDE]);
   expect((alca('Disponibilidade') as HTMLButtonElement).disabled).toBe(false);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Impacto' }));
-  expect(screen.getByRole('button', { name: 'Impacto' }).getAttribute('aria-pressed')).toBe('true');
+  ordenarPor('impacto');
   // Entregue + em jogo: Margem 900 mil, Disponibilidade 150 mil, Capital 0.
   expect(ordemNaTela()).toEqual(['Margem', 'Disponibilidade', 'Capital de giro', OBJETIVO_BALDE]);
   expect((alca('Margem') as HTMLButtonElement).disabled).toBe(true);
@@ -146,17 +158,55 @@ it('o balde fica sempre por último e sem alça, em qualquer critério', () => {
   expect(ordemNaTela().at(-1)).toBe(OBJETIVO_BALDE);
 
   // Por prazo o balde (2020) viria primeiro; continua no fim.
-  fireEvent.click(screen.getByRole('button', { name: 'Prazo' }));
+  ordenarPor('prazo');
   expect(ordemNaTela()).toEqual(['Capital de giro', 'Disponibilidade', 'Margem', OBJETIVO_BALDE]);
-  const itens = screen.getAllByRole('listitem');
+  const itens = within(screen.getByRole('region', { name: 'Objetivos' })).getAllByRole('listitem');
   expect(itens.at(-1)?.getAttribute('data-balde')).toBe('true');
 });
 
-it('KPI "Riscos neutralizados" conta só o mitigado confirmado', () => {
+it('a faixa do plano conta objetivos, iniciativas e riscos, cada um com o que falta', () => {
+  const { onIrPara } = montar();
+  const numeros = [...document.querySelectorAll('.plano-numeros > div')].map(el => [
+    el.querySelector('.plano-numero')?.textContent, el.querySelector('dt')?.textContent, el.querySelector('dd:last-child')?.textContent,
+  ]);
+  expect(numeros).toEqual([
+    // O balde da migração é ativo no banco, mas não é direção: fica fora.
+    ['3', 'objetivos', '3 sem KR'],
+    ['3', 'iniciativas abertas', '3 não movem KR'],
+    // r3 teve o tratamento entregue, mas ninguém confirmou o mitigado.
+    ['3', 'riscos', '1 neutralizado'],
+  ]);
+
+  // O botão leva exatamente às que o número conta.
+  fireEvent.click(screen.getByRole('button', { name: '3 não movem KR' }));
+  expect(onIrPara).toHaveBeenCalledWith('iniciativas', 'iniciativa_sem_kr');
+  fireEvent.click(screen.getByRole('button', { name: '3 sem KR' }));
+  expect(screen.getByRole('region', { name: 'Revisão do plano' })).toBeTruthy();
+});
+
+it('a faixa não muda de base com o recorte: ela é do plano inteiro, a lista é que filtra', () => {
+  montar({ idsDoRecorte: new Set(['c']) });
+  expect(ordemNaTela()).toEqual(['Capital de giro']);
+  const cifras = [...document.querySelectorAll('.plano-numero')].map(el => el.textContent);
+  expect(cifras).toEqual(['3', '3', '3']);
+});
+
+it('em repouso a lista não explica a ordem; a ajuda aparece no modo Reordenar', () => {
   montar();
-  const tile = screen.getByText('Riscos neutralizados', { selector: '.kpi-label' }).closest('.kpi-card');
-  // r3 teve o tratamento entregue, mas ninguém confirmou o mitigado.
-  expect(tile?.querySelector('.kpi-value')?.textContent).toBe('1 de 3');
+  const estado = document.querySelector('.objetivos-estado') as HTMLElement;
+  expect(estado.textContent).toBe('');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Reordenar' }));
+  expect(estado.textContent).toBe('Use ↑ ↓ em cada linha. A ordem vale para todos.');
+  fireEvent.click(screen.getByRole('button', { name: 'Pronto' }));
+  expect(estado.textContent).toBe('');
+  expect(screen.getByRole('button', { name: 'Reordenar' })).toBeTruthy();
+});
+
+it('a linha de cada objetivo diz se alguém trabalha nele', () => {
+  montar({ iniciativas: iniciativas.filter(i => i.id !== 'i4') });
+  expect(linha('Disponibilidade').querySelector('.objetivo-meta')?.textContent).toContain('1 iniciativa ativa');
+  expect(linha('Capital de giro').querySelector('.objetivo-meta')?.textContent).toContain('sem iniciativa ativa');
 });
 
 it('chegar com recorte mostra e abre só os objetivos recortados', () => {
@@ -222,6 +272,27 @@ it('foco levado para fora da lista não é puxado de volta para a alça', async 
   expect(document.activeElement).toBe(fora);
 });
 
+it('link para um objetivo: abre o dele na Árvore e, se fechado depois, ele não reabre sozinho', () => {
+  sessionStorage.setItem('riskMatrix.session.plano.vista', JSON.stringify('revisao'));
+  const { trocarRecorte } = montar({ objetivoPedido: 'b' });
+  expect(abertos()).toEqual(['Margem']);
+  fireEvent.click(screen.getByRole('button', { name: 'Detalhe de Margem' }));
+  // A leitura de 15 em 15 s monta a tela de novo com o mesmo endereço.
+  trocarRecorte();
+  expect(abertos()).toEqual([]);
+});
+
+it('link para um objetivo abandonado: ele aparece, em vez de a lista abrir sem ele', () => {
+  montar({ objetivoPedido: 'x' });
+  expect(abertos()).toEqual(['Antigo']);
+});
+
+it('link para um objetivo que não existe mais: o Plano abre como sempre', () => {
+  montar({ objetivoPedido: 'apagado' });
+  expect(ordemNaTela()).toHaveLength(4);
+  expect(abertos()).toEqual([]);
+});
+
 it('recorte que encolhe não reabre o objetivo que a pessoa fechou', () => {
   const { trocarRecorte } = montar({ idsDoRecorte: new Set(['a', 'c']) });
   const chevronA = () => screen.getByRole('button', { name: 'Detalhe de Disponibilidade' });
@@ -235,20 +306,55 @@ it('recorte que encolhe não reabre o objetivo que a pessoa fechou', () => {
   expect(chevronA().getAttribute('aria-expanded')).toBe('false');
 });
 
+it('sem nenhum valor declarado, impacto não ocupa coluna, total nem cartão; volta com o primeiro', () => {
+  montar({ iniciativas: iniciativas.map(i => ({ ...i, impacto_rs: null })) });
+  expect(document.querySelector('[data-area="imp"]')).toBeNull();
+  expect(document.querySelector('.objetivos-total')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'De onde vem o impacto' })).toBeNull();
+  // O que falta continua dito, uma vez, no pé da lista.
+  const faltam = screen.getByRole('complementary', { name: 'Faltam dados' });
+  expect(within(faltam).getByRole('button', { name: /Valor de impacto das iniciativas\s*0\/4/ })).toBeTruthy();
+
+  cleanup();
+  montar();
+  expect(celula('Margem', 'imp')?.textContent).toContain('R$ 900 mil');
+  expect(document.querySelector('.objetivos-total')).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'De onde vem o impacto' })).toBeTruthy();
+});
+
+it('"Faltam dados" fica no pé da lista e cada campo leva a quem preenche', () => {
+  const { onIrPara } = montar();
+  const faltam = screen.getByRole('complementary', { name: 'Faltam dados' });
+  const lista = screen.getByRole('region', { name: 'Objetivos' });
+  expect(lista.compareDocumentPosition(faltam) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(within(faltam).getByRole('button', { name: /Valor de impacto das iniciativas/ }));
+  expect(onIrPara).toHaveBeenCalledWith('iniciativas');
+  fireEvent.click(within(faltam).getByRole('button', { name: /Objetivos com KR medido\s*0\/3/ }));
+  expect(screen.getByRole('region', { name: 'Revisão do plano' })).toBeTruthy();
+});
+
+it('Tendência só ganha coluna quando algum KR tem duas leituras', () => {
+  const krs = [{ id: 'k1', objetivo_id: 'a', titulo: 'Ruptura', unidade: '%', baseline: 8, meta: 4, inicio: '2026-01-01', prazo: '2027-01-01' }] as Kr[];
+  const leitura = (id: string, data: string, valor: number) => ({ id, objetivo_id: 'a', kr_id: 'k1', data, valor }) as Medicao;
+  montar({ krs, medicoes: [leitura('m1', '2026-02-01', 8)] });
+  expect(document.querySelector('[data-area="tend"]')).toBeNull();
+
+  cleanup();
+  montar({ krs, medicoes: [leitura('m1', '2026-02-01', 8), leitura('m2', '2026-03-01', 7)] });
+  expect(celula('Disponibilidade', 'tend')?.textContent).toContain('melhorou');
+  expect(celula('Margem', 'tend')?.textContent).toBe('—');
+});
+
 it('impacto declarado como zero sai como R$ 0, não como "Sem valor"', () => {
   montar({
     iniciativas: [
       { id: 'z1', objetivo_id: 'a', nome: 'Conformidade', status: 'concluida', impacto_rs: 0 },
+      { id: 'z2', objetivo_id: 'b', nome: 'Fretes', status: 'concluida', impacto_rs: 10_000 },
     ] as Iniciativa[],
   });
-  const linha = screen.getByRole('button', { name: 'Detalhe de Disponibilidade' }).closest('li') as HTMLElement;
-  const celula = linha.querySelector('[data-area="imp"]') as HTMLElement;
-  expect(within(celula).queryByRole('button', { name: 'Sem valor' })).toBeNull();
-  expect(celula.textContent).toMatch(/R\$\s0/);
-  // Alguém declarou valor — ele só soma zero.
-  const cartao = screen.getByRole('region', { name: 'De onde vem o impacto' });
-  expect(cartao.textContent).toContain('soma zero');
-  expect(cartao.textContent).not.toContain('Nenhuma iniciativa daqui tem valor de impacto declarado');
+  const imp = celula('Disponibilidade', 'imp')!;
+  expect(within(imp).queryByRole('button', { name: 'Sem valor' })).toBeNull();
+  expect(imp.textContent).toMatch(/R\$\s0/);
 });
 
 it('concluídas sem valor não viram "R$ 0" no total nem no cartão de impacto', () => {
@@ -281,8 +387,9 @@ it('sem iniciativa concluída o entregue do total é travessão, não R$ 0', () 
   expect(total.textContent).not.toMatch(/R\$\s0\b/);
 });
 
-it('a legenda dos riscos nomeia cada cor que aparece nos quadradinhos, com a contagem', () => {
+it('a legenda dos riscos fica no alto da lista e nomeia cada cor dos quadradinhos, com a contagem', () => {
   montar();
+  expect(document.querySelector('.objetivos-lista')!.firstElementChild!.contains(document.querySelector('.objetivos-legenda-item'))).toBe(true);
   const itens = [...document.querySelectorAll('.objetivos-legenda-item')].map(el => ({
     estado: el.querySelector('.ameaca-quadro')?.getAttribute('data-estado'),
     texto: el.textContent,

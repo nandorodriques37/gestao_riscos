@@ -1,5 +1,5 @@
 // Rótulos e formatadores do portfólio. Um lugar só: os mesmos enums aparecem
-// no Painel, na lista, no detalhe e no Rastro, e três traduções divergentes do
+// no Painel, na lista, no detalhe e no formulário, e três traduções divergentes do
 // mesmo `em_execucao` seriam três bugs de leitura.
 import type {
   BadgeKind,
@@ -129,20 +129,6 @@ export const BADGE_STATUS_ACAO: Record<StatusAcaoRisco, BadgeKind> = {
   cancelada: 'neutro',
 };
 
-/**
- * Situação do risco. Hipótese e validado são degraus de maturidade do
- * cadastro, não estados de alarme — descrevem o que se sabe, não o que ameaça.
- * Só "mitigado" informa desfecho.
- */
-export const BADGE_SITUACAO: Record<SituacaoRisco, BadgeKind> = {
-  '': 'neutro',
-  hipotese: 'neutro',
-  validado: 'neutro',
-  mitigado: 'ok',
-  obsoleto: 'neutro',
-  descartado: 'neutro',
-};
-
 /* ------------------------------------------------------------------ */
 /* Formatadores                                                        */
 /* ------------------------------------------------------------------ */
@@ -177,11 +163,22 @@ export function formatarNumero(v: number | null | undefined, casas = 0): string 
   return v.toFixed(casas).replace('.', ',');
 }
 
+/** Nota, média de nota ou número no meio de uma frase: vírgula e só as casas que ele tem, até duas. 2.5 → '2,5'; 4 → '4'. */
+export function formatarNota(v: number | null | undefined): string {
+  return v == null ? '—' : String(Number(v.toFixed(2))).replace('.', ',');
+}
+
 /** 'YYYY-MM-DD' → 'DD/MM/AA'. Vazio vira travessão, não string vazia. */
 export function formatarData(iso: string | null | undefined): string {
   if (!iso) return '—';
   const [a, m, d] = iso.slice(0, 10).split('-');
   return d ? `${d}/${m}/${a.slice(2)}` : iso;
+}
+
+/** "18/12", e com o ano só quando não é o corrente: "04/01/27". */
+export function dataCurta(iso: string, hoje: string): string {
+  const data = formatarData(iso);
+  return iso.slice(0, 4) === hoje.slice(0, 4) ? data.slice(0, 5) : data;
 }
 
 /** 'YYYY-MM-DD' → 'DD/MM/AAAA', para quando a linha tem espaço. */

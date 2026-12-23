@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { acaoDoPino, listarFaltas, textoDoMotivo, tituloDoPlano } from './planoUi';
+import type { TipoPino } from './planoKr';
+import { acaoDoPino, listarFaltas, textoDoMotivo, tituloDaRevisao, tituloDoPlano } from './planoUi';
 
 const zero = { ritmo: 0, atencao: 0, risco: 0, sem_leitura: 0, vaga: 0 };
 
@@ -35,5 +36,25 @@ describe('textos dos pinos', () => {
     expect(acaoDoPino({ tipo: 'meta_vaga', motivo: 'kr_incompleto' })).toBe('Completar KR');
     expect(acaoDoPino({ tipo: 'lacuna', motivo: 'objetivo_sem_iniciativa' })).toBe('Criar iniciativa');
     expect(acaoDoPino({ tipo: 'lacuna', motivo: 'kr_sem_iniciativa' })).toBe('Vincular iniciativa');
+  });
+});
+
+describe('tituloDaRevisao', () => {
+  const pinos = (...tipos: TipoPino[]) => tipos.map(tipo => ({ tipo }));
+  const texto = (...tipos: TipoPino[]) => { const t = tituloDaRevisao(pinos(...tipos)); return t.antes + t.alarme + t.depois; };
+
+  it('diz quantos pontos há e quantos são do primeiro tipo da pauta', () => {
+    expect(texto('meta_vaga', 'meta_vaga', 'lacuna')).toBe('A revisão achou 3 pontos no plano; 2 são metas vagas');
+    expect(texto('vinculo_fraco', 'dono', 'dono')).toBe('A revisão achou 3 pontos no plano; 1 é vínculo fraco');
+    expect(tituloDaRevisao(pinos('meta_vaga', 'lacuna')).alarme).toBe('2 pontos');
+  });
+
+  it('quando todos são do mesmo tipo, não separa parte de todo', () => {
+    expect(texto('dono')).toBe('A revisão achou 1 ponto no plano: 1 objetivo sem dono');
+    expect(texto('datas', 'datas')).toBe('A revisão achou 2 pontos no plano: 2 datas a rever');
+  });
+
+  it('sem pino, afirma isso sem alarme', () => {
+    expect(tituloDaRevisao([])).toEqual({ antes: 'A revisão não achou nada a corrigir no plano', alarme: '', depois: '' });
   });
 });

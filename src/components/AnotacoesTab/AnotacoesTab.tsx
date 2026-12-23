@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { Nota } from '../../types';
 import type { MotivoNaoSalvo, UseNotas } from '../../hooks/useNotas';
 import { useSessionState } from '../../hooks/useSessionState';
+import { CabecalhoAba } from '../common/CabecalhoAba';
 import { EmptyState } from '../common/EmptyState';
 import { filtrarNotas, ordenarNotas, tituloDaAba, type RecorteNotas } from '../../lib/notas';
 import { gravarZoomNota, lerZoomNota, type ZoomNota } from '../../lib/zoomNota';
@@ -385,17 +386,13 @@ export function AnotacoesTab({
     // coluna da página aparece também para dizer que está abrindo, ou que a
     // página não existe — com o "‹ Páginas" de volta à lista.
     <div className="tab-page notas-page" data-aberta={selecionada && !semPaginas ? 'true' : undefined}>
-      <div className="page-bar">
-        <div>
-          <h1 className="page-title">{titulo}</h1>
-          <div className="page-subtitle">{subtitulo}</div>
-        </div>
-        <div className="actions-row">
-          <button type="button" className="btn btn-navy" onClick={() => void novaPagina()} disabled={criando}>
-            Nova página
-          </button>
-        </div>
-      </div>
+      <CabecalhoAba
+        aba="anotacoes"
+        titulo={titulo}
+        subtitulo={subtitulo}
+        subtituloNoCelular
+        principal={{ rotulo: '+ Nova página', onClick: () => void novaPagina(), desabilitado: criando }}
+      />
 
       {erro && (
         <div className="error-banner" role="alert">
@@ -430,7 +427,7 @@ export function AnotacoesTab({
           hint={inexistente
             ? 'O link é de uma página que não está mais aqui, e a aba não tem nenhuma outra. As páginas guardam resumos, pautas e pendências da equipe.'
             : 'As páginas guardam resumos, pautas e pendências da equipe. Todos veem, e cada página guarda quem escreveu.'}
-          action={{ label: 'Nova página', onClick: () => void novaPagina() }}
+          action={{ label: '+ Nova página', onClick: () => void novaPagina() }}
         />
       ) : (
         <div className="notas-painel" ref={painel}>

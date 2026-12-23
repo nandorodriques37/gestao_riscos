@@ -65,25 +65,20 @@ td.num,
 .tier-chip,
 .kpi-value,
 .donut-center-value,
-.bento-valor,
 .stat-valor,
 .fato-valor,
-.cadeia-valor,
-.lacuna-n,
+.quebra-n,
+.cadeia-curta-n,
 .heatmap-cell,
 .risk-score,
 .bar-score,
 .legend-pct,
-.legend-status-pct,
-.ranked-item-num,
-.ranked-item-eig,
 .task-date,
-.ini-date,
 .prazo-cell,
 .prazo-atraso,
+.plano-numero,
 .objetivo-num,
 .objetivo-cifra,
-.objetivo-cifra-meta,
 .objetivo-det-valor,
 .objetivo-ini-valor,
 .lista-valor {
@@ -126,11 +121,16 @@ h1, h2, h3, h4 {
   border-radius: var(--r-control);
 }
 
+/* No CAMPO o anel encosta na borda: com o vão ele cobria o rótulo, que mora a
+   4px dele. Caixa de marcar e opção seguem com o vão, como os botões. */
+:is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea):focus-visible {
+  outline-offset: -1px;
+}
+
 /* Em linha de tabela e célula de heatmap o anel externo é cortado pelo
    overflow do container, então ele vai para dentro. */
 tr:focus-visible,
-.heatmap-cell:focus-visible,
-.matrix-bubble:focus-visible {
+.heatmap-cell:focus-visible {
   outline-offset: calc(-1 * var(--focus-offset));
 }
 
@@ -178,21 +178,12 @@ tr:focus-visible,
   white-space: nowrap;
 }
 
-.clamp-2,
 .clamp-3 {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.clamp-2 {
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-.clamp-3 {
   -webkit-line-clamp: 3;
   line-clamp: 3;
+  overflow: hidden;
 }
 
 .sr-only {

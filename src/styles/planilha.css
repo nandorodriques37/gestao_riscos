@@ -4,21 +4,33 @@
    Uma grade de verdade: linhas de grade nas duas direções, cabeçalho e coluna
    Tarefa fixos, a grade rola dentro de si nos dois sentidos — no celular
    também (sem cartões: quem escolhe a Planilha quer as colunas). Texto longo
-   quebra e corta em três linhas; a célula em edição mostra tudo.
+   quebra e corta em três linhas; a célula em edição mostra tudo. Embaixo, sempre
+   à vista, o pé: criar e quantas linhas a grade tem.
    ========================================================================= */
 
 .planilha {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
   min-width: 0;
+}
+
+.planilha-pe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-4);
+  padding-inline: var(--sp-3) var(--sp-1);
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 
 .planilha-grade {
   --planilha-offset: 360px;
   position: relative;
   overflow: auto;
-  max-height: max(360px, calc(100dvh - var(--planilha-offset)));
+  max-height: max(320px, calc(100dvh - var(--planilha-offset)));
   background: var(--bg-surface);
   border: 1px solid var(--line-border);
   border-radius: var(--r-card);
@@ -169,7 +181,7 @@
 }
 
 .planilha-vazio {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .planilha-sem-dono {
@@ -218,10 +230,9 @@
   .planilha-abrir { opacity: 1; }
 }
 
-/* ---------- Pílulas: fila e status ----------
-   Agora em petróleo (a faixa que cobra), Próximo em contorno, Depois neutro.
-   Status pelos papéis de etiqueta: em andamento é atenção, concluída é ok,
-   a fazer e cancelada são texto. A palavra sempre vai junto. */
+/* ---------- Fila e status ----------
+   A fila é a da Lista: ponto e palavra. O status usa os papéis de etiqueta: em
+   andamento é atenção, concluída é ok, a fazer e cancelada são texto. */
 .planilha-pill {
   display: inline-flex;
   align-items: center;
@@ -233,22 +244,6 @@
   font-weight: var(--fw-bold);
   white-space: nowrap;
   color: var(--ink-2);
-}
-
-.planilha-pill[data-fila='agora'] {
-  border-color: var(--brand);
-  background: var(--brand);
-  color: var(--ink-on-solid);
-}
-
-.planilha-pill[data-fila='proximo'] {
-  border-color: var(--brand);
-  background: var(--brand-soft);
-  color: var(--brand-text);
-}
-
-.planilha-pill[data-fila='depois'] {
-  color: var(--ink-3);
 }
 
 .planilha-pill[data-status='Em andamento'] {
@@ -301,6 +296,12 @@ input.planilha-editor {
   min-height: 0;
   padding-top: 0;
   padding-bottom: 0;
+}
+
+select.planilha-editor {
+  appearance: none;
+  padding-right: 24px;
+  background: var(--bg-surface) var(--seta-select) no-repeat right 7px center / 12px;
 }
 
 /* ---------- Painel do filtro (portal no body) ---------- */
@@ -397,22 +398,9 @@ input.planilha-editor {
 }
 
 /* ---------- Nova tarefa ---------- */
-.planilha-nova-abrir {
-  align-self: flex-start;
-}
-
 .planilha-nova {
+  flex: 1 1 100%;
   border: 1px solid var(--line-border);
   border-radius: var(--r-card);
   background: var(--bg-surface);
-}
-
-/* ---------- Celular ----------
-   Sem cartões: a grade rola nos dois sentidos com a Tarefa presa à esquerda.
-   A coluna Tarefa estreita para sobrar tela para a vizinha. */
-@media (max-width: 760px) {
-  .planilha-grade {
-    max-height: max(320px, calc(100dvh - var(--planilha-offset) - var(--sp-7)));
-  }
-
 }

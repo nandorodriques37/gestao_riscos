@@ -215,20 +215,20 @@ export function EditModal({
         className="modal-card modal-card--editor"
         role="dialog"
         aria-modal="true"
-        aria-label="Editar registro de risco"
+        aria-label="Editar risco"
         onClick={e => e.stopPropagation()}
         onKeyDown={handleTrapKeyDown}
       >
         <div className="modal-header">
           <div>
-            <div className="modal-title">Editar registro</div>
+            <div className="modal-title">Editar risco</div>
             <div className={`modal-subtitle${saveStatus ? ` modal-subtitle-${saveStatus}` : ''}`} role="status" aria-live="polite">
               {saveStatus
                 ? SAVE_STATUS_TEXT[saveStatus]
                 : dirty ? 'Alterações não salvas' : 'Sem alterações pendentes'}
             </div>
           </div>
-          <button className="modal-close" onClick={() => { void requestClose(); }}>×</button>
+          <button className="modal-close" onClick={() => { void requestClose(); }} aria-label="Fechar">×</button>
         </div>
 
         <div className="detail-context"><strong>{draft.risco || 'Risco sem descrição'}</strong><span>{draft.responsavel || 'Sem responsável'} · {ROTULO_SITUACAO[draft.situacao ?? ''] || 'Situação não definida'} · Criticidade {score ?? '—'}</span></div>
@@ -259,21 +259,21 @@ export function EditModal({
             <div className="modal-section-title">Identificação</div>
             <div className="modal-grid-3">
               <div>
-                <div className="modal-field-label">Área</div>
-                <input className="modal-input" list="dl-area" value={draft.area} onChange={e => setField({ area: e.target.value })} />
+                <label className="modal-field-label" htmlFor="risco-area">Área</label>
+                <input id="risco-area" className="modal-input" list="dl-area" value={draft.area} onChange={e => setField({ area: e.target.value })} />
               </div>
               <div>
-                <div className="modal-field-label">Rotina</div>
-                <input className="modal-input" list="dl-rotina" value={draft.rotina} onChange={e => setField({ rotina: e.target.value })} />
+                <label className="modal-field-label" htmlFor="risco-rotina">Rotina</label>
+                <input id="risco-rotina" className="modal-input" list="dl-rotina" value={draft.rotina} onChange={e => setField({ rotina: e.target.value })} />
               </div>
               <div>
-                <div className="modal-field-label">Categoria</div>
-                <input className="modal-input" list="dl-categoria" value={draft.categoria} onChange={e => setField({ categoria: e.target.value })} />
+                <label className="modal-field-label" htmlFor="risco-categoria">Categoria</label>
+                <input id="risco-categoria" className="modal-input" list="dl-categoria" value={draft.categoria} onChange={e => setField({ categoria: e.target.value })} />
               </div>
             </div>
             <div className="modal-bloco">
-              <div className="modal-field-label">Risco</div>
-              <textarea className="modal-textarea" rows={2} value={draft.risco} onChange={e => setField({ risco: e.target.value })} />
+              <label className="modal-field-label" htmlFor="risco-nome">Risco</label>
+              <textarea id="risco-nome" className="modal-textarea" rows={2} value={draft.risco} onChange={e => setField({ risco: e.target.value })} />
             </div>
           </div>
 
@@ -281,24 +281,24 @@ export function EditModal({
             <div className="modal-section-title">Avaliação do Risco Inerente</div>
             <div className="modal-grid-4">
               <div>
-                <div className="modal-field-label">Resposta</div>
-                <select className="modal-input" value={draft.resposta} onChange={e => setField({ resposta: e.target.value })}>
+                <label className="modal-field-label" htmlFor="risco-resposta">Resposta</label>
+                <select id="risco-resposta" className="modal-input" value={draft.resposta} onChange={e => setField({ resposta: e.target.value })}>
                   <option value="">—</option>
                   {RESPOSTA_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                 </select>
               </div>
               <div>
-                <div className="modal-field-label">Probabilidade (0-5)</div>
+                <label className="modal-field-label" htmlFor="risco-probab">Probabilidade (0-5)</label>
                 <input
-                  className="modal-input" type="number" min={0} max={5} step={1}
+                  id="risco-probab" className="modal-input" type="number" min={0} max={5} step={1}
                   value={draft.probab ?? ''}
                   onChange={e => setField({ probab: numOrNull(e.target.value) })}
                 />
               </div>
               <div>
-                <div className="modal-field-label">Impacto (0-5)</div>
+                <label className="modal-field-label" htmlFor="risco-impact">Impacto (0-5)</label>
                 <input
-                  className="modal-input" type="number" min={0} max={5} step={1}
+                  id="risco-impact" className="modal-input" type="number" min={0} max={5} step={1}
                   value={draft.impact ?? ''}
                   onChange={e => setField({ impact: numOrNull(e.target.value) })}
                 />
@@ -317,9 +317,9 @@ export function EditModal({
             <div className="modal-section-title">Exposição e ciclo de vida</div>
             <div className="modal-grid-3">
               <div>
-                <div className="modal-field-label">Exposição (R$)</div>
+                <label className="modal-field-label" htmlFor="risco-exposicao">Exposição (R$)</label>
                 <input
-                  className="modal-input tabular" type="number" inputMode="decimal"
+                  id="risco-exposicao" className="modal-input tabular" type="number" inputMode="decimal"
                   value={draft.exposicao_rs ?? ''}
                   onChange={e => setField({ exposicao_rs: numOrNull(e.target.value) })}
                 />
@@ -328,9 +328,9 @@ export function EditModal({
                 </div>
               </div>
               <div>
-                <div className="modal-field-label">Situação</div>
+                <label className="modal-field-label" htmlFor="risco-situacao">Situação</label>
                 <select
-                  className="modal-input"
+                  id="risco-situacao" className="modal-input"
                   value={draft.situacao ?? ''}
                   onChange={e => {
                     const situacao = e.target.value as SituacaoRisco;
@@ -361,9 +361,9 @@ export function EditModal({
               </div>
             </div>
             <div className="modal-bloco">
-              <div className="modal-field-label">Causa raiz</div>
+              <label className="modal-field-label" htmlFor="risco-causa">Causa raiz</label>
               <textarea
-                className="modal-textarea" rows={2}
+                id="risco-causa" className="modal-textarea" rows={2}
                 value={draft.causa_raiz ?? ''}
                 onChange={e => setField({ causa_raiz: e.target.value })}
                 placeholder="Por que esta ameaça existe? Tratar o sintoma não derruba o risco."
@@ -386,9 +386,9 @@ export function EditModal({
 
             {legado && linhas.length > 0 && (
               <div className="form-aviso modal-bloco-topo">
-                Este plano ainda está só dentro do registro. Salvar traz estas {linhas.length}{' '}
-                {linhas.length === 1 ? 'ação' : 'ações'} para o rastro — até lá, o risco aparece
-                como sem tratamento.
+                Este plano ainda está só dentro do registro. Salvar grava{' '}
+                {linhas.length === 1 ? 'esta ação' : `estas ${linhas.length} ações uma a uma`}; até lá,
+                o risco aparece como sem tratamento.
               </div>
             )}
 
@@ -405,8 +405,8 @@ export function EditModal({
                 />
               </div>
               <div>
-                <div className="modal-field-label">Resultado Esperado</div>
-                <textarea className="modal-textarea" rows={2} value={draft.resultado} onChange={e => setField({ resultado: e.target.value })} />
+                <label className="modal-field-label" htmlFor="risco-resultado">Resultado Esperado</label>
+                <textarea id="risco-resultado" className="modal-textarea" rows={2} value={draft.resultado} onChange={e => setField({ resultado: e.target.value })} />
               </div>
             </div>
 
@@ -421,25 +421,25 @@ export function EditModal({
             <div className="modal-section-title">Priorização do Esforço</div>
             <div className="modal-grid-4">
               <div>
-                <div className="modal-field-label">Esforço (0-5)</div>
+                <label className="modal-field-label" htmlFor="risco-esforco">Esforço (0-5)</label>
                 <input
-                  className="modal-input" type="number" min={0} max={5} step={0.5}
+                  id="risco-esforco" className="modal-input" type="number" min={0} max={5} step={0.5}
                   value={draft.esforco ?? ''}
                   onChange={e => setField({ esforco: numOrNull(e.target.value) })}
                 />
               </div>
               <div>
-                <div className="modal-field-label">Impacto (0-5)</div>
+                <label className="modal-field-label" htmlFor="risco-impacto2">Impacto (0-5)</label>
                 <input
-                  className="modal-input" type="number" min={0} max={5} step={0.5}
+                  id="risco-impacto2" className="modal-input" type="number" min={0} max={5} step={0.5}
                   value={draft.impacto2 ?? ''}
                   onChange={e => setField({ impacto2: numOrNull(e.target.value) })}
                 />
               </div>
               <div>
-                <div className="modal-field-label">Gravidade (0-5)</div>
+                <label className="modal-field-label" htmlFor="risco-gravidade">Gravidade (0-5)</label>
                 <input
-                  className="modal-input" type="number" min={0} max={5} step={0.5}
+                  id="risco-gravidade" className="modal-input" type="number" min={0} max={5} step={0.5}
                   value={draft.gravidade ?? ''}
                   onChange={e => setField({ gravidade: numOrNull(e.target.value) })}
                 />
@@ -467,41 +467,41 @@ export function EditModal({
             <div className="modal-section-title">Gestão e Acompanhamento</div>
             <div className="modal-grid-3">
               <div>
-                <div className="modal-field-label">Recurso</div>
-                <input className="modal-input" list="dl-recurso" value={draft.recurso} onChange={e => setField({ recurso: e.target.value })} />
+                <label className="modal-field-label" htmlFor="risco-recurso">Recurso</label>
+                <input id="risco-recurso" className="modal-input" list="dl-recurso" value={draft.recurso} onChange={e => setField({ recurso: e.target.value })} />
               </div>
               <div>
-                <div className="modal-field-label">Responsável</div>
-                <input className="modal-input" list="dl-responsavel" value={draft.responsavel} onChange={e => setField({ responsavel: e.target.value })} />
+                <label className="modal-field-label" htmlFor="risco-responsavel">Responsável</label>
+                <input id="risco-responsavel" className="modal-input" list="dl-responsavel" value={draft.responsavel} onChange={e => setField({ responsavel: e.target.value })} />
               </div>
               <div>
-                <div className="modal-field-label">Status</div>
-                <select className="modal-input" value={draft.status} onChange={e => setField({ status: e.target.value })}>
+                <label className="modal-field-label" htmlFor="risco-status">Status</label>
+                <select id="risco-status" className="modal-input" value={draft.status} onChange={e => setField({ status: e.target.value })}>
                   {STATUS_SELECT_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                 </select>
               </div>
             </div>
             <div className="modal-bloco">
-              <div className="modal-field-label">Observação</div>
-              <textarea className="modal-textarea" rows={2} value={draft.obs} onChange={e => setField({ obs: e.target.value })} />
+              <label className="modal-field-label" htmlFor="risco-obs">Observação</label>
+              <textarea id="risco-obs" className="modal-textarea" rows={2} value={draft.obs} onChange={e => setField({ obs: e.target.value })} />
             </div>
           </div>
           </fieldset>
         </div>
 
         <div className="modal-footer">
-          <button className="modal-btn-delete" disabled={salvandoPlano} onClick={onDelete}>Excluir registro</button>
+          <button className="modal-btn-delete" disabled={salvandoPlano} onClick={onDelete}>Excluir risco</button>
           <div className="modal-footer-actions">
-            <button className="btn btn-ghost" onClick={requestClose}>Cancelar</button>
+            <button className="btn btn-ghost modal-cancelar" onClick={requestClose}>Cancelar</button>
             <button
-              className="modal-btn-save"
+              className="modal-btn-done"
               onClick={() => { void commit(); }}
               disabled={!dirty || salvandoPlano}
             >
               {salvandoPlano ? 'Salvando…' : 'Salvar'}
             </button>
             <button
-              className="modal-btn-done"
+              className="modal-btn-save"
               onClick={() => { void commit().then(ok => { if (ok) onClose(); }); }}
               disabled={salvandoPlano}
             >

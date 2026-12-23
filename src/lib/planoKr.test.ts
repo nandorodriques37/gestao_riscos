@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { Iniciativa, Kr, Medicao, Objetivo } from '../types';
 import {
   leiturasPorKr, ritmoDoKr, contarConfianca, ritmosDoPlano, revisaoDoPlano, pinosPorTipo, faltamNoKr,
+  iniciativasSemKr,
   type PinoRevisao,
 } from './planoKr';
 
@@ -206,5 +207,22 @@ describe('revisaoDoPlano', () => {
     const tipos = sujo.map(p => p.tipo);
     expect(tipos).toEqual(['meta_vaga', 'lacuna', 'vinculo_fraco', 'datas', 'dono']);
     expect([...pinosPorTipo(sujo).keys()]).toEqual(['meta_vaga', 'lacuna', 'vinculo_fraco', 'leitura', 'datas', 'dono']);
+  });
+});
+
+describe('iniciativasSemKr', () => {
+  it('conta a mesma coisa que o pino "Vínculo fraco": aberta que não move KR do próprio objetivo', () => {
+    const a = objetivo(), b = objetivo();
+    const k = kr({ objetivo_id: a.id });
+    const iniciativas = [
+      iniciativa({ objetivo_id: a.id, kr_id: k.id }),                       // move
+      iniciativa({ objetivo_id: a.id, kr_id: null }),                       // não declarou
+      iniciativa({ objetivo_id: b.id, kr_id: k.id }),                       // KR de outro objetivo
+      iniciativa({ objetivo_id: a.id, kr_id: null, status: 'concluida' }),  // encerrada não conta
+    ];
+    const ids = iniciativasSemKr(iniciativas, [k]).map(i => i.id);
+    expect(ids).toEqual([iniciativas[1].id, iniciativas[2].id]);
+    const pinos = revisaoDoPlano({ objetivos: [a, b], krs: [k], medicoes: [], iniciativas }, '2026-12-20');
+    expect(pinos.filter(p => p.tipo === 'vinculo_fraco').map(p => p.id)).toEqual(ids);
   });
 });

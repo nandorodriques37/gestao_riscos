@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useBloqueioDeRolagem } from '../../hooks/useBloqueioDeRolagem';
 
@@ -35,15 +35,20 @@ export function ModalShell({ titulo, subtitulo, onClose, children, rodape, largo
   // da rolagem dele passa o gesto para a página de trás.
   useBloqueioDeRolagem();
 
+  // Quem abriu o diálogo, para devolver o foco ao fechar. Lido na renderização e
+  // não no efeito: o campo que pede o foco ao nascer já o tem quando o efeito
+  // roda, e "quem abriu" viraria o próprio campo — o foco caía no <body>.
+  const [anterior] = useState(() => document.activeElement as HTMLElement | null);
+  const primeiro = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
-    const anterior = document.activeElement as HTMLElement | null;
     // Um campo filho que já pediu o foco (formulário aberto PARA ele) o mantém: o efeito do
     // filho roda antes deste, e o primeiro focável do cartão é só o ×.
-    if (!cardRef.current?.contains(document.activeElement)) {
-      cardRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-    }
+    const cartao = cardRef.current;
+    if (cartao?.contains(document.activeElement)) primeiro.current = document.activeElement as HTMLElement;
+    else (primeiro.current ?? cartao?.querySelector<HTMLElement>(FOCUSABLE))?.focus();
     return () => anterior?.focus?.();
-  }, []);
+  }, [anterior]);
 
   function handleKeyDown(e: KeyboardEvent) {
     // stopPropagation: um diálogo dentro de outro (a confirmação sobre o editor)

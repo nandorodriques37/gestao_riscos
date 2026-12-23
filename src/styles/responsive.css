@@ -20,37 +20,15 @@
 
   .tab-page,
   .tab-page-lg {
-    padding: var(--sp-5) var(--sp-5) var(--sp-7);
+    padding: var(--sp-4) var(--sp-5) var(--sp-7);
   }
 
   .kpi-grid-4 {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .grid-2,
   .grid-heat {
     grid-template-columns: 1fr;
-  }
-
-  .matrix-layout {
-    grid-template-columns: minmax(0, 5fr) minmax(300px, 3fr);
-  }
-
-  /* Colunas de prioridade baixa saem primeiro — a tabela continua rolando na
-     horizontal, mas com menos distância a percorrer. */
-  .risk-table [data-priority='low'] {
-    display: none;
-  }
-
-  /* A faixa de grupo usa colSpan fixo; com colunas ocultas ela passaria a
-     abranger mais células do que existem e desalinharia o cabeçalho. Some
-     junto, e a linha de títulos assume o topo. */
-  .risk-table .group-row {
-    display: none;
-  }
-
-  .risk-table thead tr:not(.group-row) th {
-    top: 0;
   }
 
   .modal-grid-4 {
@@ -96,23 +74,6 @@
 
 /* ---------- Celular / tablet retrato ---------- */
 
-@media (max-width: 900px) {
-  /* Empilhado, o painel volta a ter altura própria em vez de acompanhar a
-     matriz. */
-  .matrix-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .matrix-plot-row {
-    position: relative;
-    top: auto;
-  }
-
-  .ranked-list-panel {
-    max-height: 560px;
-  }
-}
-
 @media (max-width: 760px) {
   /* Alvo de toque: em tela estreita todo controle tem 44px, mesmo com ponteiro
      fino (janela de desktop redimensionada). `pointer: coarse` já cobre o
@@ -124,15 +85,8 @@
     min-height: 44px;
   }
 
-  button[aria-label]:not(.bar-row):not(.legend-item) {
+  button[aria-label]:not(.bar-row):not(.legend-item):not(.matriz-ponto) {
     min-width: 44px;
-  }
-
-  .prio-filter-row,
-  .filter-row {
-    position: relative;
-    top: auto;
-    overflow-x: auto;
   }
 
   .kanban-board {
@@ -143,27 +97,19 @@
     scroll-snap-align: start;
   }
 
-  .ranked-list-panel {
-    max-height: 520px;
-  }
-
   /* O `max()` com o inset lateral é por causa do viewport-fit=cover: em
      paisagem, num aparelho com entalhe, o conteúdo alcançaria a borda física da
      tela e a primeira coluna sumiria embaixo dela. */
   .app-header-inner {
-    padding-inline: max(var(--sp-3), env(safe-area-inset-left));
-    gap: var(--sp-3);
+    padding-inline: max(var(--sp-3), env(safe-area-inset-left)) max(var(--sp-2), env(safe-area-inset-right));
   }
 
-  /* O rail sai de cena e a marca volta ao header (rail.css), no lugar da
-     migalha: quem marca o destino aqui é a barra inferior. O texto do estado
-     de sincronização cede ao ponto. */
   .tab-page,
   .tab-page-lg,
   .app-loading {
-    padding: var(--sp-4) var(--sp-3) var(--sp-5);
+    padding: var(--sp-3) var(--sp-3) var(--sp-5);
     padding-inline: max(var(--sp-3), env(safe-area-inset-left));
-    gap: var(--sp-4);
+    gap: var(--sp-3);
   }
 
   /* Espaço para a barra inferior não cobrir a última linha de conteúdo. */
@@ -171,23 +117,75 @@
     padding-bottom: calc(var(--nav-bottom-h) + env(safe-area-inset-bottom));
   }
 
-  /* Botões de ação ganham a linha inteira em vez de espremer o título — a aba
-     Tarefas tem três, e a 375px eles empurravam "Tarefas e ações" para duas
-     linhas de uma palavra. */
-  .page-bar .actions-row {
-    width: 100%;
+  /* O cabeçalho no celular: o nome da aba, a gravação e os botões estão na barra
+     do topo (rail.css), então aqui ficam o achado, num tamanho só em toda aba, e
+     a troca de vista na largura toda. O subtítulo sai para o conteúdo começar
+     antes; fica só onde explica a própria aba (Anotações e Triagem). */
+  .page-kicker {
+    display: none;
   }
 
-  /* Duas linhas de subtítulo, no máximo. O da aba Tarefas explicava a fórmula
-     em quatro linhas — 90px de prosa antes do primeiro dado. Os
-     subtítulos curtos ("62 registros · clique em uma linha para editar") não
-     mudam; o texto inteiro continua no DOM para o leitor de tela. */
+  .page-title {
+    font-size: var(--fs-xl);
+    line-height: 1.25;
+  }
+
+  .page-linha,
+  .page-acoes {
+    display: block;
+    margin: 0;
+  }
+
+  .page-vistas {
+    margin-top: var(--sp-3);
+  }
+
+  .page-vistas button {
+    flex: 1;
+    padding: 0 var(--sp-1);
+  }
+
   .page-subtitle {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
+    display: none;
+    min-height: 0;
+    margin-top: var(--sp-1);
+    padding: 0;
+    font-size: var(--fs-md);
+  }
+
+  .page-subtitle[data-fica] {
+    display: block;
+  }
+
+  .menu-acoes {
+    position: static;
+  }
+
+  .menu-acoes-direto,
+  .menu-acoes-rotulo,
+  .menu-acoes-gatilho > .seta-menu {
+    display: none;
+  }
+
+  .menu-acoes > .menu-acoes-gatilho {
+    display: inline-flex;
+    width: max(var(--control-h), var(--tap-min));
+    padding: 0;
+  }
+
+  .menu-acoes-tres {
+    display: inline;
+    font-size: var(--fs-card);
+  }
+
+  .menu-acoes-painel {
+    top: calc(100% + var(--sp-2));
+    min-width: 200px;
+    color: var(--ink-1);
+  }
+
+  .context-banner {
+    margin-block: 0;
   }
 
   /* O aviso de desfazer é fixo na base: sem isto ele nasce atrás da barra. */
@@ -221,15 +219,6 @@
     display: none;
   }
 
-  /* A marca encolhe: glifo e nome; a assinatura não cabe em 390px. */
-  .brand {
-    min-width: 0;
-  }
-
-  .brand-signature {
-    display: none;
-  }
-
   .kpi-card.wide {
     grid-column: 1 / -1;
   }
@@ -249,62 +238,35 @@
   }
 
   /* ---------- Faixa de KPI compacta ----------
-     O tile com estado vazio (texto + botão no lugar do número) fica de fora
-     da forma deitada: rótulo à esquerda e um parágrafo à direita, numa
-     coluna de 180px, é o que se espremia no Painel.
-     Empilhado, rótulo em cima e número embaixo dá ~100px por tile: sete tiles
-     viravam 460px, e na aba Tarefas a pessoa rolava um título, três botões e
-     quatro fileiras de número antes de ver UMA tarefa. Num telefone o que
-     importa primeiro é o trabalho; o indicador é contexto.
-
-     Deitado — rótulo à esquerda, número à direita, numa linha — o mesmo tile
-     cai para ~48px e a faixa inteira para ~230px. Nenhum número sai da tela:
-     é a mesma informação, na metade da altura.
-
-     Só o tile SIMPLES deita. Quem carrega barra de progresso, subtítulo, aviso
-     de lacuna ou o juízo escrito (`.kpi-status`) continua em pé, porque essas
-     coisas moram embaixo do
-     número e não têm para onde ir numa linha só — e `:has()` é o que permite
-     distinguir os dois sem inventar uma variante no componente. */
-  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-status)) {
+     Deitado — rótulo à esquerda, número à direita — o tile cai de ~100px para
+     ~48px. Só deita a faixa em que TODO tile é simples: barra de progresso,
+     subtítulo, aviso de lacuna e o juízo escrito (`.kpi-status`) moram embaixo
+     do número e não têm para onde ir numa linha só; e um tile deitado ao lado
+     de um em pé põe o número ora à esquerda, ora à direita. */
+  .kpi-strip:not(:has(.kpi-progress-track, .kpi-value-sub, .bento-lacuna, .kpi-status)) .kpi-card {
     padding: var(--sp-3);
   }
 
-  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-status)) .kpi-body {
+  .kpi-strip:not(:has(.kpi-progress-track, .kpi-value-sub, .bento-lacuna, .kpi-status)) .kpi-body {
     flex-direction: row;
     align-items: baseline;
     justify-content: space-between;
     gap: var(--sp-2);
   }
 
-  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-status)) .kpi-label {
+  .kpi-strip:not(:has(.kpi-progress-track, .kpi-value-sub, .bento-lacuna, .kpi-status)) .kpi-label {
     order: 0;
     margin-top: 0;
   }
 
-  .kpi-card:not(:has(.kpi-progress-track)):not(:has(.kpi-value-sub)):not(:has(.bento-lacuna)):not(:has(.kpi-status)) .kpi-value {
+  .kpi-strip:not(:has(.kpi-progress-track, .kpi-value-sub, .bento-lacuna, .kpi-status)) .kpi-value {
     margin-top: 0;
     flex: none;
   }
 
-  /* Tabela dá lugar aos cartões — nas DUAS abas. A de Tarefas ficou de fora
-     por anos porque a regra citava só `.table-wrap`, que é o envelope do
-     Registro; a de Tarefas é `.tarefas-table-wrap` e continuava rolando 15
-     colunas de lado no celular. As duas formas nunca aparecem juntas. */
-  .table-wrap,
-  .tarefas-table-wrap {
-    display: none;
-  }
-
-  .risk-card-list,
-  .tarefa-card-list {
-    display: flex;
-  }
-
   /* Uma coluna por vez no polegar: o quadro "pagina" ao rolar na horizontal.
-     Sem teto de altura: a faixa de KPIs empilhada já empurra o quadro para perto
-     do fim da tela, e prender a coluna sobraria uma janela de dois cards. Aqui a
-     página rola, como em qualquer lista no celular. */
+     Sem teto de altura: aqui quem rola é a página, como em qualquer lista no
+     celular; presa à janela, a coluna seria uma segunda rolagem sob o dedo. */
   :root {
     --kanban-col-w: 82vw;
   }
@@ -319,61 +281,6 @@
 
   .search-input {
     max-width: none;
-  }
-
-  .filter-count {
-    margin-left: 0;
-    width: 100%;
-  }
-
-  /* ---------- Filtros dobrados ----------
-     Empilhados, os controles secundários da aba Tarefas somavam ~200px:
-     quatro pílulas de status, dois selects e dois segmentados, cada fileira
-     com 44px de alvo de toque. Somados ao título, aos botões e à faixa de
-     KPIs, empurravam o primeiro cartão para além de 850px — duas telas de
-     rolagem antes de ver UMA tarefa, num app que no celular serve para
-     consultar.
-
-     A busca fica; o resto se abre quando se precisa. O selo no botão diz
-     quantos recortes estão ativos. */
-  .filtros-toggle {
-    display: inline-flex;
-    flex: none;
-  }
-
-  .filtros-dobra {
-    display: none;
-    width: 100%;
-    flex-wrap: wrap;
-    gap: var(--sp-2);
-  }
-
-  .filter-row[data-aberto] .filtros-dobra {
-    display: flex;
-  }
-
-  /* Aberta, a dobra é uma coluna de controles de largura cheia: select e
-     segmentado meio a meio numa linha de 390px cortam o rótulo. */
-  .filtros-dobra > * {
-    width: 100%;
-  }
-
-  .filtros-dobra .filter-pills {
-    width: 100%;
-  }
-
-  .filtros-dobra .view-toggle {
-    justify-content: center;
-  }
-
-  .filtros-dobra .view-toggle button {
-    flex: 1;
-  }
-
-  /* Nesta faixa as duas tabelas (riscos e tarefas) viram cartão: densidade de
-     tabela não muda nada na tela, e controle que não faz nada é ruído. */
-  .filtros-dobra .density-toggle {
-    display: none;
   }
 
   .card {
@@ -401,7 +308,11 @@
     border-bottom: none;
   }
 
-  .modal-header,
+  .modal-header {
+    align-items: center;
+    padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  }
+
   .modal-body {
     padding: var(--sp-4);
   }
@@ -409,8 +320,9 @@
   /* O rodapé encosta na base da tela: sem o inset, "Salvar" fica atrás do
      indicador de gestos do iPhone. */
   .modal-footer {
-    padding: var(--sp-3) var(--sp-4);
-    padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom));
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-4);
+    padding-bottom: max(var(--sp-2), env(safe-area-inset-bottom));
   }
 
   /* Quatro colunas guardam a trinca G/U/T — números de 1 a 5, que continuam
@@ -419,16 +331,6 @@
   .modal-grid-3,
   .modal-grid-4 {
     grid-template-columns: repeat(2, 1fr);
-  }
-
-  .priority-group-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--sp-1);
-  }
-
-  .legend-status-row {
-    gap: var(--sp-4);
   }
 }
 
@@ -440,14 +342,74 @@
   }
 }
 
-/* Celular estreito: o header aperta mais um degrau e o nome da marca desce um
-   tamanho, para caber ao lado do botão de tema. */
-@media (max-width: 420px) {
-  .app-header-inner {
-    padding-inline: var(--sp-2);
+/* ---------- Impressão ----------
+   O que vai para a reunião é a folha, não a tela: navegação, botões e o
+   alternador de tema não são dados. O Painel sai em uma folha A4, que mede
+   menos de 760px: é a forma do celular que se imprime. Cada cartão ganha uma
+   borda sólida — fundo colorido some na impressora de escritório e a hierarquia
+   iria junto. */
+
+@media print {
+  .nav-bottom,
+  .app-header,
+  .nav-rail,
+  .sem-impressao,
+  .error-banner,
+  .undo-snackbar,
+  /* Botão em papel não faz nada — e "Ver objetivos" ao lado de um número vira
+     ruído numa folha que vai para a reunião. */
+  .btn,
+  .link-ini {
+    display: none !important;
   }
 
-  .brand-name {
-    font-size: var(--fs-sm);
+  body,
+  .app-shell,
+  .app-conteudo {
+    display: block;
+    padding: 0;
+    background: var(--print-paper);
+  }
+
+  /* 1px de lado: a folha A4 não tem largura inteira em px, e a borda direita
+     dos cartões saía cortada. */
+  .tab-page-lg,
+  .tab-page {
+    gap: var(--sp-3);
+    padding: 0 1px;
+    max-width: none;
+  }
+
+  .card {
+    border: 1px solid var(--print-line);
+    padding: 10px 12px;
+    /* Um tile partido no meio de duas páginas não se lê. */
+    break-inside: avoid;
+  }
+
+  .page-title {
+    font-size: var(--fs-xl);
+  }
+
+  /* A linha não leva a lugar nenhum no papel: sai sem verbo e sem seta, e mais
+     baixa, para o Painel caber numa folha. */
+  .quebra-linha {
+    min-height: 40px;
+    padding-block: var(--sp-1);
+  }
+
+  .quebra-abrir,
+  .quebra-seta {
+    display: none;
+  }
+
+  /* Fundos de série somem em impressão P&B; forçar a cor mantém a legenda
+     ligada à barra que ela explica. */
+  .stack-seg,
+  .serie-dot,
+  .quebra-barra,
+  .pessoa-barra {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }

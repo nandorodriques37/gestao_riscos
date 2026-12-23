@@ -14,20 +14,20 @@ import { DESTINOS_BARRA, GRUPOS, ICONES, gruposCom, type Secao } from '../NavRai
  * dentro de um header de 56px que ainda carregava marca, chip de autor, estado
  * de sincronização e botão de tema — a 375px cabiam duas abas, a barra de
  * rolagem é invisível por regra do próprio app, e os grupos Direção/Risco/
- * Execução sumiam. Quem abria no telefone não tinha como saber que existiam
- * Pessoas ou Priorização. A fita não existe mais em faixa nenhuma: entre 761 e
+ * Execução sumiam. Quem abria no telefone não tinha como saber que existia a
+ * aba Pessoas. A fita não existe mais em faixa nenhuma: entre 761 e
  * 1100px quem navega é o rail recolhido, e esta barra vale só até 760px (o
  * corte mora no fim de `styles/rail.css`).
  *
- * São quatro destinos fixos (um por camada da cadeia) mais "Mais", que abre uma
- * folha com os grupos INTEIROS — os mesmos rótulos e a mesma ordem do rail,
- * porque vêm da mesma lista (`secoes.tsx`).
+ * São quatro destinos fixos (`DESTINOS_BARRA`) mais "Mais", que abre uma folha
+ * com os grupos INTEIROS — os mesmos rótulos e a mesma ordem do rail, porque
+ * vêm da mesma lista (`secoes.tsx`).
  *
- * A folha também é onde moram o chip de autor e o botão de tema. Os dois vivem
- * no header e são os primeiros a sumir quando a tela encolhe (o autor some a
- * 900px), e o autor não é enfeite: é o nome que vai para o histórico de quem
- * alterou o quê. Sem um lugar no celular, todo mundo grava como "não
- * identificado".
+ * A folha também é onde moram a busca geral, o chip de autor e o botão de tema.
+ * Os três vivem no header e somem quando a tela encolhe. O autor não é enfeite:
+ * é o nome que vai para o histórico de quem alterou o quê, e sem um lugar no
+ * celular todo mundo grava como "não identificado". E a busca só abria por
+ * Ctrl+K, tecla que o telefone não tem.
  */
 
 interface NavBottomProps {
@@ -42,11 +42,13 @@ interface NavBottomProps {
   onPedirNome: () => void;
   theme: ThemePref;
   onTheme: (pref: ThemePref) => void;
+  /** Abre a paleta de comando, que busca em todas as abas. */
+  onAbrirPaleta: () => void;
 }
 
 export function NavBottom({
   tab, onChangeTab, mostrarTriagem, triagemPendente, pendencias,
-  autor, onPedirNome, theme, onTheme,
+  autor, onPedirNome, theme, onTheme, onAbrirPaleta,
 }: NavBottomProps) {
   const [folhaAberta, setFolhaAberta] = useState(false);
   const maisRef = useRef<HTMLButtonElement>(null);
@@ -104,6 +106,13 @@ export function NavBottom({
     onChangeTab(destino);
   }
 
+  /** Um diálogo toma o lugar da folha, e o foco volta ao "Mais" quando ele fecha. */
+  function trocarPor(abrirDialogo: () => void) {
+    maisRef.current?.focus();
+    setFolhaAberta(false);
+    abrirDialogo();
+  }
+
   function fatia(s: Secao) {
     const ativo = tab === s.id;
     return (
@@ -111,6 +120,7 @@ export function NavBottom({
         key={s.id}
         className="nav-bottom-item"
         data-ativo={ativo}
+        data-destino={s.id}
         aria-current={ativo ? 'page' : undefined}
         onClick={() => onChangeTab(s.id)}
       >
@@ -158,6 +168,11 @@ export function NavBottom({
           >
             <div className="nav-sheet-alca" aria-hidden="true" />
 
+            <button type="button" className="nav-sheet-busca" onClick={() => trocarPor(onAbrirPaleta)}>
+              {ICONES.busca}
+              Buscar em tudo
+            </button>
+
             {grupos.map(g => (
               <div className="nav-sheet-grupo" key={g.titulo}>
                 <div className="rail-group-label">{g.titulo}</div>
@@ -190,7 +205,7 @@ export function NavBottom({
             ))}
 
             <div className="nav-sheet-pe">
-              <button className="autor-chip" data-vazio={autor ? undefined : 'true'} onClick={onPedirNome}>
+              <button className="autor-chip" data-vazio={autor ? undefined : 'true'} onClick={() => trocarPor(onPedirNome)}>
                 {autor || 'Quem é você?'}
               </button>
               <SeletorTema theme={theme} onTheme={onTheme} />

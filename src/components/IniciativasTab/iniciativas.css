@@ -1,32 +1,30 @@
 .iniciativas-page [hidden] { display: none !important; }
-.ini-portfolio { display: grid; gap: var(--sp-4); }
-/* A barra de filtros acompanha a rolagem: com doze iniciativas em quatro
-   grupos, trocar a visão não pode custar subir até o topo. */
-.ini-toolbar.card { position: sticky; z-index: 10; top: calc(var(--header-h) + var(--sp-2)); display: grid; gap: var(--sp-3); padding: var(--sp-3); }
-.ini-visoes { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.ini-visao-n { margin-left: var(--sp-2); font-weight: var(--fw-heavy); }
-.ini-visoes .filter-pill:disabled { opacity: 0.45; cursor: not-allowed; }
-.ini-busca-linha { display: flex; gap: var(--sp-2); align-items: center; }
-.ini-busca-linha .search-input { flex: 1; }
-.ini-ordem { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--ink-3); }
-.ini-ordem select { min-height: var(--control-h); padding: 0 var(--sp-2); color: var(--ink-1); background: var(--surface-1); border: 1px solid var(--line-border); border-radius: var(--r-control); font: inherit; font-size: var(--fs-xs); }
-.ini-toolbar .search-input { width: 100%; max-width: none; min-height: var(--control-h); }
-.ini-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
-.ini-filters label { display: grid; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--ink-3); }
-.ini-filters select { width: 100%; min-width: 0; min-height: var(--control-h); padding: var(--sp-2) var(--sp-3); color: var(--ink-1); background: var(--surface-1, transparent); border: 1px solid var(--line-border); border-radius: var(--r-control); font: inherit; }
-.ini-filters option { background: var(--surface-1); color: var(--ink-1); }
-.ini-list-controls { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font-size: var(--fs-xs); color: var(--ink-3); }
-.ini-list-controls .filter-pills { margin-right: auto; }
-.ini-portfolio-group { padding: 0; overflow: hidden; }
-.ini-portfolio-columns, .ini-portfolio-row { display: grid; grid-template-columns: minmax(240px, 3.3fr) minmax(100px, 1fr) minmax(110px, 1fr) minmax(140px, 1.5fr) minmax(80px, .7fr) 32px; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); }
-.ini-portfolio-columns { padding-top: var(--sp-2); padding-bottom: var(--sp-2); font-size: var(--fs-2xs); font-weight: var(--fw-bold); letter-spacing: var(--tracking-rotulo); text-transform: uppercase; color: var(--ink-3); border-top: 1px solid var(--line-hairline); }
-.ini-portfolio-row { min-height: 48px; border-top: 1px solid var(--line-hairline); transition: background var(--dur-fast) var(--ease); }
-.ini-portfolio-row:hover, .ini-portfolio-row:focus-within { background: color-mix(in srgb, var(--brand) 5%, transparent); }
-.ini-row-title, .ini-row-cell { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); overflow-wrap: anywhere; }
-.ini-open { padding: 0; background: transparent; border: 0; color: var(--ink-1); font: inherit; font-size: var(--fs-md); font-weight: var(--fw-bold); line-height: 1.4; text-align: left; cursor: pointer; }
-.ini-open:hover { color: var(--brand-text); }
-.ini-row-title > span, .ini-row-title small, .ini-row-cell small { color: var(--ink-3); font-size: var(--fs-2xs); line-height: 1.4; }
-.ini-row-cell { font-size: var(--fs-xs); line-height: 1.4; }
+/* ---------- Lista ----------
+   A página, a barra, o cabeçalho das colunas e as linhas são o rol
+   (`styles/rol.css`), o mesmo de Riscos e Pessoas. Aqui, o que é só daqui. */
+
+/* Na segunda fileira da barra, a legenda dos marcos. */
+.ini-legenda { display: flex; gap: var(--sp-4); font-size: var(--fs-sm); color: var(--ink-3); white-space: nowrap; }
+.ini-legenda > span { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.ini-lista { --rol-cols: minmax(0, 1fr) 116px 144px 196px 118px 76px; }
+/* Agrupada por responsável, a faixa do grupo já diz quem é. */
+.ini-lista[data-sem-dono] { --rol-cols: minmax(0, 1fr) 144px 196px 118px 76px; }
+.ini-colunas > :last-child, .ini-nota { text-align: right; }
+.ini-kr-pilula { display: inline-flex; align-items: center; gap: var(--sp-2); }
+
+.ini-apoio { display: flex; font-size: var(--fs-sm); line-height: 1.4; color: var(--ink-3); }
+.ini-apoio > * { flex: none; }
+.ini-apoio > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ini-apoio > * + *::before { content: '·'; content: '·' / ''; margin-inline: var(--sp-1); }
+.ini-dono, .ini-fim { font-size: var(--fs-md); color: var(--ink-1); overflow-wrap: anywhere; }
+.ini-estado .estado-tarefa { font-size: var(--fs-md); }
+/* Sob a palavra, não sob o glifo de 16px. */
+.ini-estado small { padding-left: calc(16px + var(--sp-2)); }
+.ini-marcos .marco-stepper { flex-wrap: wrap; }
+.ini-marcos small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ini-nota b { font-family: var(--font-display); font-size: var(--fs-lg); }
+.ini-travessao { color: var(--ink-3); }
+
 /* Quadradinho de marco: a FORMA diz o estado (a cor só reforça).
    cheio = entregue · meio = em curso · vazado = não iniciado ·
    triângulo laranja = atrasado · tracejado = cancelado. */
@@ -42,14 +40,6 @@
 /* Atrasado deixa de ser quadrado: triângulo cheio, na cor de alerta. */
 .marco-quad[data-forma='atrasado'] { width: calc(var(--q) + 3px); height: calc(var(--q) + 1px); border: 0; border-radius: 0; background: var(--alerta); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .marco-stepper .marco-quad[data-forma='atrasado'] { margin-top: -1px; }
-.ini-definir-data { font-size: var(--fs-xs); }
-
-/* Faixa do grupo (objetivo): a nota de impacto e o botão de recolher à direita. */
-.ini-group-nota { font-size: var(--fs-xs); color: var(--ink-3); white-space: nowrap; }
-.ini-group-toggle { min-width: var(--control-h); height: var(--control-h); padding: 0; border: 0; border-radius: var(--r-control); background: transparent; color: var(--ink-2); font-size: var(--fs-lg); cursor: pointer; }
-.ini-group-toggle:hover { background: var(--bg-hover); }
-.ini-portfolio-group > .faixa-grupo { border-radius: 0; border-width: 0 0 1px; }
-
 /* Trilha e tabela de marcos em quadradinhos (a base redonda mora em portfolio.css;
    a especificidade maior aqui dispensa depender da ordem das folhas). */
 .trilha .trilha-marco { width: 24px; height: 24px; border-radius: var(--r-xs); }
@@ -58,7 +48,7 @@
 .trilha .trilha-marco[data-forma='previsto'] { background: var(--surface-1); border: 2px solid var(--ink-3); color: var(--ink-2); }
 .trilha .trilha-marco[data-forma='atrasado'] { background: var(--alerta-fundo); border: 2px solid var(--alerta); color: var(--alerta-texto); }
 .trilha .trilha-marco[data-forma='atrasado']::after { content: '▲'; position: absolute; top: -9px; right: -7px; font-size: var(--fs-2xs); line-height: 1; color: var(--alerta); }
-.trilha .trilha-marco[data-forma='cancelado'] { border-radius: var(--r-xs); }
+.trilha .trilha-marco[data-forma='cancelado'] { background: var(--surface-2); border: 2px dashed var(--line-strong); color: var(--ink-3); }
 .trilha .trilha-fantasma { border-radius: var(--r-xs); }
 .trilha-legenda-fantasma { border-radius: var(--r-xs); }
 .marcos-tabela .marco-num { border-radius: var(--r-xs); }
@@ -66,12 +56,7 @@
 .marcos-tabela .marco-num[data-forma='em_curso'] { background: var(--brand-soft); border: 2px solid var(--brand-text); color: var(--brand-text); }
 .marcos-tabela .marco-num[data-forma='previsto'] { background: none; border: 2px solid var(--ink-3); color: var(--ink-2); }
 .marcos-tabela .marco-num[data-forma='atrasado'] { background: var(--alerta-fundo); border: 2px solid var(--alerta); color: var(--alerta-texto); }
-.marcos-tabela .marco-num[data-forma='cancelado'] { background: none; border: 2px dashed var(--ink-4); color: var(--ink-4); }
-.prio { display: inline-flex; align-items: baseline; gap: 2px; }
-.prio-num { font-size: var(--fs-md); font-weight: var(--fw-heavy); color: var(--ink-1); }
-.prio-escala { font-size: var(--fs-2xs); color: var(--ink-4); }
-.ini-row-arrow { width: var(--control-h); height: var(--control-h); border: 0; border-radius: var(--r-control); background: transparent; color: var(--ink-3); font-size: var(--fs-xl); cursor: pointer; }
-.ini-assign { font-size: var(--fs-xs); }
+.marcos-tabela .marco-num[data-forma='cancelado'] { background: none; border: 2px dashed var(--ink-4); color: var(--ink-3); }
 .ini-back-bar { display: flex; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-5); flex-wrap: wrap; }
 .ini-back-bar h1 { margin: 0; font-size: var(--fs-sm); color: var(--ink-3); font-weight: 500; }
 .ini-detail-nav { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-1) 0 var(--sp-2); }
@@ -81,43 +66,160 @@
 .ini-next strong { display: block; margin: var(--sp-2) 0; font-size: var(--fs-lg); overflow-wrap: anywhere; }
 .ini-next small { color: var(--ink-3); }
 .ini-next > .btn { align-self: center; }
-.ini-page-detail .ini-hero-titulo { font-size: var(--fs-2xl); font-weight: var(--fw-heavy); color: var(--brand-text); line-height: 1.2; max-width: 65ch; overflow-wrap: anywhere; }
+.ini-page-detail .ini-hero-titulo { font-size: var(--fs-2xl); font-weight: var(--fw-heavy); color: var(--ink-1); line-height: 1.2; max-width: 65ch; overflow-wrap: anywhere; }
+.ini-descricao { max-width: 70ch; }
 .ini-page-detail .section-header-row { flex-wrap: wrap; }
 .ini-page-detail .section-header-row > div:first-child { flex: 1 1 320px; }
 .iniciativas-page button:focus-visible, .iniciativas-page select:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-offset); }
-@media (max-width: 1200px) {
-  .ini-portfolio-columns { display: none; }
-  .ini-portfolio-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4); }
-  .ini-row-title { grid-column: 1 / -2; }
-  .ini-row-arrow { grid-column: 4; grid-row: 1; justify-self: end; }
-  .ini-row-cell::before { content: attr(data-label); color: var(--ink-3); font-size: var(--fs-2xs); }
-}
+/* Celular: a barra do topo já diz onde se está e leva Editar e + Marco; aqui
+   ficam a volta, numa linha, e o nome da iniciativa. */
 @media (max-width: 760px) {
-  .ini-filters { grid-template-columns: 1fr; gap: var(--sp-3); }
-  .ini-toolbar.card { position: relative; top: auto; overflow-x: auto; }
-  .ini-portfolio-row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--sp-4); }
-  .ini-row-title { grid-column: 1 / -1; padding-right: 28px; }
-  /* A seta sai da grade: na célula própria ela abria uma linha vazia de
-     ~60px acima do título em todo cartão. O recuo do título lhe dá lugar. */
-  .ini-portfolio-row { position: relative; }
-  .ini-row-arrow { position: absolute; top: var(--sp-2); right: var(--sp-2); }
-  /* Faixa do grupo numa linha só: o nome cede (e quebra), a contagem desce
-     para baixo dele e o botão de recolher fica à direita, não numa linha
-     própria embaixo do título. */
-  .ini-portfolio-group > .faixa-grupo { flex-wrap: nowrap; align-items: flex-start; }
-  .ini-portfolio-group > .faixa-grupo .faixa-grupo-esq { flex: 1 1 0; flex-wrap: wrap; row-gap: var(--sp-1); }
-  .ini-portfolio-group > .faixa-grupo .faixa-grupo-titulo { flex: 1 1 calc(100% - 30px - var(--sp-3)); font-size: var(--fs-lg); }
-  .ini-portfolio-group > .faixa-grupo .faixa-grupo-contagem { margin-left: calc(30px + var(--sp-3)); }
   .ini-next { grid-template-columns: 1fr; }
-  .ini-back-bar { gap: var(--sp-2); }
+  .ini-back-bar { margin: 0; }
+  .ini-back-bar h1, .ini-voltar-onde { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ini-back-bar .btn { position: relative; min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--brand-text); }
+  .ini-back-bar .btn::after { content: ''; position: absolute; inset: -6px 0; }
+  .ini-page-detail .ini-hero-titulo { margin-top: var(--sp-1); font-size: var(--fs-xl); line-height: 1.25; }
+  .ini-descricao > .bento-sub:not([data-aberta]) { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  .ini-descricao > .link-ini { padding: 0; font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--brand-text); }
 }
-@media (max-width: 380px) { .ini-filters { grid-template-columns: 1fr; } }
 
-/* KR que move e fim planejado, na linha. O fraco é link: escolher resolve. */
-.ini-row-kr { max-width: 100%; overflow: hidden; color: var(--ink-2); font-size: var(--fs-2xs); text-overflow: ellipsis; white-space: nowrap; }
-.ini-row-kr[data-fraco] { color: var(--ink-3); font-style: italic; }
-.ini-row-cell small.ini-fim-vencido { color: var(--alerta-texto); font-weight: var(--fw-semibold); }
-.ini-replanejar { margin-left: auto; }
+/* ---------- As outras larguras da lista ---------- */
+@container rol (max-width: 1040px) {
+  .ini-lista { --rol-cols: minmax(0, 1fr) 104px 140px 168px 112px 78px; }
+  .ini-lista[data-sem-dono] { --rol-cols: minmax(0, 1fr) 140px 168px 112px 78px; }
+}
+
+/* Duas fileiras: a coluna do nome espremia a palavra por linha. Sem cabeçalho,
+   o fim diz o próprio nome. */
+@container rol (max-width: 899px) {
+  .ini-colunas { display: none; }
+  .ini-linha { grid-template: 'nome nome nome nota' 'estado dono marcos fim' / 150px minmax(0, 1fr) minmax(0, 1.5fr) 118px; row-gap: var(--sp-2); align-items: start; padding-block: var(--sp-3); }
+  .ini-nome { grid-area: nome; }
+  .ini-nota { grid-area: nota; }
+  .ini-estado { grid-area: estado; }
+  .ini-dono { grid-area: dono; }
+  .ini-marcos { grid-area: marcos; }
+  .ini-fim { grid-area: fim; text-align: right; }
+}
+@container rol (min-width: 900px) {
+  .ini-fim-rotulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* Celular: nome e nota, situação e dono, marcos e fim. */
+@container rol (max-width: 559px) {
+  .ini-legenda { display: none; }
+
+  .ini-linha { position: relative; grid-template: 'nome nome nota' 'estado dono dono' 'marcos fim fim' / minmax(0, 1fr) auto auto; gap: var(--sp-1) var(--sp-2); min-height: 0; padding: var(--sp-3); align-items: center; }
+  .ini-nota { align-self: start; }
+  .ini-apoio { display: block; }
+  .ini-apoio > * { display: inline; white-space: normal; }
+  .ini-estado { display: flex; align-items: center; gap: var(--sp-1); }
+  .ini-estado .estado-tarefa, .ini-dono, .ini-fim { font-size: var(--fs-sm); }
+  .ini-estado small { padding-left: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ini-estado small::before { content: '· '; content: '· ' / ''; }
+  .ini-dono { color: var(--ink-3); text-align: right; }
+  /* Os quadradinhos já dizem quantos venceram; o próximo está no detalhe. E,
+     vencido, o que importa é há quanto tempo. */
+  .ini-marcos > .marco-stepper ~ small, .ini-fim:has(> small) > span { display: none; }
+  /* O cartão inteiro abre pelo título: o alvo é a faixa toda, atrás dos links. */
+  .ini-linha .rol-abrir::after { content: ''; position: absolute; inset: 0; }
+}
+
+/* ---------- Matriz: o gráfico e, ao lado, a fila na ordem da nota ----------
+   Uma cor só: o que separa as iniciativas é o lugar no gráfico. */
+.matriz-vista { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); gap: var(--sp-4); }
+.matriz-vista > .card { display: flex; flex-direction: column; padding: var(--sp-4) var(--sp-5); }
+.matriz-grafico { align-self: start; }
+.matriz-topo { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
+.matriz-topo > span, .matriz-topo small, .matriz-onde, .matriz-sem-nota { font-size: var(--fs-sm); color: var(--ink-3); }
+.matriz-topo small { margin-left: var(--sp-1); font-family: var(--font-sans); font-weight: var(--fw-regular); letter-spacing: normal; }
+
+/* A altura é a da conta dos nomes (`GRAFICO`, em matriz.ts). */
+.matriz-quadro { display: grid; grid-template-columns: 18px 18px minmax(0, 1fr); grid-template-rows: 505px 24px 20px; margin-top: var(--sp-3); }
+.matriz-plot, .matriz-quads { position: relative; grid-column: 3; grid-row: 1; }
+.matriz-plot { border: 1px solid var(--line-border); container: matriz / inline-size; }
+.matriz-ganho, .matriz-baixo { position: absolute; left: 0; }
+.matriz-ganho { top: 0; background: color-mix(in oklab, var(--camada-iniciativa) 11%, transparent); }
+.matriz-baixo { right: 0; bottom: 0; display: grid; place-items: center; background: var(--surface-2); }
+/* O recado abre um vão na grade, que passaria por cima das palavras. */
+.matriz-baixo p { position: relative; z-index: 1; margin: 0; padding: var(--sp-1) var(--sp-3); background: var(--surface-2); color: var(--ink-2); font-size: var(--fs-md); line-height: 1.5; text-align: center; }
+.matriz-linha-v, .matriz-linha-h { position: absolute; background: var(--line-hairline); }
+.matriz-linha-v { top: 0; bottom: 0; width: 1px; }
+.matriz-linha-h { left: 0; right: 0; height: 1px; }
+:is(.matriz-linha-v, .matriz-linha-h)[data-limite] { background: var(--line-strong); }
+.matriz-tick { position: absolute; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.matriz-tick[data-eixo='y'] { right: calc(100% + var(--sp-2)); transform: translateY(-50%); }
+.matriz-tick[data-eixo='x'] { top: calc(100% + var(--sp-1)); transform: translateX(-50%); }
+.matriz-tick[data-limite] { font-weight: var(--fw-bold); color: var(--ink-1); }
+.matriz-eixo-y, .matriz-eixo-x { font-size: var(--fs-xs); font-weight: var(--fw-semibold); letter-spacing: var(--tracking-rotulo); text-transform: uppercase; color: var(--ink-3); }
+.matriz-eixo-y { grid-column: 1; grid-row: 1; writing-mode: vertical-rl; transform: rotate(180deg); text-align: end; }
+.matriz-eixo-x { grid-column: 3; grid-row: 3; display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; }
+.matriz-eixo-x > span { grid-column: 2; }
+.matriz-eixo-x > small { justify-self: end; font-size: inherit; font-weight: var(--fw-regular); letter-spacing: normal; text-transform: none; white-space: nowrap; }
+
+/* Os quadrantes são uma camada sobre o gráfico: só o nome recebe o clique. */
+.matriz-quads { z-index: 1; pointer-events: none; }
+.matriz-quad { position: absolute; min-height: 0; padding: var(--sp-1) var(--sp-2); border: 0; border-radius: var(--r-xs); background: transparent; color: var(--ink-3); font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: var(--tracking-rotulo); text-transform: uppercase; pointer-events: auto; }
+.matriz-quad::after { content: ''; position: absolute; inset: calc((100% - var(--tap-min)) / 2) 0; }
+.matriz-quad[data-quadrante='qw'] { top: var(--sp-1); left: var(--sp-1); color: var(--camada-iniciativa); }
+.matriz-quad[data-quadrante='ga'] { top: var(--sp-1); right: var(--sp-1); }
+.matriz-quad[data-quadrante='bp'] { bottom: var(--sp-1); left: var(--sp-1); }
+.matriz-quad[data-quadrante='rv'] { bottom: var(--sp-1); right: var(--sp-1); }
+.matriz-quad:not(:disabled):hover, .matriz-quad[aria-pressed='true'] { background: var(--bg-surface); color: var(--brand-text); }
+.matriz-quad[aria-pressed='true'] { box-shadow: inset 0 0 0 1px currentColor; }
+.matriz-quad:disabled { cursor: default; }
+
+.matriz-ponto { position: absolute; z-index: 2; display: grid; place-items: center; min-height: 0; padding: 0; border: 0; border-radius: 50%; transform: translate(-50%, -50%); background: var(--camada-iniciativa); color: var(--ink-on-solid); font-size: var(--fs-sm); font-weight: var(--fw-bold); box-shadow: 0 0 0 2px var(--bg-surface); }
+.matriz-ponto::after { content: ''; position: absolute; inset: min(-6px, calc((100% - var(--tap-min)) / 2)); border-radius: 50%; }
+.matriz-ponto[data-apagado] { opacity: .28; }
+.matriz-ponto[aria-pressed='true'], .matriz-ponto[data-sobre] { z-index: 4; box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--ink-1); }
+.matriz-rotulo { position: absolute; z-index: 3; width: 20%; transform: translateX(-50%); color: var(--ink-2); font-size: var(--fs-xs); line-height: 15px; text-align: center; pointer-events: none; }
+.matriz-rotulo[data-acima] { transform: translate(-50%, -100%); }
+.matriz-rotulo > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.matriz-rotulo > span:has(+ b) { display: block; text-overflow: ellipsis; white-space: nowrap; }
+.matriz-rotulo > b { display: block; font-weight: var(--fw-semibold); }
+/* Menor que o gráfico da conta, os nomes cairiam uns sobre os outros. */
+@container matriz (max-width: 429px) { .matriz-rotulo { display: none; } }
+
+.matriz-onde { margin: var(--sp-1) 0 0; }
+.matriz-fila ol { flex: 1; margin: var(--sp-2) 0 0; padding: 0; list-style: none; }
+.matriz-fila li { border-top: 1px solid var(--line-hairline); }
+.matriz-fila li > button { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; column-gap: var(--sp-2); width: 100%; min-height: 50px; padding: var(--sp-1); border: 0; background: none; color: var(--ink-1); text-align: left; scroll-margin-top: calc(var(--rol-topo) + var(--sp-2)); }
+.matriz-fila li > button:hover, .matriz-fila li[data-sobre] > button { background: var(--bg-hover); }
+.matriz-n { grid-row: 1 / 3; font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--ink-3); }
+.matriz-nome { overflow: hidden; font-size: var(--fs-md); font-weight: var(--fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.matriz-meta { grid-column: 2; display: flex; align-items: center; gap: 0 var(--sp-1); min-width: 0; font-size: var(--fs-sm); color: var(--ink-3); white-space: nowrap; }
+.matriz-meta > * { flex: none; }
+.matriz-meta > .matriz-dono { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.matriz-meta > :is(.matriz-etiqueta, .badge) { margin-left: var(--sp-1); }
+.matriz-etiqueta { padding: 0 6px; border-radius: var(--r-xs); background: color-mix(in oklab, var(--camada-iniciativa) 13%, transparent); color: var(--camada-iniciativa); font-size: var(--fs-xs); font-weight: var(--fw-semibold); }
+.matriz-nota { grid-column: 3; grid-row: 1 / 3; font-family: var(--font-display); font-size: var(--fs-lg); }
+.matriz-mais { min-height: max(40px, var(--tap-min)); margin-top: var(--sp-1); border: 0; border-top: 1px solid var(--line-hairline); background: none; color: var(--brand-text); font-weight: var(--fw-semibold); }
+.matriz-sem-nota { margin: 0; padding-top: var(--sp-2); }
+
+/* Parado ao lado da fila aberta, na janela em que ele cabe inteiro sob a barra. */
+@media (min-height: 800px) {
+  .matriz-grafico { position: sticky; top: calc(var(--rol-topo) + var(--sp-4)); }
+}
+@container rol (max-width: 939px) {
+  .matriz-vista { grid-template-columns: minmax(0, 1fr); }
+  .matriz-grafico { position: static; }
+}
+/* No celular os quadrantes sobem para cima do gráfico, em botões de verdade. */
+@container rol (max-width: 559px) {
+  .matriz-vista > .card { padding: var(--sp-3); }
+  .matriz-topo { flex-wrap: wrap; gap: 0 var(--sp-3); }
+  .matriz-quadro { grid-template-columns: 14px 22px minmax(0, 1fr); grid-template-rows: auto 300px 22px 18px; margin-top: var(--sp-2); }
+  .matriz-plot, .matriz-eixo-y { grid-row: 2; }
+  .matriz-eixo-x { grid-row: 4; }
+  .matriz-quads { position: static; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-2); }
+  .matriz-quad { position: relative; inset: auto; min-height: 44px; border: 1px solid var(--line-border); font-size: var(--fs-sm); letter-spacing: normal; text-transform: none; }
+  .matriz-quad[data-quadrante] { inset: auto; }
+  .matriz-quad[data-quadrante='qw']:not([aria-pressed='true']) { background: color-mix(in oklab, var(--camada-iniciativa) 11%, transparent); }
+  .matriz-quad:disabled { display: none; }
+  .matriz-baixo p { font-size: var(--fs-sm); }
+}
 
 /* Replanejar em lote: uma linha por iniciativa, marcos recuados embaixo. */
 .replanejar-mesmo { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-3); }

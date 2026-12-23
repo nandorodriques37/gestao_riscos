@@ -189,21 +189,26 @@ export function useStoredCollection<T extends Stored, P extends object>(api: Ada
     revision.current++; commit([...state.current, item]); confirm(list => [...list, item]);
     invalidarDados(api.source); return item;
   }, [api, commit, confirm]);
+  /** Tira da tela e do cache um registro que já não existe no servidor. */
+  const drop = useCallback((id: string) => {
+    revision.current++;
+    pending.current.delete(id);
+    commit(state.current.filter(r => r.id !== id)); confirm(list => list.filter(r => r.id !== id));
+    setSaveStatus(s => { const next = { ...s }; delete next[id]; return next; });
+    invalidarDados(api.source);
+  }, [api, commit, confirm]);
   const remove = useCallback(async (id: string) => {
     if (running.current.has(id)) await running.current.get(id);
     clearTimeout(timers.current.get(id)); timers.current.delete(id);
     revision.current++;
     try {
       await api.remove(id);
-      pending.current.delete(id);
-      commit(state.current.filter(r => r.id !== id)); confirm(list => list.filter(r => r.id !== id));
-      setSaveStatus(s => { const next = { ...s }; delete next[id]; return next; });
-      setError(null); invalidarDados(api.source); return true;
+      drop(id); setError(null); return true;
     } catch (err) {
       if (pending.current.has(id)) timers.current.set(id, setTimeout(() => { void flushOne(id); }, 600));
       setError(err instanceof Error ? err.message : 'Falha ao excluir.'); return false;
     }
-  }, [api, commit, confirm, flushOne]);
+  }, [api, drop, flushOne]);
   /** Lista que veio do servidor por outro caminho (restauração): na tela e no cache confirmado. */
   const commitConfirmed = useCallback((next: T[]) => { commit(next); confirm(() => next); }, [commit, confirm]);
   /**
@@ -234,6 +239,6 @@ export function useStoredCollection<T extends Stored, P extends object>(api: Ada
   }, [hasPendingWrites]);
   return {
     items, loading, error, saveStatus, hasPendingWrites, hasPendingWrite,
-    update, saveNow, add, remove, refresh, flushPending, clearError, accept, commit: commitConfirmed, discardRefused,
+    update, saveNow, add, remove, drop, refresh, flushPending, clearError, accept, commit: commitConfirmed, discardRefused,
   };
 }

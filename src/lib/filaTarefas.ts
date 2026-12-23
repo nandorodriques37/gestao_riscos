@@ -8,6 +8,7 @@
 import type { StoredTask } from '../types';
 import { normTaskStatus } from './taskCalculations';
 import { scoreTier } from './calculations';
+import { nomeCurto } from './nomes';
 
 export type Fila = 'agora' | 'proximo' | 'depois';
 
@@ -74,6 +75,19 @@ export function contagemNoAgora(
 
 export function vagasNoAgora(tarefas: readonly TarefaDaFila[], donoId: string): number {
   return Math.max(0, LIMITE_AGORA - contagemNoAgora(tarefas, donoId));
+}
+
+/** Quem passou das vagas do Agora, no quadro todo. */
+export interface AcimaDoLimite { id: string; nome: string; n: number }
+
+export function acimaDoLimite(
+  tarefas: readonly TarefaDaFila[], pessoas: readonly { id: string; nome: string }[],
+): AcimaDoLimite[] {
+  const nomes = pessoas.map(p => p.nome);
+  return pessoas
+    .map(p => ({ id: p.id, nome: nomeCurto(p.nome, nomes), n: contagemNoAgora(tarefas, p.id) }))
+    .filter(p => p.n > LIMITE_AGORA)
+    .sort((a, b) => b.n - a.n);
 }
 
 /**

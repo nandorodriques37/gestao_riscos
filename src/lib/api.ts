@@ -56,6 +56,19 @@ export async function deleteRecordApi(id: string): Promise<void> {
   }));
 }
 
+/**
+ * Apaga a linha só se ela continuar em branco. Quem confere é o banco, no
+ * próprio DELETE: a tela pode não ter visto ainda o que outra pessoa escreveu.
+ * Devolve se apagou.
+ */
+export async function deleteRecordIfBlankApi(id: string): Promise<boolean> {
+  const { apagada } = await parse<{ apagada: boolean }>(await fetch(`${BASE}/records/${encodeURIComponent(id)}?se_vazia=1`, {
+    method: 'DELETE',
+    headers: cabecalhosDeEscrita(),
+  }));
+  return apagada;
+}
+
 export async function restoreRecordsApi(): Promise<StoredRiskRecord[]> {
   return parse(await fetch(`${BASE}/restore`, { method: 'POST' }));
 }

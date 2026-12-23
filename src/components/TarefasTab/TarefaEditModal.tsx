@@ -231,7 +231,7 @@ export function TarefaEditModal({
               {criar
                 ? criadas > 0
                   ? `${criadas === 1 ? '1 tarefa criada' : `${criadas} tarefas criadas`} — escreva a próxima`
-                  : 'Rascunho — a tarefa só é criada quando você confirmar'
+                  : 'Só é criada quando você confirmar'
                 : saveStatus
                   ? SAVE_STATUS_TEXT[saveStatus]
                   : dirty ? 'Alterações não salvas' : 'Sem alterações pendentes'}
@@ -355,7 +355,7 @@ export function TarefaEditModal({
 
           <div className="modal-grid-3">
             <div>
-              <label className="modal-field-label" htmlFor="campo-tipo">Tipo</label>
+              <label className="modal-field-label" htmlFor="campo-tipo">Frente</label>
               <input id="campo-tipo" className="modal-input" list="dl-tipo" value={draft.tipo} onChange={e => setField({ tipo: e.target.value })} />
             </div>
             <div>
@@ -406,8 +406,8 @@ export function TarefaEditModal({
               {mitigacao ? 'Excluir mitigação' : 'Excluir tarefa'}
             </button>
           )}
-          <div className="modal-footer-actions" data-criar={criar || undefined}>
-            <button className="btn btn-ghost" onClick={requestClose}>Cancelar</button>
+          <div className="modal-footer-actions">
+            <button className="btn btn-ghost modal-cancelar" onClick={requestClose}>Cancelar</button>
             {criar ? (
               <>
                 <button className="btn btn-ghost" disabled={salvando} onClick={() => { void criarEOutra(); }}>
@@ -419,8 +419,8 @@ export function TarefaEditModal({
               </>
             ) : (
               <>
-                <button className="modal-btn-save" onClick={() => { void commit(); }} disabled={!dirty || salvando}>{salvando ? 'Salvando…' : 'Salvar'}</button>
-                <button className="modal-btn-done" disabled={salvando} onClick={() => { void commit().then(ok => { if (ok) onClose(); }); }}>Salvar e fechar</button>
+                <button className="modal-btn-done" onClick={() => { void commit(); }} disabled={!dirty || salvando}>{salvando ? 'Salvando…' : 'Salvar'}</button>
+                <button className="modal-btn-save" disabled={salvando} onClick={() => { void commit().then(ok => { if (ok) onClose(); }); }}>Salvar e fechar</button>
               </>
             )}
           </div>

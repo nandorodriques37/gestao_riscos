@@ -57,6 +57,7 @@ function Planilha({ onSalvar = () => Promise.resolve(true), onCriar = () => Prom
         onCriar={onCriar}
         autorId="p1"
         frentes={['Apps', 'Processos']}
+        contagem="3 de 9"
       />
     </SemAgoraContext.Provider>
   );
@@ -67,6 +68,12 @@ const celula = (r: number, col: string) => grade().querySelector<HTMLElement>(`t
 const titulos = () => [...grade().querySelectorAll('td[data-col="tarefa"] .planilha-texto')].map(e => e.textContent);
 
 describe('TarefasPlanilha', () => {
+  it('a contagem mora no pé da grade, ao lado de "+ Nova tarefa"', () => {
+    render(<Planilha />);
+    const pe = screen.getByRole('button', { name: '+ Nova tarefa' }).parentElement!;
+    expect(within(pe).getByRole('status').textContent).toBe('3 de 9');
+  });
+
   it('abre por frente e prazo, com as onze colunas', () => {
     render(<Planilha />);
     expect(titulos()).toEqual(['Alfa', 'Beta', 'Gama']);

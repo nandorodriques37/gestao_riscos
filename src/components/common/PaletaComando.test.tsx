@@ -121,3 +121,21 @@ it('o mapa de destinos exige um destino para cada tipo', () => {
   const abrir: AberturaPorTipo = semPagina;
   expect(Object.keys(abrir)).not.toContain('nota');
 });
+
+it('o atalho para uma vista fica em "Ir para", com a aba onde ela mora', () => {
+  const acao = vi.fn();
+  const onFechar = vi.fn();
+  render(
+    <PaletaComando
+      aberta onFechar={onFechar} grupos={gruposCom(false)} itens={[]} onIrPara={vi.fn()} abrir={abertura()}
+      atalhos={[{ chave: 'matriz', rotulo: 'Matriz de priorização', sub: 'Iniciativas', acao }]}
+    />,
+  );
+  fireEvent.change(screen.getByRole('combobox', { name: 'Buscar e navegar' }), { target: { value: 'priorizacao' } });
+  const opcao = screen.getByRole('option');
+  expect(opcao.textContent).toBe('Matriz de priorizaçãoIniciativas');
+  expect(screen.getByText('Ir para')).toBeTruthy();
+  fireEvent.click(opcao);
+  expect(acao).toHaveBeenCalledTimes(1);
+  expect(onFechar).toHaveBeenCalledTimes(1);
+});

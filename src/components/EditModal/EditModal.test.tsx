@@ -47,6 +47,21 @@ it('Cancelar sem alteração fecha direto, sem diálogo', async () => {
   expect(p.onClose).toHaveBeenCalledOnce();
   expect(screen.queryByRole('button', { name: 'Continuar editando' })).toBeNull();
 });
+it('plano antigo diz o que salvar faz com ele, sem citar uma tela que não existe mais', () => {
+  const aviso = () => screen.getByText(/Este plano ainda está só dentro do registro/).textContent;
+  const item = (id: string) => ({ id, descricao: `Ação ${id}`, responsavel: '', prazo: '', status: 'A fazer' as const });
+  const { unmount } = render(<EditModal {...props()} record={{ ...record, acoes: 'Conferir estoque' }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Tratamento' }));
+  expect(aviso()).toBe(
+    'Este plano ainda está só dentro do registro. Salvar grava esta ação; até lá, o risco aparece como sem tratamento.',
+  );
+  unmount();
+  render(<EditModal {...props()} record={{ ...record, acoes_itens: [item('a'), item('b')] }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Tratamento' }));
+  expect(aviso()).toBe(
+    'Este plano ainda está só dentro do registro. Salvar grava estas 2 ações uma a uma; até lá, o risco aparece como sem tratamento.',
+  );
+});
 it('vincula iniciativa existente junto com a nova ação e bloqueia duplo salvamento', async () => {
   const p = props(); let finish!: (value: RiscoSalvo | null) => void;
   p.onCommit.mockReturnValue(new Promise(resolve => { finish = resolve; }));
@@ -75,4 +90,26 @@ it('cria iniciativa somente depois de receber o ID da ação salva', async () =>
   fireEvent.change(screen.getByRole('textbox', { name: 'Ação 1' }), { target: { value: 'Nova ação' } });
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Salvar ação e criar iniciativa' })));
   expect(p.onPromoverAcao).toHaveBeenCalledWith('id-confirmado');
+});
+it('chama o registro de risco, como o resto do app, e o botão cheio é o que salva e fecha', () => {
+  render(<EditModal {...props()} />);
+  expect(screen.getByRole('dialog', { name: 'Editar risco' }).querySelector('.modal-title')?.textContent).toBe('Editar risco');
+  expect(screen.getByRole('button', { name: 'Excluir risco' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Fechar' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Salvar e fechar' }).className).toContain('modal-btn-save');
+  expect(screen.getByRole('button', { name: 'Salvar' }).className).not.toContain('modal-btn-save');
+});
+it.each([
+  ['Resumo', ['Área', 'Rotina', 'Categoria', 'Risco', 'Resposta', 'Probabilidade (0-5)', 'Impacto (0-5)',
+    'Exposição (R$)', 'Situação', 'Causa raiz']],
+  ['Tratamento', ['Responsável', 'Prazo', 'Status', 'Resultado Esperado', 'Esforço (0-5)', 'Impacto (0-5)', 'Gravidade (0-5)',
+    'Recurso', 'Responsável', 'Status', 'Observação']],
+])('em %s, o nome escrito em cima do campo é o rótulo dele', (aba, nomes) => {
+  const item = { id: 'a', descricao: 'Conferir estoque', responsavel: '', prazo: '', status: 'A fazer' as const };
+  render(<EditModal {...props()} record={{ ...record, acoes_itens: [item] }} />);
+  fireEvent.click(screen.getByRole('button', { name: aba }));
+  const campos = [...screen.getByRole('dialog').querySelectorAll<HTMLInputElement>('input, select, textarea')]
+    // A descrição da ação não tem nome escrito em cima: ela é o cartão "Ação 1".
+    .filter(c => !c.closest('[hidden]') && !c.matches('.acao-descricao'));
+  expect(campos.map(c => c.labels?.[0]?.textContent)).toEqual(nomes);
 });

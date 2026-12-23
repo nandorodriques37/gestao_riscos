@@ -1,8 +1,8 @@
 import type { ColWidths, Density } from '../types';
 
 /**
- * Preferências de UI persistidas em localStorage (larguras de coluna e seleção
- * de filtros por aba). Sobrevivem ao recarregar a página. Leitura sempre valida
+ * Preferências de UI persistidas em localStorage (larguras de coluna, vista de
+ * cada aba). Sobrevivem ao recarregar a página. Leitura sempre valida
  * o conteúdo e cai no padrão quando o storage está ausente ou corrompido.
  */
 
@@ -24,22 +24,6 @@ export function readColWidths(key: string): ColWidths {
     // storage ausente/corrompido — usa larguras padrão
   }
   return {};
-}
-
-/** Seleção múltipla de filtro salva; mantém só valores da lista permitida (ignora legados/corrompidos). */
-export function readStatusFilter<T extends string>(key: string, allowed: readonly T[]): T[] {
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw) {
-      const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return parsed.filter((v): v is T => typeof v === 'string' && (allowed as readonly string[]).includes(v));
-      }
-    }
-  } catch {
-    // storage ausente/corrompido — sem filtro (mostra todos)
-  }
-  return [];
 }
 
 /** Modo de visualização da aba Tarefas. */

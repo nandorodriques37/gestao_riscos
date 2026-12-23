@@ -5,6 +5,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}', 'api/**/*.test.ts'],
+    // O vitest esvazia todo .css importado; o contrato visual lê o texto dele.
+    css: { include: [/\.css\?raw$/] },
 
     // Cada arquivo de teste de API sobe um Postgres embarcado (pglite) no
     // `beforeAll`. Com vários arquivos em paralelo numa máquina ocupada, essa

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import App from './App';
 import { guardNavigation } from './lib/navigation';
@@ -21,6 +21,10 @@ const iniciativa = {
 };
 
 const json = (corpo: unknown) => new Response(JSON.stringify(corpo), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+// Cada teste monta o app inteiro. Com a máquina ocupada, só a primeira busca por
+// papel já passa de 1 s, que é o limite padrão da espera.
+configure({ asyncUtilTimeout: 10_000 });
 
 beforeEach(() => {
   localStorage.clear();
@@ -74,6 +78,89 @@ it('com o guard dizendo "pode sair", a paleta abre a iniciativa', async () => {
     await escolherNaPaleta('alfa', /Projeto Alfa/);
     expect(guard).toHaveBeenCalledTimes(1);
     expect(window.location.hash).toBe(`#tab=iniciativas&iniciativa=${INI}`);
+  } finally {
+    soltar();
+  }
+});
+
+it('a aba Tarefas também diz se está sincronizada', async () => {
+  window.history.replaceState(null, '', '/#tab=tarefas');
+  render(<App />);
+  expect(await screen.findByText('sincronizado')).toBeTruthy();
+});
+
+it('o nome de quem usa é pedido num diálogo do app, e o chip passa a mostrá-lo', async () => {
+  const prompt = vi.spyOn(window, 'prompt').mockReturnValue(null);
+  render(<App />);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Quem é você?' })[0]);
+  expect(prompt).not.toHaveBeenCalled();
+  const campo = screen.getByRole('textbox', { name: 'Seu nome' });
+  fireEvent.change(campo, { target: { value: 'Ana Souza' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar nome' }));
+  expect(screen.queryByRole('dialog', { name: 'Quem é você?' })).toBeNull();
+  expect(localStorage.getItem('riskMatrix.autor.v1')).toBe('Ana Souza');
+  expect(screen.getAllByRole('button', { name: /Ana Souza/ }).length).toBeGreaterThan(0);
+  prompt.mockRestore();
+});
+
+it('pela folha "Mais" do celular, o pedido de nome toma o lugar da folha', async () => {
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: /^Mais/ }));
+  const folha = screen.getByRole('dialog', { name: 'Todas as seções' });
+  fireEvent.click(within(folha).getByRole('button', { name: 'Quem é você?' }));
+  expect(screen.queryByRole('dialog', { name: 'Todas as seções' })).toBeNull();
+  expect(screen.getByRole('dialog', { name: 'Quem é você?' })).toBeTruthy();
+});
+
+/** A seção é carregada sob demanda: o botão da leitura só existe depois. */
+const leituraAberta = (nome: string) => screen.findByRole('button', { name: nome, pressed: true });
+
+it('um recorte de Riscos abre a Tabela pelo endereço também, e não só pelo botão do Painel', async () => {
+  localStorage.setItem('riskMatrix.modoRisco.v1', JSON.stringify('fila'));
+  window.history.replaceState(null, '', '/#tab=registro&recorte=risco_sem_tratamento');
+  render(<App />);
+  expect(await leituraAberta('Tabela')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Limpar recorte' })).toBeTruthy();
+
+  // Trocar para a Fila é escolha de quem usa: o recorte no endereço não a desfaz.
+  fireEvent.click(screen.getByRole('button', { name: 'Fila' }));
+  expect(await leituraAberta('Fila')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Limpar recorte' })).toBeNull();
+});
+
+it('voltar no navegador para um recorte de Riscos também abre a Tabela', async () => {
+  localStorage.setItem('riskMatrix.modoRisco.v1', JSON.stringify('fila'));
+  window.history.replaceState(null, '', '/#tab=registro');
+  render(<App />);
+  await leituraAberta('Fila');
+  act(() => {
+    window.history.replaceState(null, '', '/#tab=registro&recorte=risco_sem_tratamento');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  expect(await leituraAberta('Tabela')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Limpar recorte' })).toBeTruthy();
+});
+
+it('o endereço da antiga Priorização abre a Matriz, e trocar de vista acerta o endereço', async () => {
+  window.history.replaceState(null, '', '/#tab=priorizacao');
+  render(<App />);
+  expect(await leituraAberta('Matriz')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Lista' }));
+  expect(await leituraAberta('Lista')).toBeTruthy();
+  expect(window.location.hash).toBe('#tab=iniciativas');
+  fireEvent.click(screen.getByRole('button', { name: 'Matriz' }));
+  expect(await leituraAberta('Matriz')).toBeTruthy();
+  expect(window.location.hash).toBe('#tab=iniciativas&vista=matriz');
+});
+
+it('"priorização" na paleta leva à Matriz, perguntando antes aos guards', async () => {
+  const guard = vi.fn(() => true);
+  const soltar = guardNavigation(guard);
+  try {
+    render(<App />);
+    await escolherNaPaleta('priorização', /Matriz de priorização/);
+    expect(guard).toHaveBeenCalledTimes(1);
+    expect(await leituraAberta('Matriz')).toBeTruthy();
   } finally {
     soltar();
   }

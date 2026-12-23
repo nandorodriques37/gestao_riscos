@@ -12,7 +12,7 @@ import {
   saudeObjetivos, hojeISO,
   type AmeacasDoObjetivo, type ContagemAmeacas, type ImpactoDoObjetivo, type ProgressoObjetivo,
 } from '../../lib/portfolioMetrics';
-import { formatarData, formatarNumero } from '../../lib/portfolioLabels';
+import { formatarData } from '../../lib/portfolioLabels';
 import { OBJETIVO_BALDE } from '../../lib/portfolioUi';
 import { iniciativaAberta, ritmoDoKr, type RitmoKr } from '../../lib/planoKr';
 
@@ -24,8 +24,6 @@ export interface KrDaLinha {
   ritmo: RitmoKr;
   /** Iniciativas ABERTAS do objetivo que declaram mover este KR. */
   movem: Iniciativa[];
-  /** ' %', ' dias'… — com o espaço. */
-  sufixo: string;
 }
 
 export interface LinhaObjetivo {
@@ -46,8 +44,6 @@ export interface LinhaObjetivo {
   semMeta: boolean;
   /** Pronto para declarar atingido: a série cobriu o caminho e ainda está ativo. */
   pronto: boolean;
-  /** ' %', ' dias'… — com o espaço, pronto para colar no número. */
-  sufixo: string;
   impacto: ImpactoDoObjetivo;
   ameacas: AmeacasDoObjetivo<StoredRiskRecord>;
   /** Concluídas, na mesma régua do `entregue`. */
@@ -104,7 +100,6 @@ export function montarLinhas(e: Entrada): Map<string, LinhaObjetivo> {
       n: n + 1,
       ritmo: ritmoDoKr(kr, series.get(kr.id) ?? [], hoje),
       movem: daqui.filter(i => i.kr_id === kr.id && iniciativaAberta(i)),
-      sufixo: kr.unidade ? ` ${kr.unidade}` : '',
     }));
     const kr1 = krs[0]?.kr ?? null;
     linhas.set(o.id, {
@@ -118,7 +113,6 @@ export function montarLinhas(e: Entrada): Map<string, LinhaObjetivo> {
       semMeta: !kr1 || kr1.baseline == null || kr1.meta == null || kr1.baseline === kr1.meta,
       // Mesma régua de `saudeObjetivos`: TODOS os KRs cobriram o caminho.
       pronto: o.status === 'ativo' && krs.length > 0 && krs.every(k => k.ritmo.pct === 1),
-      sufixo: krs[0]?.sufixo ?? '',
       impacto: impactoDoObjetivo(o.id, e.iniciativas),
       ameacas: ameacasDoObjetivo(o.id, e.iniciativas, e.acoes, e.riscos),
       entregues,
@@ -179,21 +173,53 @@ export function somarTotais(linhas: LinhaObjetivo[], medicoes: Medicao[], krs: K
   };
 }
 
-/** Casas decimais seguem o próprio número: 8,4% mantém a casa, 145 dias não ganha uma. */
+/**
+ * O número do KR como foi digitado, até duas casas: arredondar a meta de 5,89
+ * para 5,9 muda a meta. De 1 milhão em diante, "15,25 mi".
+ */
 export function numeroIndicador(v: number | null): string {
-  return formatarNumero(v, v != null && !Number.isInteger(v) ? 1 : 0);
+  if (v == null) return '—';
+  const milhoes = Math.abs(v) >= 1e6;
+  const n = (milhoes ? v / 1e6 : v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  return milhoes ? `${n} mi` : n;
+}
+
+/** O número com a unidade do KR: "5,89 %", "41 dias", "R$ 15 mi". */
+export function valorDoKr(v: number | null, unidade: string): string {
+  const n = numeroIndicador(v);
+  if (v == null || !unidade) return n;
+  return unidade === 'R$' ? `R$ ${n}` : `${n} ${unidade}`;
+}
+
+/** "de 44 para 41 dias"; sem partida, "meta R$ 15 mi"; sem meta, nada. */
+export function caminhoDoKr({ baseline, meta, unidade }: Pick<Kr, 'baseline' | 'meta' | 'unidade'>): string | null {
+  if (meta == null) return null;
+  if (baseline == null) return `meta ${valorDoKr(meta, unidade)}`;
+  const partida = unidade === 'R$' ? valorDoKr(baseline, unidade) : numeroIndicador(baseline);
+  return `de ${partida} para ${valorDoKr(meta, unidade)}`;
+}
+
+const casas = (v: number | null) => (v == null ? 0 : String(v).split('.')[1]?.length ?? 0);
+
+/**
+ * Onde a trilha pedia que o KR estivesse hoje, com as casas da própria régua (e
+ * ao menos uma): entre 6,2 e 5,89, uma casa só esconderia o caminho. Null
+ * quando não há trilha ou a meta já foi batida — nada a pedir.
+ */
+export function pedidoDeHoje(
+  kr: Pick<Kr, 'baseline' | 'meta'>, ritmo: Pick<RitmoKr, 'valorEsperado' | 'pct'>,
+): number | null {
+  if (ritmo.valorEsperado == null || ritmo.pct === 1) return null;
+  return Number(ritmo.valorEsperado.toFixed(Math.min(2, Math.max(1, casas(kr.baseline), casas(kr.meta)))));
 }
 
 /** A série em uma frase, para o `aria-label` do gráfico — o traço sozinho não fala. */
-export function descreverSerie(serie: { data: string; valor: number }[], sufixo: string): string {
+export function descreverSerie(serie: { data: string; valor: number }[], unidade: string): string {
   if (serie.length === 0) return 'Nenhuma medição';
   const ultimo = serie[serie.length - 1];
-  if (serie.length === 1) {
-    return `Uma leitura: ${numeroIndicador(ultimo.valor)}${sufixo} em ${formatarData(ultimo.data)}`;
-  }
-  return `${serie.length} leituras, de ${numeroIndicador(serie[0].valor)}${sufixo} `
-    + `em ${formatarData(serie[0].data)} a ${numeroIndicador(ultimo.valor)}${sufixo} `
-    + `em ${formatarData(ultimo.data)}`;
+  const leitura = (p: { data: string; valor: number }) => `${valorDoKr(p.valor, unidade)} em ${formatarData(p.data)}`;
+  if (serie.length === 1) return `Uma leitura: ${leitura(ultimo)}`;
+  return `${serie.length} leituras, de ${leitura(serie[0])} a ${leitura(ultimo)}`;
 }
 
 export const ROTULO_TENDENCIA: Record<NonNullable<ProgressoObjetivo['tendencia']>, string> = {

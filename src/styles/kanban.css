@@ -1,12 +1,12 @@
 /* ============================================================================
    Kanban da aba Tarefas.
 
-   Anatomia do Trello: o **quadro** rola na horizontal e nunca na vertical; cada
-   coluna é uma pilha de três zonas — cabeçalho e rodapé fixos, corpo rolável no
-   meio. É o que mantém o "+ Adicionar tarefa" sempre à mão numa coluna longa.
+   O **quadro** rola na horizontal e nunca na vertical; cada coluna é um cabeçalho
+   fixo, com o "+ Nova" dentro dele, e um corpo que rola.
 
-   O card em repouso leva só hairline, como todo cartão do app (sem sombra); sobe a --elev-2 só quando de fato flutua: a cópia levantada
-   durante o arraste e o menu Mover.
+   O card em repouso leva só hairline, como todo cartão do app (sem sombra); sobe
+   a --elev-2 só quando de fato flutua: a cópia levantada durante o arraste e o
+   menu Mover.
    ========================================================================= */
 
 .kanban-board {
@@ -17,8 +17,8 @@
   align-items: flex-start;
   gap: var(--sp-4);
   overflow-x: auto;
-  /* Respiro para a sombra do card não ser cortada pelo overflow do quadro. */
-  padding-block: var(--sp-1) var(--sp-3);
+  /* O anel de foco do card da ponta não pode ser cortado pelo overflow. */
+  padding-bottom: var(--sp-1);
 }
 
 /* ---------- Coluna ---------- */
@@ -35,12 +35,10 @@
   flex-direction: column;
   /* A coluna ocupa o que sobra da viewport abaixo do quadro (o componente mede
      `--kanban-offset`), com piso de três cards para janela baixa — aí quem rola
-     é a página. Era uma janela fixa de cinco cards de 172px (984px): mais alta
-     que a tela, a rolagem da coluna e a da página brigavam. Todas as colunas
-     têm a mesma altura, para não desalinhar as vizinhas. */
+     é a página. Todas têm a mesma altura, para não desalinhar as vizinhas. */
   height: max(var(--kanban-col-h), calc(100dvh - var(--kanban-offset)));
-  background: var(--bg-sunken);
-  border: 1px solid var(--line-border);
+  background: var(--poco);
+  border: 1px solid var(--line-hairline);
   border-radius: var(--r-card);
 }
 
@@ -58,25 +56,30 @@
   border-style: dashed;
 }
 
+/* Nome, contagem colada nele e "+ Nova" na ponta. */
 .kanban-column-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2);
+  display: grid;
+  grid-template-columns: minmax(0, max-content) 1fr auto;
+  align-items: start;
+  gap: 0 var(--sp-2);
   flex: none;
   padding: var(--sp-3) var(--sp-3) var(--sp-2);
 }
 
 .kanban-column-label {
-  font-size: var(--fs-md);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
   font-weight: var(--fw-heavy);
   color: var(--ink-1);
-  /* Nome de pessoa é texto livre: sem o piso zerado, um nome longo esticaria
-     a coluna (ver "flex-basis é base, não teto" no CLAUDE.md). */
-  min-width: 0;
+  /* Nome de pessoa e de frente é texto livre: até duas linhas, e o piso zerado
+     da coluna 1 não deixa um nome longo esticar o quadro. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
 }
 
 /* Coluna "Sem dono" no quadro por responsável: elo partido, em laranja de alerta. */
@@ -84,17 +87,46 @@
   color: var(--alerta-texto);
 }
 
-/* Apoio sob o nome: atrasadas, risco crítico e vagas do Agora. Quebra para a própria
-   linha, para o nome e a contagem continuarem na primeira. */
+/* Sob o nome, em linha própria: atrasadas, risco crítico e vagas do Agora. */
 .kanban-column-sub {
-  flex-basis: 100%;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
+  grid-column: 1 / -1;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+
+.kanban-column-sub > [data-alerta] {
   color: var(--alerta-texto);
 }
 
+.kanban-column-sub > * + *::before {
+  content: '·' / '';
+  margin-inline: var(--sp-1);
+  color: var(--ink-3);
+  font-weight: var(--fw-regular);
+}
+
+/* Em linha com o texto: em caixa flexível o espaço antes do número some. */
+.kanban-column-sub .link-ini {
+  display: inline;
+}
+
+.kc-nova {
+  grid-column: 3;
+  min-height: 20px;
+}
+
+/* Duas fileiras de links: no toque cada uma cresce para o seu lado, e a de baixo
+   não cobre o "+ Nova". */
+.kanban-column-header > .kc-nova.link-ini::after {
+  bottom: 0;
+}
+
+.kanban-column-header > .kanban-column-sub .link-ini::after {
+  top: 0;
+}
+
 .kanban-column-count {
-  margin-left: auto;
+  justify-self: start;
   min-width: 22px;
   height: 20px;
   padding: 0 var(--sp-1);
@@ -141,68 +173,38 @@
   padding: var(--sp-3) var(--sp-2);
   text-align: center;
   font-size: var(--fs-xs);
-  color: var(--ink-4);
-}
-
-.kanban-column-footer {
-  flex: none;
-  padding: 0 var(--sp-2) var(--sp-2);
-}
-
-.kanban-add-btn {
-  width: 100%;
-  height: var(--control-h);
-  border-radius: var(--r-control);
-  border: 1px dashed var(--line-border);
-  background: transparent;
   color: var(--ink-3);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
-}
-
-.kanban-add-btn:hover {
-  background: var(--bg-surface);
-  border-color: var(--line-strong);
-  color: var(--ink-1);
 }
 
 /* ---------- Card ----------
-   Molde do .risk-card, mais uma faixa lateral que só aparece quando a tarefa
-   mitiga risco crítico — em qualquer agrupamento. */
+   Glifo | nome, quando, quem e a frente | ⋯. A altura é a do conteúdo. A faixa
+   lateral só aparece quando a tarefa mitiga risco crítico, em qualquer
+   agrupamento. */
 
 .kanban-card {
   position: relative;
   flex: 0 0 auto;
-  /* Sem altura mínima: o card tem a altura do conteúdo. O piso de 172px deixava
-     32 a 49px vazios em todo card. */
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  padding: var(--sp-3);
-  padding-left: calc(var(--sp-3) + 2px);
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 0 var(--sp-2);
+  align-items: start;
+  padding: 10px var(--sp-2) 10px 10px;
   background: var(--bg-surface);
-  border: 1px solid var(--line-border);
-  border-radius: var(--r-card);
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--r-lg);
   cursor: pointer;
   text-align: left;
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 
-.kanban-card::before {
+.kanban-card[data-tier='critico']::before {
   content: '';
   position: absolute;
   inset: var(--sp-2) auto var(--sp-2) 0;
   width: 2px;
   border-radius: var(--r-full);
-  background: var(--c, transparent);
+  background: var(--tier-critico);
 }
-
-.kanban-card[data-tier='baixo'] { --c: var(--tier-baixo); }
-.kanban-card[data-tier='medio'] { --c: var(--tier-medio); }
-.kanban-card[data-tier='alto'] { --c: var(--tier-alto); }
-.kanban-card[data-tier='critico'] { --c: var(--tier-critico); }
-.kanban-card[data-tier='null'] { --c: var(--tier-null); }
 
 .kanban-card:hover {
   background: var(--bg-hover);
@@ -219,91 +221,130 @@
   text-decoration: line-through;
 }
 
-/* Cópia levantada: leve rotação e sombra, o único momento em que o card flutua. */
+/* Cópia levantada: leve rotação e sombra, o único momento em que o card flutua. A
+   largura é a do card: quem a dá é a caixa que o arraste põe em volta. */
 .kanban-card-overlay {
-  /* O card dentro da coluna mede a largura dela menos as duas bordas (2px) e o
-     padding lateral do corpo (2 × --sp-2). A cópia levantada refaz a mesma conta
-     em vez de repetir o número — senão ela deixa de acompanhar o 82vw do celular. */
-  width: calc(var(--kanban-col-w) - 2px - 2 * var(--sp-2));
   cursor: grabbing;
   transform: rotate(3deg);
   box-shadow: var(--elev-2);
   border-color: var(--line-strong);
 }
 
-.kanban-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
+/* O alvo cresce em volta do glifo e do ⋯, sem empurrar o nome. O seletor é longo
+   para vencer a rede de 44px do celular (`responsive.css`): aqui o alvo é o
+   `::after`, não a caixa. */
+.kanban-card > .done-btn[data-estado][aria-pressed][aria-label] {
+  position: relative;
+  width: 22px;
+  min-width: 0;
+  height: 22px;
+  min-height: 0;
+  margin-top: -1px;
+}
+
+.kanban-card > .done-btn::after {
+  content: '';
+  position: absolute;
+  inset: min(-1px, (22px - var(--tap-min)) / 2);
+}
+
+.kanban-card .move-menu-trigger {
+  position: relative;
+  width: 28px;
+  margin-top: -2px;
+}
+
+.kanban-card .move-menu-trigger::after {
+  content: '';
+  position: absolute;
+  inset: 0 min(0px, (28px - var(--tap-min)) / 2);
+}
+
+.kc-corpo {
+  display: grid;
+  gap: 2px;
   min-width: 0;
 }
 
-/* Os dois são `nowrap` e juntos eram o maior piso de largura do card. Com a
-   coluna travada, o tipo é quem cede — o status é curto e de vocabulário
-   fechado, o tipo é texto livre do usuário. */
-.kanban-card-top .type-tag {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: block;
-  line-height: 18px;
-}
-
-.kanban-card-top .badge {
-  flex: none;
-}
-
-.kanban-card-sem-tipo {
-  font-size: var(--fs-2xs);
-  color: var(--ink-4);
-}
-
+/* O nome é o que se lê: até três linhas antes de cortar. */
 .kanban-card-title {
   min-width: 0;
   /* `-webkit-line-clamp` corta linha, não palavra: um código ou URL sem espaço
      atravessaria a borda do card. */
   overflow-wrap: anywhere;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
   line-height: 1.35;
   color: var(--ink-1);
 }
 
-/* Duas linhas mantêm a leitura do título sem fazer um único card alterar a
-   janela de cinco itens da coluna. O texto completo continua no editor. */
-.kanban-card-title .clamp-3 {
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+.kc-meta {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.kc-meta:empty,
+.kanban-card-badges:empty {
+  display: none;
+}
+
+.kc-meta > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kc-meta > * + *::before {
+  content: '·' / '';
+  margin-inline: var(--sp-1);
+  color: var(--ink-3);
+}
+
+/* A data nunca perde o "há quantos dias": antes de cortar, quebra. */
+.kc-quando {
+  white-space: normal;
+}
+
+.kc-quando[data-alerta] {
+  color: var(--alerta-texto);
+  font-weight: var(--fw-semibold);
+}
+
+/* Quem cede é a frente: o nome da pessoa fica inteiro. */
+.kc-meta > .kc-dono {
+  flex: none;
+  max-width: 100%;
+  color: var(--ink-2);
+}
+
+.kc-meta > .kc-frente {
+  font-size: var(--fs-xs);
+  line-height: 1.5;
 }
 
 .kanban-card-badges {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--sp-1) var(--sp-2);
   flex-wrap: wrap;
+  margin-top: var(--sp-1);
 }
 
-.kanban-card-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
-  padding-top: var(--sp-1);
-  border-top: 1px solid var(--line-hairline);
-  min-width: 0;
-}
+/* Tablet em pé: a coluna tem 200px. O nome ganha a quarta linha e a frente sai. */
+@media (min-width: 761px) and (max-width: 900px) {
+  .kanban-card-title .clamp-3 {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+  }
 
-.kanban-card-sem-resp {
-  font-size: var(--fs-2xs);
-  color: var(--ink-4);
-}
-
-.kanban-card-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
-  flex: none;
+  .kc-meta > .kc-dono ~ .kc-frente {
+    display: none;
+  }
 }
 
 /* ---------- Menu "Mover para" ----------
@@ -335,12 +376,12 @@
   color: var(--ink-1);
 }
 
-/* Ancorado na viewport (o componente calcula left/top/bottom): dentro do corpo
-   da coluna, que rola, um painel absoluto seria recortado pelo overflow.
+/* Preso à janela (`lugarDoMenu` calcula o lugar) e fora da lista, por portal.
+   Acima da barra de baixo do celular: quando só cabe inteiro por cima dela, cobre.
    `translateX(-100%)` alinha a borda direita do painel com a do gatilho. */
 .move-menu-panel {
   position: fixed;
-  z-index: 30;
+  z-index: 45;
   transform: translateX(-100%);
   min-width: 168px;
   display: flex;
@@ -362,7 +403,7 @@
   font-weight: var(--fw-semibold);
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--ink-4);
+  color: var(--ink-3);
   padding: var(--sp-1) var(--sp-2);
 }
 
@@ -387,12 +428,6 @@
   cursor: default;
 }
 
-/* No card a marca divide a linha com os chips — sem a margem superior que ela
-   usa dentro da célula da tabela. */
-.kanban-card-badges .anexos-badge {
-  margin-top: 0;
-}
-
 /* ============================================================================
    Vínculo com risco — tarefa livre e mitigação no mesmo quadro.
 
@@ -406,7 +441,6 @@
   align-items: center;
   gap: var(--sp-1);
   max-width: 100%;
-  margin-top: var(--sp-1);
   padding: 1px var(--sp-2) 1px var(--sp-1);
   border: 1px solid var(--line-hairline);
   border-radius: var(--r-full);
@@ -436,7 +470,7 @@
   font-weight: var(--fw-medium);
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .vinculo-chip-nome {
@@ -453,12 +487,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ink-4);
-}
-
-.kanban-card-vinculo {
-  margin-top: var(--sp-2);
-  min-width: 0;
+  color: var(--ink-3);
 }
 
 /* Prazo. O atraso mostra o TAMANHO, não só o fato: dois dias e três meses não
@@ -483,15 +512,15 @@
   font-size: var(--fs-2xs);
 }
 
-.prazo-vazio {
-  font-size: var(--fs-xs);
-  color: var(--ink-4);
+/* "vence em 2 d" ocupa o lugar do "+3d" e tem o corpo dele: com o recheio de
+   etiqueta não cabia na coluna de prazo. */
+.prazo-cell .badge {
+  padding: 0 4px;
+  border-radius: var(--r-xs);
+  font-size: var(--fs-2xs);
 }
 
-.view-toggle-count {
-  margin-left: 4px;
-  padding: 0 4px;
-  border-radius: var(--r-full);
-  background: color-mix(in oklab, var(--brand) 14%, transparent);
-  font-size: var(--fs-2xs);
+.prazo-vazio {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
 }

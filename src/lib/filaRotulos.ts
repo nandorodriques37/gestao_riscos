@@ -30,3 +30,8 @@ export function rotuloVencimento(dias: number): string {
   if (dias === 1) return 'vence amanhã';
   return `vence em ${dias} d`;
 }
+
+/** "venceu ontem" · "venceu há 5 dias". */
+export function rotuloAtraso(dias: number): string {
+  return dias === 1 ? 'venceu ontem' : `venceu há ${dias} dias`;
+}
