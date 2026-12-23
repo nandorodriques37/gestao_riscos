@@ -19,8 +19,10 @@ interface CabecalhoAbaProps<V extends string> {
   titulo: ReactNode;
   /** Uma linha, com um fato que o título ainda não disse. */
   subtitulo?: ReactNode;
-  /** No celular o subtítulo sai, salvo onde ele explica a própria aba. */
+  /** No celular o subtítulo sai, salvo onde explica a própria aba ou, na Semana, o que o título não conta. */
   subtituloNoCelular?: boolean;
+  /** De quem ou de que a vista fala (a pessoa da Semana), antes do subtítulo. */
+  controle?: ReactNode;
   vistas?: { rotulo: string; valor: V; opcoes: readonly Vista<V>[]; onMudar: (v: V) => void };
   ocasionais?: AcoesOcasionais;
   /** O verbo da aba ("+ Nova tarefa"), sempre o último à direita. */
@@ -37,7 +39,8 @@ function partesDoRotulo(rotulo: string): [string, string] {
 
 /**
  * O topo de toda aba: grupo e aba, título, subtítulo e, à direita dele, troca
- * de vista, ação ocasional e botão principal — nesta ordem, na mesma altura.
+ * de vista, ação ocasional e botão principal — nesta ordem, na mesma altura. A
+ * vista que fala de alguém traz o seletor (`controle`) antes do subtítulo.
  * Logo abaixo cabe UMA coisa: a faixa "Comece por aqui" ou o aviso do recorte.
  * No celular a ação ocasional e o botão principal sobem para a barra do topo.
  *
@@ -45,7 +48,7 @@ function partesDoRotulo(rotulo: string): [string, string] {
  * de vista aparecia em sete alturas e a faixa, em seis (4.059px em Iniciativas).
  */
 export function CabecalhoAba<V extends string>({
-  aba, titulo, subtitulo, subtituloNoCelular, vistas, ocasionais, principal, faixa,
+  aba, titulo, subtitulo, subtituloNoCelular, controle, vistas, ocasionais, principal, faixa,
 }: CabecalhoAbaProps<V>) {
   const recorte = useContext(RecorteContext);
   const temOcasional = ocasionais !== undefined && ocasionais.acoes.length > 0;
@@ -57,6 +60,7 @@ export function CabecalhoAba<V extends string>({
         <span className="page-kicker">{kickerDe(aba)}</span>
         <h1 className="page-title">{titulo}</h1>
         <div className="page-linha">
+          {controle && <div className="page-controle sem-impressao">{controle}</div>}
           <div className="page-subtitle" data-fica={subtituloNoCelular || undefined}>{subtitulo}</div>
           {(vistas || temOcasional || principal) && (
             <div className="page-acoes sem-impressao">

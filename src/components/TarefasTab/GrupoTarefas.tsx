@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import type { VagasAgora } from '../../lib/agrupamentoDono';
-import type { AcimaDoLimite } from '../../lib/filaTarefas';
+import { JANELA_VENCE_DIAS, somaDias, type AcimaDoLimite } from '../../lib/filaTarefas';
+import { formatarData } from '../../lib/portfolioLabels';
+import { hojeISO } from '../../lib/portfolioMetrics';
 import { comFalta } from '../../lib/recorteTarefas';
 import { initials } from '../../lib/taskRows';
 import type { CorFaixa } from '../common/FaixaGrupo';
@@ -73,10 +75,12 @@ function ResumoDoGrupo({ grupo, aberto, excesso, onNova }: {
   const ids = linhas.map(r => r.task.id);
   const marcado = ids.length > 0 && ids.every(i => selecao.marcadas.has(i));
   const vagas = 'agora' in grupo ? grupo.agora : null;
-  // Na semana o grupo é a seção; a pessoa é quem usa o app.
+  // Na semana o grupo é a seção, não a pessoa.
   const pessoa = 'donoId' in grupo ? grupo.donoId : id;
   const semDonoN = 'semDonoN' in grupo ? grupo.semDonoN : 0;
   const semPrazo = linhas.filter(r => comFalta(r, 'semPrazo')).length;
+  // Rotina também cai em "Mais adiante", e não tem data a prometer.
+  const comData = linhas.every(r => r.task.prazo && r.task.triagem !== 'rotina');
   const nCheckin = tipo === 'pessoa' && !semDono && checkin ? checkin.pendentes(id) : 0;
 
   return (
@@ -118,6 +122,7 @@ function ResumoDoGrupo({ grupo, aberto, excesso, onNova }: {
       {semDonoN > 0 && <span data-alerta="true"><b className="tabular">{semDonoN}</b> sem dono</span>}
       {/* Aberta, cada linha já oferece "definir prazo". */}
       {!aberto && semPrazo > 0 && id !== 'sem_prazo' && <span><b className="tabular">{semPrazo}</b> sem prazo</span>}
+      {id === 'mais_adiante' && comData && <span>depois de <span className="tabular">{formatarData(somaDias(hojeISO(), JANELA_VENCE_DIAS))}</span></span>}
       {criar?.presetDoGrupo(grupo) != null && (
         <button type="button" className="link-ini tf-nova" aria-label={`Nova tarefa em ${nome}`} onClick={onNova}>
           +<span className="rol-unidade"> Nova</span>

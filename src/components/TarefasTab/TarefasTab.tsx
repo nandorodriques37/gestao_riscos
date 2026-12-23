@@ -11,13 +11,14 @@ import { efeitoDaConclusao, textoDoEfeito } from '../../lib/efeitoConclusao';
 import { SEM_DONO, agruparPorDono, grupoDaLinha, opcoesDeDono, pessoaDoAutor } from '../../lib/agrupamentoDono';
 import { agruparListaPorFila, compararNaFaixa, compararPorFila } from '../../lib/agrupamentoFila';
 import { EscolherAgoraModal } from './EscolherAgoraModal';
-import { montarSemana, tituloDaSemana } from '../../lib/minhaSemana';
+import { apoioDaSemana, montarSemana, nomeNaSemana, pessoasDaSemana, tituloDaSemana } from '../../lib/minhaSemana';
 import { CriarEmLinhaContext, type CriarEmLinha, type PresetRapido } from './criarEmLinha';
 import type { GrupoLista } from './gruposDaLista';
 import { EscolherAgoraContext } from './escolherAgora';
 import { CheckinContext, type Checkin } from './checkin';
 import { CheckinPrazoModal } from './CheckinPrazoModal';
 import { FaixaCheckin } from './FaixaCheckin';
+import { SeletorPessoa } from './SeletorPessoa';
 import { pendentesDoCheckin, registrarCheckin, ultimoCheckin } from '../../lib/checkinPrazo';
 import { LIMITE_AGORA, acimaDoLimite, contagemNoAgora, ehFila, podeIrParaAgora, type Fila } from '../../lib/filaTarefas';
 import { SemAgoraContext } from './semAgora';
@@ -80,7 +81,7 @@ function lerVistaEscolhida(): TaskView | null {
 }
 
 const VISTAS: readonly Vista<TaskView>[] = [
-  { id: 'semana', rotulo: 'Semana', ajuda: 'Só o que é seu, do Agora ao que ainda não tem prazo' },
+  { id: 'semana', rotulo: 'Semana', ajuda: 'Uma pessoa por vez, começando por você' },
   { id: 'lista', rotulo: 'Lista', ajuda: 'Uma linha por tarefa, em grupos' },
   { id: 'kanban', rotulo: 'Quadro', ajuda: 'Quadro com colunas arrastáveis' },
   { id: 'planilha', rotulo: 'Planilha', ajuda: 'Uma linha por tarefa, todas as colunas, edição na célula' },
@@ -103,8 +104,9 @@ const VINCULO_KEY = 'riskMatrix.tasks.vinculo.v1';
  * servir aos dois.
  */
 const ORIGENS: readonly Origem[] = ['todas', 'risco', 'livres'];
-/** "Sem prazo" da Semana abre sozinha até este tamanho; maior, empurraria a semana. */
-const SEM_PRAZO_CURTO = 5;
+/** As seções fora da semana abrem sozinhas até este tamanho; maiores, a empurrariam. */
+const FORA_CURTA = 5;
+const FORA_DA_SEMANA = ['sem_prazo', 'mais_adiante'] as const;
 
 /** Quanto o "Concluída · Desfazer" fica na tela. */
 const DURACAO_AVISO = 6000;
@@ -226,8 +228,11 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   // Depois e Encerradas abrem recolhidos: um é o que ninguém prometeu para agora,
   // o outro é contexto, e juntos eram 210 linhas em volta das 20 em jogo.
   const [gruposFechados, setGruposFechados] = useSessionState<string[]>('tarefas.gruposFechados.v2', ['depois', 'encerradas']);
-  // Nulo até o primeiro clique: aí vale o tamanho da seção (`SEM_PRAZO_CURTO`).
-  const [semPrazoAberto, setSemPrazoAberto] = useSessionState<boolean | null>('tarefas.semana.semPrazo', null);
+  // Sem a chave até o primeiro clique: aí vale o tamanho da seção ao chegar (`FORA_CURTA`).
+  const [foraAbertas, setForaAbertas] = useSessionState<Partial<Record<string, boolean>>>('tarefas.semana.fora', {});
+  // Nulo = a semana de quem usa o app. Não atravessa a sessão nem a troca de
+  // vista: a Semana sempre abre em "Eu". `ordem` é a da rodada em curso.
+  const [outraPessoa, setOutraPessoa] = useState<{ id: string; ordem: string[] } | null>(null);
   // Rascunho de tarefa nova: o modal abre em branco e só cria a linha ao
   // confirmar. O "+ Nova tarefa" de uma coluna do quadro pré-preenche o que a
   // coluna significa (fila, status ou dono).
@@ -316,15 +321,27 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   const view: TaskView = vistaEscolhida === 'semana' && !autorId ? 'lista'
     : vistaEscolhida ?? (autorId ? 'semana' : 'lista');
   // Um recorte vale na Lista, no Quadro e na Planilha. A Semana só mostra o que
-  // é de quem usa o app, e o aviso mentiria sobre ela: quem abriria nela cai na
+  // é de uma pessoa, e o aviso mentiria sobre ela: quem abriria nela cai na
   // Lista (sem mexer na preferência gravada), e ir para ela solta o recorte.
   if (idsDoRecorte && view === 'semana') setVistaEscolhida('lista');
   const setView = (v: TaskView) => {
     if (v === 'semana') avisoDoRecorte?.limpar();
+    if (v !== view) setOutraPessoa(null);
     setVistaEscolhida(v);
     writePref(VIEW_KEY, v);
   };
-  const semana = useMemo(() => (autorId ? montarSemana(rows, autorId) : []), [rows, autorId]);
+  const pessoasNaSemana = useMemo(
+    () => (autorId ? pessoasDaSemana(rows, pf.portfolio.pessoas, autorId, outraPessoa?.ordem) : []),
+    [rows, pf.portfolio.pessoas, autorId, outraPessoa],
+  );
+  // Ficha mesclada ou excluída no meio da rodada: a semana volta a ser a de quem usa o app.
+  const semanaDe = pessoasNaSemana.find(p => p.id === outraPessoa?.id)?.id ?? autorId;
+  const nomeDaSemana = semanaDe === autorId ? null : nomeNaSemana(semanaDe!, pf.portfolio.pessoas);
+  const semana = useMemo(() => (semanaDe ? montarSemana(rows, semanaDe, nomeDaSemana) : []), [rows, semanaDe, nomeDaSemana]);
+  function verSemanaDe(id: string) {
+    // Em "Eu" a ordem volta a ser a do momento: ali começa a próxima rodada.
+    setOutraPessoa(id === autorId ? null : { id, ordem: pessoasNaSemana.map(p => p.id) });
+  }
   // Ficha mesclada ou excluída sai do recorte: filtrar por ela esvaziaria a
   // tela sem nada à vista que explique.
   const pessoasNoFiltro = useMemo(() => {
@@ -856,13 +873,25 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   const editingRow = editingId != null ? rows.find(r => r.task.id === editingId) ?? null : null;
   const showLoading = loading && tasks.length === 0;
 
-  const emSemana = view === 'semana' && autorId != null;
+  const emSemana = view === 'semana' && semanaDe != null;
   const semanaRows = useMemo(() => semana.flatMap(g => g.linhas), [semana]);
-  const tituloDaVista = emSemana ? tituloDaSemana(semana) : titulo;
+  const tituloDaVista = emSemana ? tituloDaSemana(semana, nomeDaSemana) : titulo;
   const apoio = useMemo(() => apoioDeTarefas(rows), [rows]);
   const contagem = `${view === 'planilha' ? linhasPlanilha.length : visibleRows.length} de ${rows.length}`;
-  const semPrazoNaTela = semPrazoAberto ?? (semana.find(g => g.id === 'sem_prazo')?.linhas.length ?? 0) <= SEM_PRAZO_CURTO;
-  const fechadosNaSemana = semPrazoNaTela ? gruposFechados : [...gruposFechados, 'sem_prazo'];
+  // O padrão é o tamanho ao chegar em cada pessoa, não o de agora: dar prazo a uma
+  // tarefa aumenta "Mais adiante", que se fecharia no meio da leitura. Enquanto o
+  // servidor não respondeu, a lista é a do cache e o padrão ainda acompanha.
+  const [foraLongas, setForaLongas] = useState<{ de: string; ids: string[] } | null>(null);
+  const longasAgora = FORA_DA_SEMANA.filter(id => (semana.find(g => g.id === id)?.linhas.length ?? 0) > FORA_CURTA);
+  const chegou = emSemana && foraLongas?.de === semanaDe;
+  if (emSemana && !loading && !chegou) setForaLongas({ de: semanaDe, ids: longasAgora });
+  const longas: string[] = chegou ? foraLongas!.ids : longasAgora;
+  const foraFechadas: string[] = FORA_DA_SEMANA.filter(id => !(foraAbertas[id] ?? !longas.includes(id)));
+  const fechadosNaSemana = [...gruposFechados, ...foraFechadas];
+  function alternarNaSemana(id: string) {
+    if ((FORA_DA_SEMANA as readonly string[]).includes(id)) setForaAbertas(f => ({ ...f, [id]: foraFechadas.includes(id) }));
+    else handleToggleGrupo(id);
+  }
   const todosFechados = grupos != null && grupos.every(g => gruposFechados.includes(g.id));
   const acoesDaLinha = {
     onOpen: handleOpenEdit, onToggleConcluida: handleToggleConcluida,
@@ -899,7 +928,11 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
           <CabecalhoAba
             aba="tarefas"
             titulo={<>{tituloDaVista.antes}{tituloDaVista.alarme && <em>{tituloDaVista.alarme}</em>}{tituloDaVista.depois}</>}
-            subtitulo={emSemana ? 'Só as suas: do Agora ao que ainda não tem prazo.' : apoio}
+            subtitulo={emSemana ? apoioDaSemana(semana) : apoio}
+            subtituloNoCelular={emSemana}
+            controle={emSemana && pessoasNaSemana.length > 1 && (
+              <SeletorPessoa pessoas={pessoasNaSemana} autorId={autorId!} valor={semanaDe} onMudar={verSemanaDe} />
+            )}
             vistas={{
               rotulo: 'Modo de visualização',
               valor: view,
@@ -920,23 +953,25 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
             principal={{ rotulo: '+ Nova tarefa', onClick: () => handleAddRow() }}
             faixa={emSemana && (
               <FaixaCheckin
-                pendentes={pendentesDoCheckin(rows, autorId)}
-                ultimo={ultimoCheckin(autorId)}
-                onAbrir={() => contextoCheckin.abrir(autorId)}
+                pendentes={pendentesDoCheckin(rows, semanaDe)}
+                ultimo={ultimoCheckin(semanaDe)}
+                com={nomeDaSemana}
+                onAbrir={() => contextoCheckin.abrir(semanaDe)}
               />
             )}
           />
 
           {dialogoConfirmacao}
 
-          {/* Semana é foco: sem a faixa da Triagem e sem filtros — só o que é de
-              quem usa o app. */}
+          {/* Semana é foco: sem a faixa da Triagem e sem filtros — só o que é da
+              pessoa. */}
           {emSemana ? (
             <div className="rol-pagina">
+              {/* A chave é a pessoa: um "+ Nova" aberto não pode criar para a seguinte. */}
               <ListaTarefas
-                rows={semanaRows} grupos={semana} por="semana" density={density} pessoas={pf.portfolio.pessoas}
+                key={semanaDe} rows={semanaRows} grupos={semana} por="semana" density={density} pessoas={pf.portfolio.pessoas}
                 fechados={fechadosNaSemana}
-                onToggleGrupo={id => (id === 'sem_prazo' ? setSemPrazoAberto(!semPrazoNaTela) : handleToggleGrupo(id))}
+                onToggleGrupo={alternarNaSemana}
                 {...acoesDaLinha}
               />
             </div>

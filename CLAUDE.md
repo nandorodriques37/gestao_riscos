@@ -347,14 +347,23 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     `::after` esticado do nome da faixa (`z-index`), senão o clique recolhia o
     grupo.
 - **Fase 3 de Tarefas, Lote B (12/2026):**
-  - **Minha semana** (`lib/minhaSemana.ts`): a vista Semana, só para quem tem
-    ficha (`pessoaDoAutor`). Cinco seções da pessoa: Agora (aparece mesmo
-    vazia), Atrasadas, Vence em 7 dias, Aguardam de você e Sem prazo — uma linha
-    numa seção só, na primeira que servir, pelas réguas da Lista (`atrasada`,
-    `sinais`). "Sem prazo" fica fora da conta do título (não é da semana) e abre
-    sozinha só até 5 linhas; sem ela, a faixa do check-in cobrava 14 e a tela
-    mostrava 6. Sem Triagem e sem filtros; título "Sua semana: N tarefas, M
-    atrasadas" (a atrasada do Agora conta). É o PADRÃO de quem tem ficha e não
+  - **Semana de uma pessoa** (`lib/minhaSemana.ts`): a vista só é oferecida a
+    quem tem ficha (`pessoaDoAutor`) e sempre abre em "Eu", mas mostra a semana
+    de QUALQUER pessoa: `SeletorPessoa` (menu e setas ‹ ›, no `controle` do
+    `CabecalhoAba`) serve ao 1:1 e à reunião. A escolha não é gravada e volta a
+    "Eu" ao trocar de vista. Ordem de `pessoasDaSemana`: eu, acima do limite do
+    Agora, atrasadas, nome; ela **congela** ao sair de "Eu", senão resolver o
+    excesso de alguém faria "próxima" pular uma pessoa. Check-in, "+ Nova" e
+    "Escolher 3" são da pessoa na tela, e a lista tem `key` por pessoa para um
+    formulário aberto não criar para a seguinte. Seis seções: Agora (aparece
+    mesmo vazia), Atrasadas, Vence em 7 dias, Aguardam de você ("de Bruno"), Sem
+    prazo e Mais adiante — **toda aberta da pessoa mora numa, e numa só**, na
+    primeira que servir, pelas réguas da Lista (`atrasada`, `sinais`). As duas
+    últimas ficam fora da conta do título, são ditas no subtítulo
+    (`apoioDaSemana`) e abrem sozinhas só até 5 linhas, contadas ao chegar em cada pessoa; sem elas a faixa do
+    check-in cobrava 14 e a tela mostrava 6. Rotina cai em Mais adiante. Sem
+    Triagem e sem filtros; título "N tarefas na sua semana, M delas atrasadas" ou
+    "Bruno: N na semana, …" (a atrasada do Agora conta). É o PADRÃO de quem tem ficha e não
     escolheu vista: por isso a chave é `riskMatrix.tasks.view.v2`, gravada só
     no clique (a v1 era gravada a cada montagem e não distinguia escolha de
     padrão).
@@ -590,7 +599,7 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
 - **Título** afirma o achado, e só o trecho em alarme vai em `<em>`. **Subtítulo**
   é UMA linha a 1280px, com um fato que o título ainda não disse; some no
   celular, salvo com `subtituloNoCelular` (Anotações e Triagem, onde explica a
-  própria aba). O botão principal é sempre "+ Novo…" ou "+ Nova…".
+  própria aba; Semana, onde diz o que o título não conta). O botão principal é sempre "+ Novo…" ou "+ Nova…".
 - **`<MenuAcoes>`** guarda o que se faz de vez em quando (CSV, backup, imprimir,
   converter): uma ação é o próprio botão, duas ou mais são menu, e no celular é
   sempre "⋯". As formas ficam no DOM e o CSS decide.

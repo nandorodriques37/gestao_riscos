@@ -378,6 +378,18 @@
   color: var(--ink-2);
 }
 
+/* De quem a vista fala. O apoio divide a linha com ele, e por isso parte de uma
+   base menor: com os 340px a troca de vista desceria a 1280px. */
+.page-controle {
+  flex: none;
+}
+
+.page-controle + .page-subtitle {
+  flex-basis: 200px;
+  padding-top: 8px;
+  font-size: var(--fs-md);
+}
+
 .page-acoes,
 .page-botoes {
   display: flex;

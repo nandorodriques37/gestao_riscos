@@ -120,7 +120,8 @@
   /* O cabeçalho no celular: o nome da aba, a gravação e os botões estão na barra
      do topo (rail.css), então aqui ficam o achado, num tamanho só em toda aba, e
      a troca de vista na largura toda. O subtítulo sai para o conteúdo começar
-     antes; fica só onde explica a própria aba (Anotações e Triagem). */
+     antes; fica só onde explica a própria aba (Anotações e Triagem) e na Semana,
+     onde conta o que o título deixou de fora. */
   .page-kicker {
     display: none;
   }
@@ -138,6 +139,24 @@
 
   .page-vistas {
     margin-top: var(--sp-3);
+  }
+
+  /* A troca de vista não sai do lugar por causa do controle: ele vem embaixo. */
+  .page-linha:has(> .page-controle) {
+    display: flex;
+    flex-flow: column nowrap;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .page-controle {
+    order: 1;
+    margin-top: var(--sp-2);
+  }
+
+  .page-controle + .page-subtitle {
+    flex-basis: auto;
+    padding: 0;
   }
 
   .page-vistas button {
