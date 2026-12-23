@@ -156,6 +156,7 @@ describe('troca de fila pela linha', () => {
     await abrir();
     // Agrupada por pessoa, a fila é um seletor na própria linha.
     agrupar('responsavel');
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir todos' }));
     const seletor = () => lista().getByRole('combobox', { name: 'Fila de: Plano de excessos' }) as HTMLSelectElement;
     fireEvent.change(seletor(), { target: { value: 'agora' } });
 
@@ -184,6 +185,7 @@ describe('fila: o que se evita e o que se desfaz', () => {
     ];
     await abrir();
     agrupar('responsavel');
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir todos' }));
     const seletor = lista().getByRole('combobox', { name: 'Fila de: Plano de excessos' });
     const agora = within(seletor).getByRole('option', { name: /Agora/ }) as HTMLOptionElement;
     expect(agora.disabled).toBe(true);
@@ -823,8 +825,38 @@ describe('criação em linha', () => {
   it('o grupo Sem dono não oferece criação', async () => {
     await abrir();
     agrupar('responsavel');
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir todos' }));
     expect(lista().getByRole('button', { name: 'Nova tarefa em João Fernando' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Nova tarefa em Sem dono' })).toBeNull();
+  });
+});
+
+describe('Lista por responsável', () => {
+  it('abre com todos recolhidos, e quem se abriu continua aberto na sessão', async () => {
+    await abrir();
+    agrupar('responsavel');
+    expect(lista().getByRole('button', { name: 'João Fernando', expanded: false })).toBeTruthy();
+    expect(naLista('Plano de excessos')).toBeNull();
+    fireEvent.click(lista().getByRole('button', { name: 'João Fernando' }));
+    expect(naLista('Plano de excessos')).toBeTruthy();
+    // Voltar à fila não herda o recolhido das pessoas.
+    agrupar('fila');
+    expect(naLista('Plano de excessos')).toBeTruthy();
+    agrupar('responsavel');
+    expect(naLista('Plano de excessos')).toBeTruthy();
+  });
+
+  it('"Ver semana" leva à semana da pessoa sem trocar a vista preferida', async () => {
+    servidor = [...servidor, tarefa({ id: 'h', tarefa: 'Do Hugo', dono_id: 'p2', prazo: diasDaqui(-2) })];
+    localStorage.setItem('riskMatrix.tasks.view.v2', '"lista"');
+    render(<Aba autor="João Fernando" />);
+    await screen.findByRole('button', nome('Plano de excessos'));
+    agrupar('responsavel');
+    fireEvent.click(lista().getByRole('button', { name: 'Ver a semana de Hugo Braga' }));
+    expect(document.querySelector('h1')!.textContent).toContain('Hugo');
+    expect(naLista('Do Hugo')).toBeTruthy();
+    expect(document.activeElement!.getAttribute('aria-label')).toBe('Semana de: Hugo Braga');
+    expect(localStorage.getItem('riskMatrix.tasks.view.v2')).toBe('"lista"');
   });
 });
 

@@ -17,8 +17,10 @@ import { colunasDaFila, compararNaFaixa } from '../../lib/agrupamentoFila';
 import { FILAS, type AcimaDoLimite } from '../../lib/filaTarefas';
 import { ATALHO_FILA, ROTULO_FILA } from '../../lib/filaRotulos';
 import { plural } from '../../lib/portfolioLabels';
+import { useSessionState } from '../../hooks/useSessionState';
 import { useSobraDaJanela } from '../../hooks/useSobraDaJanela';
-import { ExcessoDoAgora, PassouDoAgora } from './ExcessoDoAgora';
+import { ExcessoDoAgora } from './ExcessoDoAgora';
+import { FaixaDaColuna } from './FaixaDaColuna';
 import type { AoDeclararDono, AoMudarFila } from './FilaControles';
 
 interface TarefasKanbanProps {
@@ -50,6 +52,8 @@ interface TarefasKanbanProps {
   todas?: readonly EnrichedTaskRow[];
   /** Quem passou das vagas do Agora, para a coluna Agora por fila. */
   excesso?: readonly AcimaDoLimite[];
+  /** Com um recorte ligado, nenhuma faixa recolhe: esconderia o que ele achou. */
+  recortada?: boolean;
 }
 
 interface Column {
@@ -139,20 +143,31 @@ function dicaDeDrop(groupBy: KanbanGroupBy, label: string): string {
   return `Solte aqui para mover para ${label}`;
 }
 
-/** O que pede decisão na coluna, na ordem da faixa da Lista. Quem passou das vagas é link; quem cabe, só número. */
-function apoioDaColuna({ id, label, atrasadas = 0, riscoCritico = 0, vagas }: Column, excesso: readonly AcimaDoLimite[]): ReactNode {
-  const agora = vagas && `Agora ${vagas.ocupadas} de ${vagas.limite}`;
+/** O que pede decisão na coluna, na ordem da faixa da Lista. */
+function apoioDaColuna({ atrasadas = 0, riscoCritico = 0 }: Column, excesso: readonly AcimaDoLimite[]): ReactNode {
   return (
     <>
       {atrasadas > 0 && <span data-alerta="true">{plural(atrasadas, 'atrasada', 'atrasadas')}</span>}
       {riscoCritico > 0 && <span>{riscoCritico} em risco crítico</span>}
       <ExcessoDoAgora excesso={excesso} curto />
-      {vagas && (vagas.excedido
-        ? <PassouDoAgora pessoa={{ id, nome: label, n: vagas.ocupadas }}>{agora}</PassouDoAgora>
-        : <span>{agora}</span>)}
     </>
   );
 }
+
+/**
+ * A coluna de uma pessoa, dividida pela fila. O Agora aparece mesmo vazio, porque
+ * as vagas dela são a resposta; as outras faixas, só com tarefa.
+ */
+function faixasDaPessoa(col: Column) {
+  const porFila = colunasDaFila(col.rows);
+  return [
+    ...FILAS.map(f => ({ id: f as string, nome: ROTULO_FILA[f], rows: porFila[f] })),
+    { id: COLUNA_ENCERRADAS, nome: 'Encerradas', rows: porFila.encerradas },
+  ].filter(f => f.rows.length > 0 || (f.id === 'agora' && col.vagas));
+}
+
+/** Depois e Encerradas nascem recolhidas, como na Lista por fila; em "Sem dono" não, que ali tudo espera dono. */
+const nasceFechada = (col: Column, faixa: string) => !col.semDono && (faixa === 'depois' || faixa === COLUNA_ENCERRADAS);
 
 const instrucoes = {
   draggable:
@@ -163,9 +178,11 @@ const instrucoes = {
 
 export function TarefasKanban({
   rows, groupBy, onMove, onOpen, onToggleConcluida, onAdd, onDraggingChange, pessoas, opcoesDono, onStatus,
-  onFila, onDono, todas = rows, excesso = [],
+  onFila, onDono, todas = rows, excesso = [], recortada = false,
 }: TarefasKanbanProps) {
   const [draggingIdx, setDraggingIdx] = useState<number | null>(null);
+  // Só o que a pessoa trocou em relação a como a faixa nasce: `coluna:faixa`.
+  const [trocadas, setTrocadas] = useSessionState<string[]>('tarefas.quadro.faixas', []);
   const boardRef = useRef<HTMLDivElement>(null);
 
   // A coluna ocupa o que sobra da janela: o cabeçalho dela fica à vista enquanto
@@ -236,6 +253,23 @@ export function TarefasKanban({
     onDragCancel: () => 'Movimento cancelado.',
   };
 
+  const cartao = (col: Column) => (row: EnrichedTaskRow) => (
+    <KanbanCard
+      key={row.idx}
+      row={row}
+      por={groupBy}
+      currentColumnId={col.id}
+      moveOptions={moveOptions}
+      onMove={onMove}
+      onStatus={onStatus}
+      onOpen={onOpen}
+      onToggleConcluida={onToggleConcluida}
+      onFila={onFila}
+      onDono={onDono}
+      pessoas={pessoas}
+    />
+  );
+
   return (
     <DndContext
       sensors={sensors}
@@ -258,22 +292,20 @@ export function TarefasKanban({
             soLeitura={col.soLeitura}
             onAdd={() => onAdd(col.id)}
           >
-            {col.rows.map(row => (
-              <KanbanCard
-                key={row.idx}
-                row={row}
-                por={groupBy}
-                currentColumnId={col.id}
-                moveOptions={moveOptions}
-                onMove={onMove}
-                onStatus={onStatus}
-                onOpen={onOpen}
-                onToggleConcluida={onToggleConcluida}
-                onFila={onFila}
-                onDono={onDono}
-                pessoas={pessoas}
-              />
-            ))}
+            {porResponsavel ? faixasDaPessoa(col).map(f => {
+              const chave = `${col.id}:${f.id}`;
+              return (
+                <FaixaDaColuna
+                  key={f.id} nome={f.nome} n={f.rows.length}
+                  aberta={recortada || nasceFechada(col, f.id) === trocadas.includes(chave)}
+                  onAlternar={recortada || f.rows.length === 0 ? undefined : () => setTrocadas(t => (t.includes(chave) ? t.filter(c => c !== chave) : [...t, chave]))}
+                  vagas={f.id === 'agora' ? col.vagas : null}
+                  pessoa={{ id: col.id, nome: col.label }}
+                >
+                  {f.rows.map(cartao(col))}
+                </FaixaDaColuna>
+              );
+            }) : col.rows.map(cartao(col))}
           </KanbanColumn>
         ))}
       </div>

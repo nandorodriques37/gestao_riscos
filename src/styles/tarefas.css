@@ -39,6 +39,7 @@
 .tf-rol[data-por='fila'] { --rol-cols: 24px minmax(0, 1fr) 124px 156px 28px; }
 .tf-rol[data-por='responsavel'] { --rol-cols: 24px minmax(0, 1fr) 104px 124px 28px; }
 .tf-rol[data-por='semana'] { --rol-cols: 24px minmax(0, 1fr) 124px 28px; }
+.tf-rol[data-por='responsavel'] { --tf-pessoa: 160px 84px 84px 64px 212px; }
 .tf-rol .rol-linha { min-height: 56px; }
 .tf-rol :is(.rol-colunas, .rol-linha) { column-gap: var(--sp-3); }
 .tf-rol .move-menu { justify-self: end; }
@@ -128,7 +129,36 @@
 .tf-vagas { display: inline-flex; gap: 3px; }
 .tf-vagas i { width: 9px; height: 9px; border: 1.5px solid var(--ink-3); border-radius: 2px; }
 .tf-vagas i[data-cheia] { border-color: var(--brand); background: var(--brand); }
+.tf-rol .tf-agora[data-alerta] { color: var(--alerta-texto); font-weight: var(--fw-semibold); }
 .tf-agora[data-alerta] i { border-color: var(--alerta); background: var(--alerta); }
+
+.tf-excesso { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
+.tf-passou { color: var(--alerta-texto); }
+
+/* ---------- O time, por responsável ----------
+   Com largura, a faixa de cada pessoa é uma linha da mesma tabela, sob o cabeçalho
+   da lista. Sem ela, os números ganham o nome e viram texto corrido. */
+.tf-p-agora, .tf-p-acoes { display: flex; align-items: center; gap: var(--sp-1) var(--sp-3); }
+.tf-p-agora { gap: var(--sp-2); }
+.tf-p-extra { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
+.tf-rol .tf-p-num[data-zero] b { color: var(--ink-3); font-weight: var(--fw-regular); }
+.tf-p-curto, .tf-p-total { display: none; }
+@container rol (min-width: 940px) {
+  .tf-rol[data-por='responsavel'] .rol-colunas { grid-template-columns: minmax(0, 1fr) var(--tf-pessoa); }
+  .tf-rol[data-por='responsavel'] .rol-colunas > :first-child { padding-left: 66px; }
+  /* Sete pessoas cabem em 1280 × 800. */
+  .tf-rol[data-por='responsavel'] .rol-grupo { padding-top: var(--sp-2); }
+  .tf-rol[data-por='responsavel'] .faixa-grupo { flex-wrap: nowrap; padding-block: var(--sp-1); min-height: 48px; }
+  .tf-rol[data-por='responsavel'] .faixa-grupo-esq { flex: 1; }
+  .tf-rol[data-por='responsavel'] .faixa-grupo-dir { display: grid; grid-template-columns: auto var(--tf-pessoa); gap: var(--sp-3); }
+  .tf-p-num, .tf-p-total { display: block; color: var(--ink-1); font-size: var(--fs-lg); }
+  .tf-p-acoes { justify-content: flex-end; }
+  /* Só para o leitor de tela: o cabeçalho e a coluna já mostram os dois. */
+  .tf-p-rotulo, .tf-rol[data-por='responsavel'] .faixa-grupo-contagem { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container rol (max-width: 939px) {
+  .tf-rol[data-por='responsavel'] .rol-colunas, .tf-p-num[data-zero], .tf-p-agora:has(.tf-p-vazio), .tf-p-extra:empty, .tf-rol[data-por='responsavel'] .tf-vagas { display: none; }
+}
 
 /* ---------- Criar em linha (no topo do grupo e no pé da Planilha) ---------- */
 .nova-em-linha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); }
@@ -180,6 +210,20 @@
   .tf-rol .tf-nova { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; font-size: var(--fs-xl); font-weight: var(--fw-regular); }
   .tf-rol .tf-nova::after { content: none; }
   .tarefas-page[data-selecionando] .tf-excesso { display: none; }
-  /* Por pessoa a faixa já leva quatro coisas: o número basta, sem os quadradinhos. */
-  .tf-rol[data-por='responsavel'] .tf-vagas { display: none; }
+  /* O nome é o próprio link, e o verbo não cabe. */
+  .tf-passou { color: inherit; }
+  .tf-passou-verbo { display: none; }
+
+  /* O time em uma tela: por pessoa, só o que se compara e "Semana →", que leva a
+     escolher as 3 e ao check-in. */
+  .tf-rol[data-por='responsavel'] .faixa-grupo-dir { gap: 0 var(--sp-3); }
+  .tf-rol .tf-agora { gap: var(--sp-1); }
+  .tf-rol .faixa-grupo-dir:has(.tf-p-semana) :is(.tf-escolher, .tf-p-checkin, .tf-p-nova) { display: none; }
+  .tf-p-ver { display: none; }
+  .tf-p-curto { display: inline; }
+  .tf-rol .faixa-grupo-dir:has(.tf-p-semana) .tf-p-acoes { position: static; }
+  /* Ao lado do nome, não dos números: a 320px eles chegam à borda. */
+  .tf-rol .faixa-grupo:has(.tf-p-semana) .faixa-grupo-esq { padding-right: 76px; }
+  .tf-rol .tf-p-semana { position: absolute; top: 0; right: 0; height: 44px; padding: 0 var(--sp-3) var(--sp-2) var(--sp-2); }
+  .tf-rol .tf-p-semana::after { content: none; }
 }

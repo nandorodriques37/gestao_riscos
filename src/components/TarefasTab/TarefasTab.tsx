@@ -228,6 +228,9 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   // Depois e Encerradas abrem recolhidos: um é o que ninguém prometeu para agora,
   // o outro é contexto, e juntos eram 210 linhas em volta das 20 em jogo.
   const [gruposFechados, setGruposFechados] = useSessionState<string[]>('tarefas.gruposFechados.v2', ['depois', 'encerradas']);
+  // Por responsável é o contrário: todos abrem recolhidos, para o time caber numa
+  // tela, e o que se guarda é quem foi aberto.
+  const [pessoasAbertas, setPessoasAbertas] = useSessionState<string[]>('tarefas.pessoasAbertas', []);
   // Sem a chave até o primeiro clique: aí vale o tamanho da seção ao chegar (`FORA_CURTA`).
   const [foraAbertas, setForaAbertas] = useSessionState<Partial<Record<string, boolean>>>('tarefas.semana.fora', {});
   // Nulo = a semana de quem usa o app. Não atravessa a sessão nem a troca de
@@ -342,6 +345,22 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     // Em "Eu" a ordem volta a ser a do momento: ali começa a próxima rodada.
     setOutraPessoa(id === autorId ? null : { id, ordem: pessoasNaSemana.map(p => p.id) });
   }
+  /** Pela faixa da pessoa, na Lista: troca a vista sem mexer na preferida. */
+  function irParaSemanaDe(id: string) {
+    avisoDoRecorte?.limpar();
+    setVistaEscolhida('semana');
+    verSemanaDe(id);
+    chegouPelaFaixa.current = true;
+  }
+  // O botão sai da tela com a Lista: sem isto a Semana abria no meio da rolagem e
+  // o foco se perdia. No seletor, o leitor de tela ouve de quem é a semana.
+  const chegouPelaFaixa = useRef(false);
+  useEffect(() => {
+    if (view !== 'semana' || !chegouPelaFaixa.current) return;
+    chegouPelaFaixa.current = false;
+    window.scrollTo({ top: 0 });
+    document.querySelector<HTMLElement>('.semana-pessoa')?.focus({ preventScroll: true });
+  }, [view]);
   // Ficha mesclada ou excluída sai do recorte: filtrar por ela esvaziaria a
   // tela sem nada à vista que explique.
   const pessoasNoFiltro = useMemo(() => {
@@ -386,8 +405,11 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     });
   }, [rows, textoDeBusca, idsDoRecorte, buscaAdiada, tipoFilter, origem, pessoasNoFiltro]);
 
+  const listaPorPessoa = view === 'lista' && listGroupBy === 'responsavel';
   const visibleRows = useMemo(() => {
     let result = baseRows.filter(row => naPilula(row, pilula, autorId));
+    // Por responsável o cabeçalho é o das pessoas e não ordena: vale a ordem de trabalho.
+    if (listaPorPessoa) return result.slice().sort(compararPorFila);
     if (sortKey === 'fila') {
       const dir = sortDir === 'asc' ? 1 : -1;
       result = result.slice().sort((a, b) => compararPorFila(a, b) * dir);
@@ -403,7 +425,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
       });
     }
     return result;
-  }, [baseRows, pilula, autorId, sortKey, sortDir]);
+  }, [baseRows, pilula, autorId, sortKey, sortDir, listaPorPessoa]);
 
   // Recortada, a lista abre todos os grupos: recolher esconderia o que o filtro achou.
   const recortada = recorte != null || buscaAdiada.trim() !== '' || (pilula !== 'abertas' && pilula !== 'todas')
@@ -434,8 +456,13 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     return null;
   }, [listGroupBy, visibleRows, rows, pf.portfolio.pessoas, sortKey]);
 
+  const fechadosNaLista = useMemo(() => (listaPorPessoa && grupos
+    ? grupos.map(g => g.id).filter(id => !pessoasAbertas.includes(id))
+    : gruposFechados), [listaPorPessoa, grupos, pessoasAbertas, gruposFechados]);
+
   function handleToggleGrupo(id: string) {
-    setGruposFechados(prev => (prev.includes(id) ? prev.filter(g => g !== id) : [...prev, id]));
+    const gravar = listaPorPessoa ? setPessoasAbertas : setGruposFechados;
+    gravar(prev => (prev.includes(id) ? prev.filter(g => g !== id) : [...prev, id]));
   }
 
   /** Crescente, decrescente e de volta à ordem de trabalho (Agora, Próximo, Depois). */
@@ -795,8 +822,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   const idsVisiveis = useMemo(() => visibleRows.map(r => r.task.id), [visibleRows]);
   // Ordem da tela para o Shift: grupos abertos, na ordem dos grupos.
   const ordemNaTela = useMemo(() => (grupos
-    ? grupos.filter(g => recortada || !gruposFechados.includes(g.id)).flatMap(g => g.linhas.map(r => r.task.id))
-    : idsVisiveis), [grupos, recortada, gruposFechados, idsVisiveis]);
+    ? grupos.filter(g => recortada || !fechadosNaLista.includes(g.id)).flatMap(g => g.linhas.map(r => r.task.id))
+    : idsVisiveis), [grupos, recortada, fechadosNaLista, idsVisiveis]);
   const marcadasNaTela = useMemo(() => idsVisiveis.filter(id => marcadas.has(id)), [idsVisiveis, marcadas]);
 
   function alternarModoLote() {
@@ -892,7 +919,12 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
     if ((FORA_DA_SEMANA as readonly string[]).includes(id)) setForaAbertas(f => ({ ...f, [id]: foraFechadas.includes(id) }));
     else handleToggleGrupo(id);
   }
-  const todosFechados = grupos != null && grupos.every(g => gruposFechados.includes(g.id));
+  const todosFechados = grupos != null && grupos.every(g => fechadosNaLista.includes(g.id));
+  function alternarTodos() {
+    const ids = grupos!.map(g => g.id);
+    if (listaPorPessoa) setPessoasAbertas(todosFechados ? ids : []);
+    else setGruposFechados(todosFechados ? [] : ids);
+  }
   const acoesDaLinha = {
     onOpen: handleOpenEdit, onToggleConcluida: handleToggleConcluida,
     onFila: handleFila, onDono: handleDono, onPrazo: handlePrazo, onStatus: handleStatus,
@@ -994,7 +1026,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               porQuadro={groupBy} onPorQuadro={setGroupBy}
               contagem={contagem}
               recolher={emLista && grupos && !recortada
-                ? { todosFechados, onAlternar: () => setGruposFechados(todosFechados ? [] : grupos.map(g => g.id)) }
+                ? { todosFechados, onAlternar: alternarTodos }
                 : undefined}
               selecionando={selecaoAtiva} onSelecionar={alternarModoLote}
               onLimpar={limparFiltros}
@@ -1003,8 +1035,9 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               <ListaTarefas
                 rows={visibleRows} grupos={grupos} por={listGroupBy} density={density} pessoas={pf.portfolio.pessoas}
                 sortKey={sortKey} sortDir={sortDir} onSort={handleSort}
-                fechados={gruposFechados} onToggleGrupo={recortada ? undefined : handleToggleGrupo}
-                busca={buscaAdiada} excesso={excesso}
+                fechados={fechadosNaLista} onToggleGrupo={recortada ? undefined : handleToggleGrupo}
+                busca={buscaAdiada} excesso={excesso} atrasadasNoTitulo={semDonoCritico > 0 ? 0 : atrasadas}
+                verSemana={autorId ? { tem: id => pessoasNaSemana.some(p => p.id === id), abrir: irParaSemanaDe } : undefined}
                 emptyMessage={emptyMessage} emptyHint={emptyHint}
                 {...acoesDaLinha}
               />
@@ -1047,6 +1080,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               onDono={handleDono}
               todas={rows}
               excesso={excesso}
+              recortada={recortada}
             />
           ) : null}
           </>

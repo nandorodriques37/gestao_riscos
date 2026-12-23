@@ -256,14 +256,23 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   `pessoaDoAutor`), lida pela Lista, pelo Quadro e pelo filtro. **Sem dono é
   `dono_id` nulo** — a régua de `saudeTrabalho`, para o grupo bater com o "N
   sem dono" do título; linha legada só com `responsavel` em texto cai ali, e
-  não vira um segundo "Derylson". Ordem dos grupos: atrasadas, risco crítico
-  (`sinais`), nome; "Sem dono" sempre no fim, em `--coral-texto`.
+  não vira um segundo "Derylson". Ordem dos grupos: quem mais passou do
+  limite do Agora, atrasadas, risco crítico (`sinais`), nome, a mesma na Lista,
+  no Quadro e no seletor da Semana; "Sem dono" sempre no fim, em `--coral-texto`.
   - **Filtro de pessoas** (`FiltroPessoas`, no painel "Filtros"): lista vazia =
     todas; `alternarDono` faz "todas menos ela" e volta ao vazio quando todas
     ficam marcadas (por isso não há "Limpar"). A caixa SOMA e o NOME escolhe só
     aquela pessoa. Vive em `useSessionState`, não na URL. Ficha mesclada ou
     excluída sai do recorte. "Minhas" é pílula da barra: casa o autor com a
     ficha por `chaveDoNome` e some quando o autor não tem ficha.
+  - **O time em uma tela** (`FaixaPessoa`): por responsável a Lista abre com
+    todos recolhidos, e o que a sessão guarda é quem foi aberto
+    (`tarefas.pessoasAbertas`, à parte dos grupos de fila). O cabeçalho é o das
+    pessoas (Agora · Atrasadas · Sem prazo · Tarefas) e a faixa cumpre as mesmas
+    colunas, com "Escolher 3", "Check-in" e "Ver semana →", que abre a Semana da
+    pessoa sem trocar a vista gravada. Esse cabeçalho não ordena: dentro da pessoa
+    vale a ordem de trabalho. Abaixo de 940px os números viram texto; no celular a
+    faixa só leva "Semana →", de onde se escolhem as 3 e se faz o check-in.
   - **Lista agrupada** (`listGroupBy`): a faixa conta as linhas NA TELA, não as
     abertas. Sem "Carga %": `cargaPorPessoa` mede iniciativas, não tarefas.
     Agrupar é só apresentação: CSV, busca e filtros seguem `visibleRows`.
@@ -273,6 +282,9 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     passou a trocar o dono). Soltar em outra coluna passa por
     `useConfirmacao` com `perigo: false`, nomeando as duas pessoas, e grava
     `dono_id` pelo `updateTaskById` de sempre.
+    A fila divide a coluna (`FaixaDaColuna`): o Agora aparece mesmo vazio, com as
+    vagas; Depois e Encerradas nascem recolhidas, menos em "Sem dono". Com um
+    recorte ligado nenhuma faixa recolhe. A faixa não é destino de arraste.
   - **Linha da tarefa** (`ListaTarefas`, a mesma na Lista e na Semana): glifo de
     concluir · nome · Fila · Prazo · Responsável · ⋯. O que a faixa do grupo já
     diz não se repete: por fila sai a Fila, por pessoa sai o Responsável, na
@@ -292,9 +304,10 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     até o ponteiro chegar: com 41 das 50 abertas sem prazo, seria a cor mais
     forte da tela.
   - **Faixa do grupo** (`GrupoTarefas`, sobre `GrupoRecolhivel`): o botão do nome
-    recolhe e se estica sobre a faixa; à direita vem só o que pede decisão (quem
-    passou do Agora, vagas, check-in, atrasadas, risco crítico, sem prazo quando
-    fechada) e "+ Nova". Cor: sem dono e atrasadas laranja, Agora petróleo,
+    recolhe e se estica sobre a faixa; à direita vem só o que pede decisão e
+    "+ Nova". Por fila, o Agora diz quem passou ("Hugo 9 de 3 · Escolher 3") e
+    quantas estão sem prazo; Próximo, o que vence logo (`rotuloVencimentos`). As
+    atrasadas saem da faixa quando o título da aba já deu o mesmo número. Cor: sem dono e atrasadas laranja, Agora petróleo,
     Encerradas verde, o resto trabalho.
   - **Modal da tarefa (Fase 2, Lote C):** `.modal-card--tarefa`, 720px (o
     `--editor` de 1040px fica só para o risco). Ordem: vínculo, título

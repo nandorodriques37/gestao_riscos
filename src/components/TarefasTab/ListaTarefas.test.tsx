@@ -75,9 +75,9 @@ describe('Lista agrupada por responsável', () => {
     expect(faixas()[0]).toContain('1 atrasada');
   });
 
-  it('tira a coluna Responsável — a faixa já diz quem é', () => {
+  it('o cabeçalho é o das pessoas, que é o que a tela compara', () => {
     render(<Lista por="responsavel" />);
-    expect(colunas()).toEqual(['Tarefa', 'Fila', 'Prazo']);
+    expect(colunas()).toEqual(['Pessoa', 'Agora', 'Atrasadas', 'Sem prazo', 'Tarefas']);
   });
 
   it('recolher esconde só as linhas daquele grupo', () => {
@@ -88,11 +88,23 @@ describe('Lista agrupada por responsável', () => {
     expect(lista().getByRole('button', { name: /Hugo Braga/ }).getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('recolhida, a faixa diz quantas estão sem prazo; aberta, as linhas dizem', () => {
+  it('os números da pessoa são os mesmos com o grupo aberto ou recolhido', () => {
     render(<Lista por="responsavel" />);
-    expect(faixa(/João Fernando/).textContent).not.toContain('sem prazo');
+    expect(faixa(/João Fernando/).textContent).toContain('1 sem prazo');
     fireEvent.click(lista().getByRole('button', { name: /João Fernando/ }));
     expect(faixa(/João Fernando/).textContent).toContain('1 sem prazo');
+  });
+
+  it('"Dar um dono" abre o grupo Sem dono; "Ver semana" só para quem tem uma', () => {
+    const abrir = vi.fn();
+    render(<Lista por="responsavel" verSemana={{ tem: id => id === 'p2', abrir }} />);
+    fireEvent.click(lista().getByRole('button', { name: 'Ver a semana de Hugo Braga' }));
+    expect(abrir).toHaveBeenCalledWith('p2');
+    expect(lista().queryByRole('button', { name: 'Ver a semana de João Fernando' })).toBeNull();
+    fireEvent.click(lista().getByRole('button', { name: /Sem dono/, expanded: true }));
+    fireEvent.click(lista().getByRole('button', { name: 'Dar um dono →' }));
+    expect(lista().getByRole('combobox', { name: 'Declarar dono de: Ruptura CD10' })).toBeTruthy();
+    expect(document.activeElement).toBe(lista().getByRole('button', { name: /Sem dono/, expanded: true }));
   });
 
   it('com um recorte ligado a faixa é só título: recolher seria um segundo filtro', () => {
@@ -280,10 +292,28 @@ describe('Lista agrupada por fila', () => {
         <Lista por="fila" rows={rows()} excesso={excesso} />
       </EscolherAgoraContext.Provider>,
     );
-    expect(faixas()[0]).toContain('acima do limite de 3: Hugo Braga 9 · Gabriel 4');
-    expect(faixas()[1]).not.toContain('limite');
+    expect(faixas()[0]).toContain('Hugo Braga 9 de 3 · Escolher 3');
+    expect(faixas()[0]).toContain('Gabriel 4 de 3 · Escolher 3');
+    expect(faixas()[1]).not.toContain('Escolher');
     fireEvent.click(lista().getByRole('button', { name: 'Escolher as 3 tarefas do Agora de Gabriel, que tem 4' }));
     expect(escolher).toHaveBeenCalledWith('p9');
+  });
+
+  it('as atrasadas saem da faixa quando o título já deu o mesmo número', () => {
+    render(<Lista por="fila" rows={rows()} atrasadasNoTitulo={1} />);
+    expect(faixas()[1]).not.toContain('atrasada');
+    cleanup();
+    render(<Lista por="fila" rows={rows()} atrasadasNoTitulo={2} />);
+    expect(faixas()[1]).toContain('1 atrasada');
+  });
+
+  it('Próximo diz o que vence logo', () => {
+    render(<Lista por="fila" rows={linhasDe([
+      tarefa({ id: 'h', dono_id: 'p1', fila: 'proximo', prazo: '2026-11-23' }),
+      tarefa({ id: 'i', dono_id: 'p1', fila: 'proximo', prazo: '2026-11-25' }),
+      tarefa({ id: 'j', dono_id: 'p1', fila: 'proximo', prazo: '2027-01-25' }),
+    ])} />);
+    expect(faixas()[0]).toContain('1 vence hoje · 1 em 2 dias');
   });
 
   it('recolher uma faixa esconde só as linhas dela', () => {

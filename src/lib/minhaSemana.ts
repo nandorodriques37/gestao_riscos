@@ -137,8 +137,8 @@ function situacaoDe(g: GrupoDono | undefined): Pick<PessoaDaSemana, 'situacao' |
 
 /**
  * Quem dá para escolher: quem usa o app primeiro, depois todo mundo com tarefa
- * aberta, de quem tem mais a decidir para quem tem menos (acima do limite do
- * Agora, atrasadas, nome).
+ * aberta, na ordem de `agruparPorDono`: de quem tem mais a decidir para quem tem
+ * menos.
  *
  * `ordem` é a de quando a rodada de 1:1 começou e vale sobre a de agora:
  * resolver o excesso de alguém o tiraria do lugar, e "próxima pessoa" pularia
@@ -149,12 +149,8 @@ export function pessoasDaSemana(
 ): PessoaDaSemana[] {
   const grupos = agruparPorDono(rows.filter(aberta), pessoas).filter(g => !g.semDono);
   const porId = new Map(grupos.map(g => [g.id, g]));
-  const excesso = (g: GrupoDono) => (g.agora?.excedido ? g.agora.ocupadas : 0);
-  const porDecisao = [...grupos]
-    .sort((a, b) => excesso(b) - excesso(a) || b.atrasadas - a.atrasadas || a.nome.localeCompare(b.nome, 'pt-BR'))
-    .map(g => g.id);
   const nomes = new Map(pessoas.map(p => [p.id, p.nome]));
-  return [...new Set([autorId, ...ordem, ...porDecisao])]
+  return [...new Set([autorId, ...ordem, ...grupos.map(g => g.id)])]
     .filter(id => nomes.has(id))
     .map(id => ({ id, nome: nomes.get(id)!, ...situacaoDe(porId.get(id)) }));
 }

@@ -13,6 +13,7 @@ import { BotaoConcluir } from './BotaoConcluir';
 import { DefinirPrazo, type AoDefinirPrazo } from './DefinirPrazo';
 import { DeclararDono, FilaSelect, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
 import type { GrupoLista } from './gruposDaLista';
+import type { VerSemana } from './FaixaPessoa';
 import { GrupoTarefas } from './GrupoTarefas';
 import { MarcarTarefa } from './MarcarTarefa';
 import { MoveMenu, type MoveOption } from './MoveMenu';
@@ -54,6 +55,9 @@ export interface ListaTarefasProps extends AcoesDaLinha {
   /** Busca vigente, para a linha mostrar de onde veio o que casou. */
   busca?: string;
   excesso?: readonly AcimaDoLimite[];
+  atrasadasNoTitulo?: number;
+  /** Por responsável: o caminho da faixa da pessoa para a Semana dela. */
+  verSemana?: VerSemana;
   emptyMessage?: string;
   emptyHint?: string;
 }
@@ -61,7 +65,7 @@ export interface ListaTarefasProps extends AcoesDaLinha {
 /** A Lista e a Semana: uma linha por tarefa, a mesma no computador e no celular. */
 export function ListaTarefas({
   rows, grupos, por, density, sortKey = null, sortDir = 'asc', onSort, fechados, onToggleGrupo,
-  pessoas, busca = '', excesso, emptyMessage, emptyHint, ...acoes
+  pessoas, busca = '', excesso, atrasadasNoTitulo, verSemana, emptyMessage, emptyHint, ...acoes
 }: ListaTarefasProps) {
   // Identidade fixa: as linhas são memoizadas.
   const fixas: AcoesDaLinha = {
@@ -84,19 +88,27 @@ export function ListaTarefas({
       className="card rol links-curtos tf-rol" aria-label="Tarefas"
       data-por={por} data-compacta={density === 'compact' || undefined}
     >
-      <div className="rol-colunas">
-        <span />
-        <span>Tarefa</span>
-        {!semFila(por) && ordem('fila', 'Fila')}
-        {ordem('prazo', 'Prazo')}
-        {!semDono(por) && <span>Responsável</span>}
-        <span />
-      </div>
+      {/* Por responsável as colunas são as das faixas: a tela compara pessoas. */}
+      {por === 'responsavel' ? (
+        <div className="rol-colunas">
+          <span>Pessoa</span><span>Agora</span><span>Atrasadas</span><span>Sem prazo</span><span>Tarefas</span><span />
+        </div>
+      ) : (
+        <div className="rol-colunas">
+          <span />
+          <span>Tarefa</span>
+          {!semFila(por) && ordem('fila', 'Fila')}
+          {ordem('prazo', 'Prazo')}
+          {!semDono(por) && <span>Responsável</span>}
+          <span />
+        </div>
+      )}
       {grupos ? grupos.map(g => (
         <GrupoTarefas
           key={g.id} grupo={g} aberto={!onToggleGrupo || !fechados.includes(g.id)}
           onAlternar={onToggleGrupo && (() => onToggleGrupo(g.id))}
           excesso={por === 'fila' && g.id === 'agora' ? excesso : undefined}
+          atrasadasNoTitulo={atrasadasNoTitulo} verSemana={verSemana}
         >
           {g.linhas.map(linha)}
         </GrupoTarefas>

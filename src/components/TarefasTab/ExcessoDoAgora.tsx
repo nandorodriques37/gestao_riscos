@@ -16,12 +16,27 @@ export function PassouDoAgora({ pessoa, children }: { pessoa: AcimaDoLimite; chi
   );
 }
 
-/** "acima do limite de 3: Hugo Braga 9 · Gabriel 4", na faixa do Agora por fila. */
+/**
+ * Quem passou, na faixa do Agora por fila: "Hugo 9 de 3 · Escolher 3" por pessoa.
+ * `curto` é a coluna do Quadro: "acima de 3: Hugo 9 · Gabriel 4".
+ */
 export function ExcessoDoAgora({ excesso, curto = false }: { excesso: readonly AcimaDoLimite[]; curto?: boolean }) {
   if (excesso.length === 0) return null;
+  if (!curto) {
+    return (
+      <span className="tf-excesso">
+        {excesso.map(e => (
+          <PassouDoAgora key={e.id} pessoa={e}>
+            <span className="tf-passou">{e.nome} <span className="tabular">{e.n} de {LIMITE_AGORA}</span></span>
+            <span className="tf-passou-verbo"> · Escolher {LIMITE_AGORA}</span>
+          </PassouDoAgora>
+        ))}
+      </span>
+    );
+  }
   return (
-    <span className="tf-excesso">
-      acima {!curto && <span className="rol-unidade">do limite </span>}de {LIMITE_AGORA}:{' '}
+    <span>
+      acima de {LIMITE_AGORA}:{' '}
       {excesso.map((e, i) => (
         <span key={e.id}>
           {i > 0 && ' · '}

@@ -1,6 +1,6 @@
 // Texto das faixas da fila e dos sinais, em um lugar só. `filaTarefas.ts` é
 // puro e não conhece rótulo; quem escreve na tela lê daqui.
-import { FILAS, type Fila, type SinalFila } from './filaTarefas';
+import { FILAS, JANELA_VENCE_DIAS, type Fila, type SinalFila } from './filaTarefas';
 
 export const ROTULO_FILA: Record<Fila, string> = {
   agora: 'Agora',
@@ -29,6 +29,22 @@ export function rotuloVencimento(dias: number): string {
   if (dias <= 0) return 'vence hoje';
   if (dias === 1) return 'vence amanhã';
   return `vence em ${dias} d`;
+}
+
+/**
+ * O que vence logo num grupo: "1 vence hoje · 1 em 2 dias". Com três datas ou
+ * mais a lista não se lê, e fica só a conta. Recebe `venceEmDias` de cada linha.
+ */
+export function rotuloVencimentos(dias: readonly (number | null | undefined)[]): string | null {
+  const porDia = new Map<number, number>();
+  for (const d of dias) if (d != null) porDia.set(d, (porDia.get(d) ?? 0) + 1);
+  const total = [...porDia.values()].reduce((s, n) => s + n, 0);
+  if (total === 0) return null;
+  const vence = (n: number) => (n === 1 ? 'vence' : 'vencem');
+  if (porDia.size > 2) return `${total} ${vence(total)} em ${JANELA_VENCE_DIAS} dias`;
+  return [...porDia].sort((a, b) => a[0] - b[0])
+    .map(([d, n], i) => `${n} ${i === 0 ? `${vence(n)} ` : ''}${d <= 0 ? 'hoje' : d === 1 ? 'amanhã' : `em ${d} dias`}`)
+    .join(' · ');
 }
 
 /** "venceu ontem" · "venceu há 5 dias". */
