@@ -699,7 +699,7 @@ describe('Minha semana', () => {
     fireEvent.click(within(menu).getByRole('menuitemradio', { name: /^Hugo/ }));
     await tituloE('Hugo: 1 na semana');
     const faixa = screen.getByRole('note');
-    expect(faixa.textContent).toContain('faça o check-in de 1 tarefa sem prazo com Hugo.');
+    expect(faixa.textContent).toContain('faça o check-in com Hugo de 1 tarefa sem prazo fora do Depois.');
     fireEvent.click(within(faixa).getByRole('button', { name: 'Fazer o check-in' }));
     expect(await screen.findByRole('dialog', { name: 'Check-in de Hugo Braga' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Lista' }));
@@ -883,7 +883,12 @@ describe('check-in de prazo e tempo parado', () => {
   });
 
   it('na Lista por responsável, o grupo da pessoa oferece o check-in com a contagem', async () => {
-    servidor = [...servidor, tarefa({ id: 's5', tarefa: 'Sem data', dono_id: 'p2', prazo: null })];
+    servidor = [
+      ...servidor,
+      tarefa({ id: 's5', tarefa: 'Sem data', dono_id: 'p2', fila: 'proximo', prazo: null }),
+      // Depois não tem compromisso de data: não entra na conta.
+      tarefa({ id: 's6', tarefa: 'Sem data no Depois', dono_id: 'p2', fila: 'depois', prazo: null }),
+    ];
     await abrir();
     agrupar('responsavel');
     expect(lista().getByRole('button', { name: 'Check-in de prazo de Hugo Braga: 1 tarefa' })).toBeTruthy();

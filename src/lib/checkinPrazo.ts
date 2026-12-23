@@ -6,8 +6,11 @@ import { hojeISO } from './portfolioMetrics';
 
 /**
  * Check-in semanal de prazo: o roteiro por dono das tarefas que pedem uma
- * decisão sobre a data — as atrasadas e as sem prazo —, uma por vez: novo prazo,
+ * decisão sobre a data — as atrasadas e, no Agora e no Próximo, as sem prazo —, uma por vez: novo prazo,
  * ou resolver (concluir, passar para, manter).
+ *
+ * Depois ainda não tem compromisso de data: sem prazo ali não se cobra. A que já
+ * tem data e venceu entra em qualquer fila.
  *
  * Rotina fica fora: não tem prazo e nunca atrasa. Atrasadas primeiro, da que
  * venceu há mais tempo; depois as sem prazo, na ordem da faixa.
@@ -15,7 +18,7 @@ import { hojeISO } from './portfolioMetrics';
 export function pendentesDoCheckin(rows: readonly EnrichedTaskRow[], donoId: string): EnrichedTaskRow[] {
   const minhas = rows.filter(r => (
     r.task.dono_id === donoId && aberta(r) && r.task.triagem !== 'rotina'
-    && (r.atrasada || !r.task.prazo)
+    && (r.atrasada || (!r.task.prazo && r.fila !== 'depois'))
   ));
   const atrasadas = minhas.filter(r => r.atrasada)
     .sort((a, b) => (a.task.prazo! < b.task.prazo! ? -1 : a.task.prazo! > b.task.prazo! ? 1 : 0));

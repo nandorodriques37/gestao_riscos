@@ -164,7 +164,7 @@ export function CheckinPrazoModal({
   return (
     <ModalShell
       titulo={`Check-in de ${pessoa}`}
-      subtitulo={`Atrasadas e sem prazo, uma por vez. ${i + 1} de ${linhas.length}.`}
+      subtitulo={`Atrasadas, e sem prazo fora do Depois. Uma por vez: ${i + 1} de ${linhas.length}.`}
       onClose={onClose}
       busy={gravando}
       error={erro}
