@@ -6,8 +6,8 @@ import { hojeISO } from './portfolioMetrics';
 
 /**
  * Check-in semanal de prazo: o roteiro por dono das tarefas que pedem uma
- * decisão sobre a data — as atrasadas e as sem prazo —, uma por vez, com
- * quatro saídas (concluir, replanejar, passar para, manter).
+ * decisão sobre a data — as atrasadas e as sem prazo —, uma por vez: novo prazo,
+ * ou resolver (concluir, passar para, manter).
  *
  * Rotina fica fora: não tem prazo e nunca atrasa. Atrasadas primeiro, da que
  * venceu há mais tempo; depois as sem prazo, na ordem da faixa.

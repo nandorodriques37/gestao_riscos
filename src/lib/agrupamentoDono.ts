@@ -75,15 +75,18 @@ export function grupoDaLinha(row: EnrichedTaskRow): string {
   return row.task.dono_id ?? SEM_DONO;
 }
 
+const excesso = (g: GrupoDono) => (g.agora?.excedido ? g.agora.ocupadas : 0);
+
 /**
- * Ordem: mais atrasadas primeiro, depois mais mitigações de risco crítico,
- * depois nome. "Sem
- * dono" sempre por último — é um balde, não uma pessoa, e no topo esconderia
+ * Ordem: quem mais passou do limite do Agora, depois mais atrasadas, mais
+ * mitigações de risco crítico e nome. É a ordem da reunião, a mesma na Lista, no
+ * Quadro e no seletor da Semana. "Sem dono" sempre por último — é um balde, não uma pessoa, e no topo esconderia
  * quem está devendo.
  */
 function comparar(a: GrupoDono, b: GrupoDono): number {
   if (a.semDono !== b.semDono) return a.semDono ? 1 : -1;
-  return b.atrasadas - a.atrasadas
+  return excesso(b) - excesso(a)
+    || b.atrasadas - a.atrasadas
     || b.riscoCritico - a.riscoCritico
     || a.nome.localeCompare(b.nome, 'pt-BR');
 }

@@ -256,14 +256,23 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
   `pessoaDoAutor`), lida pela Lista, pelo Quadro e pelo filtro. **Sem dono é
   `dono_id` nulo** — a régua de `saudeTrabalho`, para o grupo bater com o "N
   sem dono" do título; linha legada só com `responsavel` em texto cai ali, e
-  não vira um segundo "Derylson". Ordem dos grupos: atrasadas, risco crítico
-  (`sinais`), nome; "Sem dono" sempre no fim, em `--coral-texto`.
+  não vira um segundo "Derylson". Ordem dos grupos: quem mais passou do
+  limite do Agora, atrasadas, risco crítico (`sinais`), nome, a mesma na Lista,
+  no Quadro e no seletor da Semana; "Sem dono" sempre no fim, em `--coral-texto`.
   - **Filtro de pessoas** (`FiltroPessoas`, no painel "Filtros"): lista vazia =
     todas; `alternarDono` faz "todas menos ela" e volta ao vazio quando todas
     ficam marcadas (por isso não há "Limpar"). A caixa SOMA e o NOME escolhe só
     aquela pessoa. Vive em `useSessionState`, não na URL. Ficha mesclada ou
     excluída sai do recorte. "Minhas" é pílula da barra: casa o autor com a
     ficha por `chaveDoNome` e some quando o autor não tem ficha.
+  - **O time em uma tela** (`FaixaPessoa`): por responsável a Lista abre com
+    todos recolhidos, e o que a sessão guarda é quem foi aberto
+    (`tarefas.pessoasAbertas`, à parte dos grupos de fila). O cabeçalho é o das
+    pessoas (Agora · Atrasadas · Sem prazo · Tarefas) e a faixa cumpre as mesmas
+    colunas, com "Escolher 3", "Check-in" e "Ver semana →", que abre a Semana da
+    pessoa sem trocar a vista gravada. Esse cabeçalho não ordena: dentro da pessoa
+    vale a ordem de trabalho. Abaixo de 940px os números viram texto; no celular a
+    faixa só leva "Semana →", de onde se escolhem as 3 e se faz o check-in.
   - **Lista agrupada** (`listGroupBy`): a faixa conta as linhas NA TELA, não as
     abertas. Sem "Carga %": `cargaPorPessoa` mede iniciativas, não tarefas.
     Agrupar é só apresentação: CSV, busca e filtros seguem `visibleRows`.
@@ -273,6 +282,9 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     passou a trocar o dono). Soltar em outra coluna passa por
     `useConfirmacao` com `perigo: false`, nomeando as duas pessoas, e grava
     `dono_id` pelo `updateTaskById` de sempre.
+    A fila divide a coluna (`FaixaDaColuna`): o Agora aparece mesmo vazio, com as
+    vagas; Depois e Encerradas nascem recolhidas, menos em "Sem dono". Com um
+    recorte ligado nenhuma faixa recolhe. A faixa não é destino de arraste.
   - **Linha da tarefa** (`ListaTarefas`, a mesma na Lista e na Semana): glifo de
     concluir · nome · Fila · Prazo · Responsável · ⋯. O que a faixa do grupo já
     diz não se repete: por fila sai a Fila, por pessoa sai o Responsável, na
@@ -290,11 +302,14 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     partir de hoje). Grava na hora por `gravarJa`, como fila e dono; digitando,
     só grava com ano ≥ 2000 (o Chrome entrega o ano aos pedaços). Fica quieto
     até o ponteiro chegar: com 41 das 50 abertas sem prazo, seria a cor mais
-    forte da tela.
+    forte da tela. A data que já existe também se clica e abre o mesmo campo, mas
+    ali toda tecla já é uma data inteira: só grava por "Salvar", Enter ou atalho.
+    Aberto, o campo toma a coluna vizinha. Encerrada e seleção múltipla só leem.
   - **Faixa do grupo** (`GrupoTarefas`, sobre `GrupoRecolhivel`): o botão do nome
-    recolhe e se estica sobre a faixa; à direita vem só o que pede decisão (quem
-    passou do Agora, vagas, check-in, atrasadas, risco crítico, sem prazo quando
-    fechada) e "+ Nova". Cor: sem dono e atrasadas laranja, Agora petróleo,
+    recolhe e se estica sobre a faixa; à direita vem só o que pede decisão e
+    "+ Nova". Por fila, o Agora diz quem passou ("Hugo 9 de 3 · Escolher 3") e
+    quantas estão sem prazo; Próximo, o que vence logo (`rotuloVencimentos`). As
+    atrasadas saem da faixa quando o título da aba já deu o mesmo número. Cor: sem dono e atrasadas laranja, Agora petróleo,
     Encerradas verde, o resto trabalho.
   - **Modal da tarefa (Fase 2, Lote C):** `.modal-card--tarefa`, 720px (o
     `--editor` de 1040px fica só para o risco). Ordem: vínculo, título
@@ -347,14 +362,23 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     `::after` esticado do nome da faixa (`z-index`), senão o clique recolhia o
     grupo.
 - **Fase 3 de Tarefas, Lote B (12/2026):**
-  - **Minha semana** (`lib/minhaSemana.ts`): a vista Semana, só para quem tem
-    ficha (`pessoaDoAutor`). Cinco seções da pessoa: Agora (aparece mesmo
-    vazia), Atrasadas, Vence em 7 dias, Aguardam de você e Sem prazo — uma linha
-    numa seção só, na primeira que servir, pelas réguas da Lista (`atrasada`,
-    `sinais`). "Sem prazo" fica fora da conta do título (não é da semana) e abre
-    sozinha só até 5 linhas; sem ela, a faixa do check-in cobrava 14 e a tela
-    mostrava 6. Sem Triagem e sem filtros; título "Sua semana: N tarefas, M
-    atrasadas" (a atrasada do Agora conta). É o PADRÃO de quem tem ficha e não
+  - **Semana de uma pessoa** (`lib/minhaSemana.ts`): a vista só é oferecida a
+    quem tem ficha (`pessoaDoAutor`) e sempre abre em "Eu", mas mostra a semana
+    de QUALQUER pessoa: `SeletorPessoa` (menu e setas ‹ ›, no `controle` do
+    `CabecalhoAba`) serve ao 1:1 e à reunião. A escolha não é gravada e volta a
+    "Eu" ao trocar de vista. Ordem de `pessoasDaSemana`: eu, acima do limite do
+    Agora, atrasadas, nome; ela **congela** ao sair de "Eu", senão resolver o
+    excesso de alguém faria "próxima" pular uma pessoa. Check-in, "+ Nova" e
+    "Escolher 3" são da pessoa na tela, e a lista tem `key` por pessoa para um
+    formulário aberto não criar para a seguinte. Seis seções: Agora (aparece
+    mesmo vazia), Atrasadas, Vence em 7 dias, Aguardam de você ("de Bruno"), Sem
+    prazo e Mais adiante — **toda aberta da pessoa mora numa, e numa só**, na
+    primeira que servir, pelas réguas da Lista (`atrasada`, `sinais`). As duas
+    últimas ficam fora da conta do título, são ditas no subtítulo
+    (`apoioDaSemana`) e abrem sozinhas só até 5 linhas, contadas ao chegar em cada pessoa; sem elas a faixa do
+    check-in cobrava 14 e a tela mostrava 6. Rotina cai em Mais adiante. Sem
+    Triagem e sem filtros; título "N tarefas na sua semana, M delas atrasadas" ou
+    "Bruno: N na semana, …" (a atrasada do Agora conta). É o PADRÃO de quem tem ficha e não
     escolheu vista: por isso a chave é `riskMatrix.tasks.view.v2`, gravada só
     no clique (a v1 era gravada a cada montagem e não distinguia escolha de
     padrão).
@@ -376,9 +400,14 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     sinal de `sinaisDaTarefa`: não mexe na ordem da faixa.
   - **Check-in de prazo** (`lib/checkinPrazo.ts`, `CheckinPrazoModal`): por
     dono, as atrasadas (da mais velha) e as sem prazo, fora rotina, uma por
-    vez: Concluir · +1 semana · +2 semanas (contadas de HOJE) · Passar para ·
-    Manter. Sem motivo. A lista congela ao abrir; recusa do servidor fica na
-    tarefa da vez, com a mensagem dele. Entra pela faixa da Semana
+    vez, com o contexto (frente, quem aguarda, detalhe ou observação). Novo prazo:
+    Sexta · +1 semana · +2 semanas (contadas de HOJE) · Outra data (de hoje em
+    diante). Ou resolver: Concluir · Passar para · Manter. Sem motivo, e nenhuma
+    saída é o botão cheio. "‹ Anterior" volta sem desfazer; escolher de novo
+    SUBSTITUI: os campos que a decisão anterior mexeu voltam ao que eram na
+    abertura, no mesmo PATCH (`Decisao.desfaz`), menos o que outra
+    pessoa já mudou; sem vaga no Agora, a reaberta volta em Próximo e a tela diz.
+    A lista congela ao abrir; recusa do servidor fica na tarefa da vez, com a mensagem dele. Entra pela faixa da Semana
     (`FaixaCheckin`) e pelo cabeçalho da pessoa na Lista (`CheckinContext`). O
     último check-in fica no navegador (`riskMatrix.tasks.checkin.v1`); antes de
     7 dias a faixa diz quando foi e o que sobrou, em vez de pedir de novo.
@@ -431,7 +460,7 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
 - **Modo Planilha (12/2026):** quarta vista (Semana · Lista · Quadro ·
   Planilha), a lista plana da planilha de pendências do time: Frente
   (`tipo`), Tarefa, O que precisa ser feito (`detalhes`), Prazo, Fila,
-  Responsável, Quem aguarda, Origem, Status, Observações e Risco (o
+  Status, Responsável, Quem aguarda, Origem, Observações e Risco (o
   `VinculoChip`, só leitura). Regras puras em `lib/planilhaTarefas.ts`;
   tela em `TarefasPlanilha.tsx`, sem agrupamento e sem seleção múltipla.
   - **Ordem:** sem escolha, Frente e depois Prazo; o cabeçalho cicla
@@ -454,14 +483,18 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     409); recusa marca a célula (`data-recusada-celula`) e a mensagem vai ao
     aviso fixo. `patchDaCelula` não grava o que não mudou, título vazio nem
     ano pela metade. Fila de encerrada e prazo de rotina não editam. "↗"
-    abre o modal (anexos, vínculo, excluir).
+    abre o modal (anexos, vínculo, excluir). O glifo de concluir mora na coluna
+    Tarefa, que é fixa (`BotaoConcluir`, com o "Desfazer" da Lista). Prazo vazio de
+    aberta diz "definir".
   - **Teclado:** setas, Home/End (com Ctrl, a grade), PageUp/PageDown; só a
-    célula ativa tem `tabIndex=0`, então Tab sai da grade.
+    célula ativa, e os botões dentro dela, têm `tabIndex=0`: depois deles Tab sai
+    da grade.
   - **Grade:** rola dentro de si nos dois sentidos e termina na janela, com o pé
     (criar e contagem) sempre à vista; cabeçalho e Tarefa fixos (`sticky`), texto
-    corta em três linhas com o inteiro no `title`, larguras ajustáveis em
+    corta em duas linhas (três no celular) com o inteiro no `title`, larguras ajustáveis em
     `riskMatrix.tasks.planilha.colWidths.v1`. No celular não vira cartão: a
-    Tarefa estreita a 168px e a grade rola de lado.
+    Tarefa estreita a 196px e a grade rola de lado. Até Responsável cabe a
+    1440px, e até Status a 1280px: coluna mais larga pede outra mais estreita.
   - **"+ Nova tarefa"** no pé: título, frente, prazo e dono (o autor por
     padrão), fila Depois; o título limpa e o resto fica.
 - **Agora não se oferece quando vai ser recusado:** `SemAgoraContext`
@@ -590,7 +623,7 @@ por papel, as regras de `transform`/`dvh`/`min-width: 0`.
 - **Título** afirma o achado, e só o trecho em alarme vai em `<em>`. **Subtítulo**
   é UMA linha a 1280px, com um fato que o título ainda não disse; some no
   celular, salvo com `subtituloNoCelular` (Anotações e Triagem, onde explica a
-  própria aba). O botão principal é sempre "+ Novo…" ou "+ Nova…".
+  própria aba; Semana, onde diz o que o título não conta). O botão principal é sempre "+ Novo…" ou "+ Nova…".
 - **`<MenuAcoes>`** guarda o que se faz de vez em quando (CSV, backup, imprimir,
   converter): uma ação é o próprio botão, duas ou mais são menu, e no celular é
   sempre "⋯". As formas ficam no DOM e o CSS decide.

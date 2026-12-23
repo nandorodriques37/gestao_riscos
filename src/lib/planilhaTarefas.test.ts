@@ -124,9 +124,9 @@ describe('edição na célula', () => {
 describe('CSV da planilha', () => {
   it('as onze colunas da tela, na ordem da tela', () => {
     const csv = planilhaParaCSV(linhasDaPlanilha(rows, {}, null)).split('\r\n');
-    expect(csv[0]).toBe('"Frente";"Tarefa";"O que precisa ser feito";"Prazo";"Fila";"Responsável";"Quem aguarda";"Origem";"Status";"Observações";"Risco"');
-    expect(csv[1].startsWith('"APPS";"Alfa";"";"2026-12-10";"Agora";"Kauan"')).toBe(true);
+    expect(csv[0]).toBe('"Frente";"Tarefa";"O que precisa ser feito";"Prazo";"Fila";"Status";"Responsável";"Quem aguarda";"Origem";"Observações";"Risco"');
+    expect(csv[1].startsWith('"APPS";"Alfa";"";"2026-12-10";"Agora";"A fazer";"Kauan"')).toBe(true);
     // Encerrada sai da fila: célula vazia.
-    expect(csv[4]).toContain('"Feita";"";"";"";""');
+    expect(csv[4]).toContain('"Feita";"";"";"";"Concluída";""');
   });
 });

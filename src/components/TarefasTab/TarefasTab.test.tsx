@@ -100,13 +100,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Aba({ onAbrirRisco, autor, ids }: { onAbrirRisco?: (id: string) => void; autor?: string; ids?: Set<string> | null }) {
+function Aba({ onAbrirRisco, autor, ids, pf = PF }: { pf?: UsePortfolio; onAbrirRisco?: (id: string) => void; autor?: string; ids?: Set<string> | null }) {
   const tarefas = useTasks();
   const [selecionada, setSelecionada] = useState<string | null>(null);
   return (
     <TarefasTab
       records={[RISCO_CRITICO]}
-      pf={PF}
+      pf={pf}
       tarefas={tarefas}
       selecionada={selecionada}
       onSelecionar={setSelecionada}
@@ -156,6 +156,7 @@ describe('troca de fila pela linha', () => {
     await abrir();
     // Agrupada por pessoa, a fila é um seletor na própria linha.
     agrupar('responsavel');
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir todos' }));
     const seletor = () => lista().getByRole('combobox', { name: 'Fila de: Plano de excessos' }) as HTMLSelectElement;
     fireEvent.change(seletor(), { target: { value: 'agora' } });
 
@@ -184,6 +185,7 @@ describe('fila: o que se evita e o que se desfaz', () => {
     ];
     await abrir();
     agrupar('responsavel');
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir todos' }));
     const seletor = lista().getByRole('combobox', { name: 'Fila de: Plano de excessos' });
     const agora = within(seletor).getByRole('option', { name: /Agora/ }) as HTMLOptionElement;
     expect(agora.disabled).toBe(true);
@@ -338,7 +340,7 @@ describe('recorte que chega de um atalho', () => {
     await screen.findByRole('button', nome('Mitigar ruptura'));
     fireEvent.click(screen.getByRole('button', { name: 'Semana' }));
     expect(limpar).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(titulo()).toMatch(/^Sua semana/));
+    await waitFor(() => expect(titulo()).toMatch(/sua semana/i));
   });
 });
 
@@ -630,15 +632,16 @@ describe('Minha semana', () => {
 
   it('é o padrão de quem tem ficha: só o que é dela, em seções, sem barra de recorte', async () => {
     render(<Aba autor="joao fernando" />);
-    await tituloE('Sua semana: 3 tarefas, 1 atrasada');
-    expect(document.querySelector('.page-title em')!.textContent).toBe('1 atrasada');
+    await tituloE('3 tarefas na sua semana, 1 delas atrasada');
+    expect(document.querySelector('.page-title em')!.textContent).toBe('1 delas atrasada');
     const tab = lista();
     for (const secao of ['Agora', 'Atrasadas', 'Vence em 7 dias']) {
       expect(tab.getByRole('button', { name: secao, expanded: true })).toBeTruthy();
     }
     expect(tab.queryByText('Do Hugo')).toBeNull();
-    // Próximo com prazo longe não é da semana.
-    expect(tab.queryByText('Plano de excessos')).toBeNull();
+    // Prazo longe não é da semana, mas não some: vai para o fim, fora da conta.
+    expect(within(tab.getByRole('group', { name: 'Mais adiante' })).getByText('Plano de excessos')).toBeTruthy();
+    expect(document.querySelector('.page-subtitle')!.textContent).toBe('Fora dela: 1 adiante.');
     expect(screen.queryByRole('group', { name: 'Recorte das tarefas' })).toBeNull();
     expect((screen.getByRole('button', { name: 'Semana' })).getAttribute('aria-pressed')).toBe('true');
   });
@@ -647,22 +650,93 @@ describe('Minha semana', () => {
     const semData = (n: number) => Array.from({ length: n }, (_, i) => tarefa({ id: `z${i}`, tarefa: `Sem data ${i}`, dono_id: 'p1' }));
     servidor = [...servidor, ...semData(5)];
     render(<Aba autor="João Fernando" />);
-    await tituloE('Sua semana: 3 tarefas, 1 atrasada');
-    expect(lista().getAllByRole('group').at(-1)!.getAttribute('aria-label')).toBe('Sem prazo');
+    await tituloE('3 tarefas na sua semana, 1 delas atrasada');
+    expect(lista().getAllByRole('group').map(g => g.getAttribute('aria-label')).slice(-2)).toEqual(['Sem prazo', 'Mais adiante']);
     expect(naLista('Sem data 0')).toBeTruthy();
     // Nasce sem data só o que já existe: por ali não se cria.
     expect(lista().queryByRole('button', { name: 'Nova tarefa em Sem prazo' })).toBeNull();
     cleanup();
     servidor = [...servidor, tarefa({ id: 'z5', tarefa: 'Sem data 5', dono_id: 'p1' })];
     render(<Aba autor="João Fernando" />);
-    await tituloE('Sua semana: 3 tarefas, 1 atrasada');
+    await tituloE('3 tarefas na sua semana, 1 delas atrasada');
     expect(naLista('Sem data 0')).toBeNull();
     fireEvent.click(lista().getByRole('button', { name: 'Sem prazo', expanded: false }));
     expect(naLista('Sem data 0')).toBeTruthy();
     cleanup();
     render(<Aba autor="João Fernando" />);
-    await tituloE('Sua semana: 3 tarefas, 1 atrasada');
+    await tituloE('3 tarefas na sua semana, 1 delas atrasada');
     expect(naLista('Sem data 0')).toBeTruthy();
+  });
+
+  it('a semana de outra pessoa: título, seções, check-in e criação são dela', async () => {
+    render(<Aba autor="João Fernando" />);
+    await tituloE('3 tarefas na sua semana, 1 delas atrasada');
+    servidor = servidor.map(t => (t.id === 's4' ? { ...t, prazo: null } : t));
+    fireEvent.click(screen.getByRole('button', { name: 'Nova tarefa em Agora' }));
+    expect(screen.getByRole('button', { name: 'Pessoa anterior: não há' }).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Próxima pessoa: Hugo Braga' }));
+    await tituloE('Hugo: 1 na semana');
+    expect(naLista('Do Hugo')).toBeTruthy();
+    expect(naLista('Fechar o S&OP')).toBeNull();
+    // O formulário aberto na semana anterior não passa para esta.
+    expect(lista().queryByRole('form')).toBeNull();
+    fireEvent.click(lista().getByRole('button', { name: 'Nova tarefa em Agora' }));
+    const form = lista().getByRole('form', { name: 'Nova tarefa em Agora' });
+    fireEvent.change(within(form).getByLabelText('Título da nova tarefa'), { target: { value: 'Combinado do 1:1' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Hoje' }));
+    fireEvent.submit(form);
+    await waitFor(() => expect(chamadas.find(c => c.metodo === 'POST')?.corpo).toMatchObject({ fila: 'agora', dono_id: 'p2' }));
+  });
+
+  it('o menu mostra o que há com cada pessoa, e a Semana sempre volta a abrir em "Eu"', async () => {
+    servidor = servidor.map(t => (t.id === 's4' ? { ...t, prazo: null } : t));
+    render(<Aba autor="João Fernando" />);
+    await tituloE('3 tarefas na sua semana, 1 delas atrasada');
+    fireEvent.click(screen.getByRole('button', { name: 'Semana de: Eu' }));
+    const menu = screen.getByRole('menu', { name: 'De quem é a semana' });
+    expect(within(menu).getAllByRole('menuitemradio').map(i => i.textContent)).toEqual(['Eu 1 atrasada', 'Hugo Braga 1 sem prazo']);
+    expect(document.activeElement).toBe(within(menu).getByRole('menuitemradio', { name: /^Eu/, checked: true }));
+    fireEvent.click(within(menu).getByRole('menuitemradio', { name: /^Hugo/ }));
+    await tituloE('Hugo: 1 na semana');
+    const faixa = screen.getByRole('note');
+    expect(faixa.textContent).toContain('faça o check-in de 1 tarefa sem prazo com Hugo.');
+    fireEvent.click(within(faixa).getByRole('button', { name: 'Fazer o check-in' }));
+    expect(await screen.findByRole('dialog', { name: 'Check-in de Hugo Braga' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Lista' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Semana' }));
+    await tituloE('3 tarefas na sua semana, 1 delas atrasada');
+  });
+
+  it('no meio da rodada, resolver o excesso de alguém não faz a próxima ser pulada', async () => {
+    const mais = [{ id: 'p3', nome: 'Bia Lopes', ativo: true }, { id: 'p4', nome: 'Caio Reis', ativo: true }] as unknown as Pessoa[];
+    const pf = { ...PF, portfolio: { ...PF.portfolio, pessoas: [...PESSOAS, ...mais] } } as UsePortfolio;
+    servidor = [
+      ...servidor.filter(t => t.dono_id !== 'p2'),
+      tarefa({ id: 'c1', tarefa: 'Do Caio', dono_id: 'p4', prazo: diasDaqui(-9) }),
+      tarefa({ id: 'c2', tarefa: 'Do Caio também', dono_id: 'p4', prazo: diasDaqui(-9) }),
+      tarefa({ id: 'b1', tarefa: 'Da Bia', dono_id: 'p3', prazo: diasDaqui(-1) }),
+    ];
+    render(<Aba autor="João Fernando" pf={pf} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Próxima pessoa: Caio Reis' }));
+    expect(screen.getByText('Semana de Caio Reis').getAttribute('role')).toBe('status');
+    for (const t of ['Do Caio', 'Do Caio também']) fireEvent.click(lista().getByRole('button', { name: `Concluir tarefa: ${t}` }));
+    await tituloE('A semana de Caio está livre');
+    expect(screen.getByRole('button', { name: 'Próxima pessoa: Bia Lopes' })).toBeTruthy();
+  });
+
+  it('"Mais adiante" não se fecha sozinha quando cresce durante o uso', async () => {
+    servidor = [
+      ...servidor,
+      ...Array.from({ length: 4 }, (_, i) => tarefa({ id: `m${i}`, tarefa: `Longe ${i}`, dono_id: 'p1', prazo: '2099-01-01' })),
+      tarefa({ id: 'z0', tarefa: 'Sem data', dono_id: 'p1' }),
+    ];
+    render(<Aba autor="João Fernando" />);
+    await tituloE('3 tarefas na sua semana, 1 delas atrasada');
+    expect(naLista('Longe 0')).toBeTruthy();
+    servidor = servidor.map(t => (t.id === 'z0' ? { ...t, prazo: '2099-01-01' } : t));
+    fireEvent.focus(window);
+    await waitFor(() => expect(document.querySelector('.page-subtitle')!.textContent).toBe('Fora dela: 6 adiante.'));
+    expect(naLista('Longe 0')).toBeTruthy();
   });
 
   it('sem ficha não há Semana: abre na Lista e nem oferece', async () => {
@@ -680,12 +754,12 @@ describe('Minha semana', () => {
   it('"lista" na v1 não conta como escolha: quem tem ficha abre na Semana', async () => {
     localStorage.setItem('riskMatrix.tasks.view.v1', '"lista"');
     render(<Aba autor="João Fernando" />);
-    await tituloE('Sua semana: 3 tarefas, 1 atrasada');
+    await tituloE('3 tarefas na sua semana, 1 delas atrasada');
   });
 
   it('Planilha: a escolha fica gravada e a grade abre com as tarefas', async () => {
     render(<Aba autor="João Fernando" />);
-    await tituloE('Sua semana: 3 tarefas, 1 atrasada');
+    await tituloE('3 tarefas na sua semana, 1 delas atrasada');
     fireEvent.click(screen.getByRole('button', { name: 'Planilha' }));
     expect(localStorage.getItem('riskMatrix.tasks.view.v2')).toBe('"planilha"');
     const grade = await screen.findByRole('grid', { name: 'Tarefas em planilha' });
@@ -696,7 +770,7 @@ describe('Minha semana', () => {
 
   it('quem escolhe Lista fica na Lista', async () => {
     render(<Aba autor="João Fernando" />);
-    await tituloE('Sua semana: 3 tarefas, 1 atrasada');
+    await tituloE('3 tarefas na sua semana, 1 delas atrasada');
     fireEvent.click(screen.getByRole('button', { name: 'Lista' }));
     expect(localStorage.getItem('riskMatrix.tasks.view.v2')).toBe('"lista"');
     cleanup();
@@ -708,7 +782,7 @@ describe('Minha semana', () => {
   it('cria no Agora da semana com o dono e a fila da seção', async () => {
     servidor = servidor.filter(t => t.id !== 's1');
     render(<Aba autor="João Fernando" />);
-    await waitFor(() => expect(titulo()).toMatch(/^Sua semana/));
+    await waitFor(() => expect(titulo()).toMatch(/sua semana/i));
     fireEvent.click(lista().getByRole('button', { name: 'Nova tarefa em Agora' }));
     const form = lista().getByRole('form', { name: 'Nova tarefa em Agora' });
     fireEvent.change(within(form).getByLabelText('Título da nova tarefa'), { target: { value: 'Ligar para o fornecedor' } });
@@ -751,8 +825,38 @@ describe('criação em linha', () => {
   it('o grupo Sem dono não oferece criação', async () => {
     await abrir();
     agrupar('responsavel');
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir todos' }));
     expect(lista().getByRole('button', { name: 'Nova tarefa em João Fernando' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Nova tarefa em Sem dono' })).toBeNull();
+  });
+});
+
+describe('Lista por responsável', () => {
+  it('abre com todos recolhidos, e quem se abriu continua aberto na sessão', async () => {
+    await abrir();
+    agrupar('responsavel');
+    expect(lista().getByRole('button', { name: 'João Fernando', expanded: false })).toBeTruthy();
+    expect(naLista('Plano de excessos')).toBeNull();
+    fireEvent.click(lista().getByRole('button', { name: 'João Fernando' }));
+    expect(naLista('Plano de excessos')).toBeTruthy();
+    // Voltar à fila não herda o recolhido das pessoas.
+    agrupar('fila');
+    expect(naLista('Plano de excessos')).toBeTruthy();
+    agrupar('responsavel');
+    expect(naLista('Plano de excessos')).toBeTruthy();
+  });
+
+  it('"Ver semana" leva à semana da pessoa sem trocar a vista preferida', async () => {
+    servidor = [...servidor, tarefa({ id: 'h', tarefa: 'Do Hugo', dono_id: 'p2', prazo: diasDaqui(-2) })];
+    localStorage.setItem('riskMatrix.tasks.view.v2', '"lista"');
+    render(<Aba autor="João Fernando" />);
+    await screen.findByRole('button', nome('Plano de excessos'));
+    agrupar('responsavel');
+    fireEvent.click(lista().getByRole('button', { name: 'Ver a semana de Hugo Braga' }));
+    expect(document.querySelector('h1')!.textContent).toContain('Hugo');
+    expect(naLista('Do Hugo')).toBeTruthy();
+    expect(document.activeElement!.getAttribute('aria-label')).toBe('Semana de: Hugo Braga');
+    expect(localStorage.getItem('riskMatrix.tasks.view.v2')).toBe('"lista"');
   });
 });
 

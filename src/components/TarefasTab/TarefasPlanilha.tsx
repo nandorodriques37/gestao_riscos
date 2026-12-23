@@ -12,6 +12,7 @@ import { readColWidths, writePref } from '../../lib/uiPrefs';
 import { useEstreito } from '../../hooks/useEstreito';
 import { useSobraDaJanela } from '../../hooks/useSobraDaJanela';
 import { EmptyState } from '../common/EmptyState';
+import { BotaoConcluir } from './BotaoConcluir';
 import { PrazoCell } from './PrazoCell';
 import { VinculoChip } from './VinculoChip';
 import { useSemAgora } from './semAgora';
@@ -20,7 +21,7 @@ import { NovaLinhaPlanilha, type CriarNaPlanilha } from './NovaLinhaPlanilha';
 
 const LARGURAS_KEY = 'riskMatrix.tasks.planilha.colWidths.v1';
 const LARGURA_MIN = 72;
-const TAREFA_ESTREITA = 168;
+const TAREFA_ESTREITA = 196;
 
 export type SalvarCelula = (id: string, patch: Partial<Task>) => Promise<boolean>;
 
@@ -36,6 +37,8 @@ interface TarefasPlanilhaProps {
   pessoas: readonly Pessoa[];
   onSalvar: SalvarCelula;
   onAbrir: (idx: number) => void;
+  /** Conclui ou reabre, com o mesmo "Desfazer" da Lista. */
+  onConcluir: (idx: number) => void;
   onCriar: CriarNaPlanilha;
   autorId: string | null;
   frentes: string[];
@@ -69,7 +72,7 @@ function startResize(e: React.MouseEvent, id: string, inicio: number, mudar: (id
  * (`gravarJa`: versão, 409, recusa do Agora) — a célula recusada fica marcada.
  */
 export function TarefasPlanilha({
-  linhas, base, filtros, onFiltros, ordem, onOrdem, pessoas, onSalvar, onAbrir, onCriar, autorId, frentes,
+  linhas, base, filtros, onFiltros, ordem, onOrdem, pessoas, onSalvar, onAbrir, onConcluir, onCriar, autorId, frentes,
   contagem, emptyMessage, emptyHint,
 }: TarefasPlanilhaProps) {
   const [larguras, setLarguras] = useState(() => readColWidths(LARGURAS_KEY));
@@ -275,7 +278,11 @@ export function TarefasPlanilha({
                           onFim={(fim, valor) => terminar(row, col.id, fim, valor)}
                         />
                       ) : (
-                        <Conteudo row={row} col={col.id} pendente={salvando.get(chave)} onAbrir={onAbrir} />
+                        <Conteudo
+                          row={row} col={col.id} pendente={salvando.get(chave)} ativa={ehAtiva} onAbrir={onAbrir}
+                          // Em "Abertas" a linha sai da tela: o foco fica na grade.
+                          onConcluir={idx => { onConcluir(idx); irPara(ri, ci); }}
+                        />
                       )}
                     </td>
                   );
@@ -291,27 +298,33 @@ export function TarefasPlanilha({
       {vazia && emptyMessage && <EmptyState message={emptyMessage} hint={emptyHint} />}
       <div className="planilha-pe links-curtos" ref={peRef}>
         <NovaLinhaPlanilha pessoas={pessoas} autorId={autorId} frentes={frentes} onCriar={onCriar} />
+        <span className="planilha-ao-lado">Ao lado: Quem aguarda, Origem, Observações e Risco</span>
         <span className="tabular" role="status">{contagem}</span>
       </div>
     </div>
   );
 }
 
-function Conteudo({ row, col, pendente, onAbrir }: {
+function Conteudo({ row, col, pendente, ativa, onAbrir, onConcluir }: {
   row: EnrichedTaskRow;
   col: ColunaPlanilha;
   /** Valor a caminho do servidor: a célula já mostra o que se escreveu. */
   pendente?: string;
+  /** Os botões de dentro só entram no Tab com a célula ativa. */
+  ativa: boolean;
   onAbrir: (idx: number) => void;
+  onConcluir: (idx: number) => void;
 }) {
   const texto = pendente ?? textoDaCelula(row, col);
   switch (col) {
     case 'tarefa':
       return (
         <div className="planilha-tarefa">
+          <BotaoConcluir row={row} onToggle={onConcluir} tabIndex={ativa ? 0 : -1} />
           <span className="planilha-texto" title={texto}>{texto || <span className="planilha-vazio">Sem título</span>}</span>
           <button
             type="button"
+            tabIndex={ativa ? 0 : -1}
             className="planilha-abrir"
             aria-label={`Abrir detalhes: ${row.task.tarefa || 'tarefa sem título'}`}
             title="Abrir detalhes (anexos, vínculo, excluir)"
@@ -323,7 +336,7 @@ function Conteudo({ row, col, pendente, onAbrir }: {
       );
     case 'prazo':
       if (pendente != null) return <span className="tabular">{pendente ? pendente.split('-').reverse().join('/') : '—'}</span>;
-      return <PrazoCell prazo={row.task.prazo} atrasada={row.atrasada} rotina={row.vinculo?.rotina ?? row.task.triagem === 'rotina'} venceEm={row.venceEmDias} />;
+      return <PrazoCell prazo={row.task.prazo} atrasada={row.atrasada} rotina={row.vinculo?.rotina ?? row.task.triagem === 'rotina'} encerrada={encerrada(row)} venceEm={row.venceEmDias} />;
     case 'fila':
       if (encerrada(row)) return <span className="planilha-vazio" title="Encerrada — fora da fila">—</span>;
       return <span className="tf-fila" data-fila={row.fila}>{ROTULO_FILA[row.fila]}</span>;

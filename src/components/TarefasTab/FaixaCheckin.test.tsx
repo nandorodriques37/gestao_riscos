@@ -13,7 +13,7 @@ describe('faixa do check-in', () => {
   it('diz o que há para decidir e o botão abre o check-in', () => {
     const abrir = vi.fn();
     render(<FaixaCheckin pendentes={[linha(true), linha(false)]} ultimo={null} hoje="2026-12-22" onAbrir={abrir} />);
-    expect(frase()).toBe('Comece por aqui: faça o check-in de 1 tarefa atrasada e 1 sem prazo. É concluir, adiar ou passar para alguém.');
+    expect(frase()).toBe('Comece por aqui: faça o check-in de 1 tarefa atrasada e 1 sem prazo.');
     fireEvent.click(screen.getByRole('button', { name: 'Fazer o check-in' }));
     expect(abrir).toHaveBeenCalledTimes(1);
   });

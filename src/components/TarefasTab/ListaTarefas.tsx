@@ -13,6 +13,7 @@ import { BotaoConcluir } from './BotaoConcluir';
 import { DefinirPrazo, type AoDefinirPrazo } from './DefinirPrazo';
 import { DeclararDono, FilaSelect, SinaisChips, type AoDeclararDono, type AoMudarFila } from './FilaControles';
 import type { GrupoLista } from './gruposDaLista';
+import type { VerSemana } from './FaixaPessoa';
 import { GrupoTarefas } from './GrupoTarefas';
 import { MarcarTarefa } from './MarcarTarefa';
 import { MoveMenu, type MoveOption } from './MoveMenu';
@@ -54,6 +55,9 @@ export interface ListaTarefasProps extends AcoesDaLinha {
   /** Busca vigente, para a linha mostrar de onde veio o que casou. */
   busca?: string;
   excesso?: readonly AcimaDoLimite[];
+  atrasadasNoTitulo?: number;
+  /** Por responsável: o caminho da faixa da pessoa para a Semana dela. */
+  verSemana?: VerSemana;
   emptyMessage?: string;
   emptyHint?: string;
 }
@@ -61,7 +65,7 @@ export interface ListaTarefasProps extends AcoesDaLinha {
 /** A Lista e a Semana: uma linha por tarefa, a mesma no computador e no celular. */
 export function ListaTarefas({
   rows, grupos, por, density, sortKey = null, sortDir = 'asc', onSort, fechados, onToggleGrupo,
-  pessoas, busca = '', excesso, emptyMessage, emptyHint, ...acoes
+  pessoas, busca = '', excesso, atrasadasNoTitulo, verSemana, emptyMessage, emptyHint, ...acoes
 }: ListaTarefasProps) {
   // Identidade fixa: as linhas são memoizadas.
   const fixas: AcoesDaLinha = {
@@ -74,7 +78,7 @@ export function ListaTarefas({
   };
   if (rows.length === 0 && emptyMessage) return <EmptyState message={emptyMessage} hint={emptyHint} />;
 
-  const linha = (row: EnrichedTaskRow) => <Linha key={row.idx} row={row} por={por} pessoas={pessoas} busca={busca} {...fixas} />;
+  const linha = (row: EnrichedTaskRow) => <Linha key={row.task.id} row={row} por={por} pessoas={pessoas} busca={busca} {...fixas} />;
   const ordem = (coluna: NonNullable<TaskSortKey>, rotulo: string) => (
     <span>{onSort ? <Ordenar coluna={coluna} rotulo={rotulo} sortKey={sortKey} sortDir={sortDir} onSort={onSort} /> : rotulo}</span>
   );
@@ -84,19 +88,27 @@ export function ListaTarefas({
       className="card rol links-curtos tf-rol" aria-label="Tarefas"
       data-por={por} data-compacta={density === 'compact' || undefined}
     >
-      <div className="rol-colunas">
-        <span />
-        <span>Tarefa</span>
-        {!semFila(por) && ordem('fila', 'Fila')}
-        {ordem('prazo', 'Prazo')}
-        {!semDono(por) && <span>Responsável</span>}
-        <span />
-      </div>
+      {/* Por responsável as colunas são as das faixas: a tela compara pessoas. */}
+      {por === 'responsavel' ? (
+        <div className="rol-colunas">
+          <span>Pessoa</span><span>Agora</span><span>Atrasadas</span><span>Sem prazo</span><span>Tarefas</span><span />
+        </div>
+      ) : (
+        <div className="rol-colunas">
+          <span />
+          <span>Tarefa</span>
+          {!semFila(por) && ordem('fila', 'Fila')}
+          {ordem('prazo', 'Prazo')}
+          {!semDono(por) && <span>Responsável</span>}
+          <span />
+        </div>
+      )}
       {grupos ? grupos.map(g => (
         <GrupoTarefas
           key={g.id} grupo={g} aberto={!onToggleGrupo || !fechados.includes(g.id)}
           onAlternar={onToggleGrupo && (() => onToggleGrupo(g.id))}
           excesso={por === 'fila' && g.id === 'agora' ? excesso : undefined}
+          atrasadasNoTitulo={atrasadasNoTitulo} verSemana={verSemana}
         >
           {g.linhas.map(linha)}
         </GrupoTarefas>
@@ -176,7 +188,7 @@ const Linha = memo(function Linha({
       </div>
       <div className="tf-meta">
         {!semFila(por) && <div className="tf-fila" data-fila={encerrada ? undefined : row.fila}><FilaSelect row={row} onFila={onFila} /></div>}
-        <div className="tf-prazo"><Prazo row={row} titulo={titulo} encerrada={encerrada} onPrazo={onPrazo} /></div>
+        <div className="tf-prazo"><Prazo row={row} titulo={titulo} encerrada={encerrada} selecionando={selecao.ativa} onPrazo={onPrazo} /></div>
         {!semDono(por) && (
           t.dono_id || encerrada
             ? <div className="tf-dono"><span title={dono}>{dono || '—'}</span></div>
@@ -233,15 +245,20 @@ function Apoio({ row, por, busca, encerrada }: { row: EnrichedTaskRow; por: PorL
   );
 }
 
-/** A data e, embaixo, há quanto venceu ou quanto falta; sem data, onde defini-la. */
-function Prazo({ row, titulo, encerrada, onPrazo }: { row: EnrichedTaskRow; titulo: string; encerrada: boolean; onPrazo: AoDefinirPrazo }) {
+/** A data, que se clica para mudar, e embaixo há quanto venceu ou quanto falta. */
+function Prazo({ row, titulo, encerrada, selecionando, onPrazo }: {
+  row: EnrichedTaskRow; titulo: string; encerrada: boolean; selecionando: boolean; onPrazo: AoDefinirPrazo;
+}) {
   const { task: { prazo }, idx, vinculo, atrasada, venceEmDias } = row;
   if (vinculo?.rotina) return <span className="tf-quieto" title="Controle contínuo, sem prazo">contínuo</span>;
-  if (!prazo) return encerrada ? <span className="tf-quieto">—</span> : <DefinirPrazo idx={idx} titulo={titulo} onPrazo={onPrazo} />;
+  if (!prazo && encerrada) return <span className="tf-quieto">—</span>;
   return (
     <>
-      <span className="tabular">{formatarData(prazo)}</span>
-      {atrasada && <small data-alerta="true">{rotuloAtraso(diasDeAtraso(prazo))}</small>}
+      {/* Selecionando, o clique na data marca a linha, como no resto dela. */}
+      {prazo && (encerrada || selecionando)
+        ? <span className="tabular">{formatarData(prazo)}</span>
+        : <DefinirPrazo idx={idx} titulo={titulo} prazo={prazo} versao={row.task.version} onPrazo={onPrazo} />}
+      {prazo && atrasada && <small data-alerta="true">{rotuloAtraso(diasDeAtraso(prazo))}</small>}
       {!atrasada && venceEmDias != null && <small className="tf-vence">{rotuloVencimento(venceEmDias)}</small>}
     </>
   );

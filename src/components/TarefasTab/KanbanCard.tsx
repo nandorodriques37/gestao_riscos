@@ -40,6 +40,8 @@ export function KanbanCardFace({
   const titulo = t.tarefa || 'sem título';
   const semAgora = useSemAgora(row);
   const porPessoa = por === 'responsavel';
+  // Por pessoa a coluna é dividida pela fila: os dois já dizem em que fila está.
+  const dizFila = por !== 'fila' && !porPessoa;
 
   return (
     <>
@@ -49,13 +51,13 @@ export function KanbanCardFace({
         <div className="kc-meta">
           <Quando row={row} />
           {por !== 'status' && normSt !== 'A fazer' && normSt !== 'Concluída' && <span className="kc-dono">{normSt}</span>}
-          {por === 'fila' && parado && <span title={`Está ${parado.texto} sem mudar de fila`}>há {parado.dias} dias</span>}
+          {!dizFila && parado && <span title={`Está ${parado.texto} sem mudar de fila`}>há {parado.dias} dias</span>}
         </div>
         <div className="kc-meta">
           {t.dono_id || encerrada
             ? !porPessoa && dono && <span className="kc-dono" title={dono}>{dono}</span>
             : <DeclararDono row={row} pessoas={pessoas} onDono={onDono} />}
-          {por !== 'fila' && !encerrada && <span className="kc-dono">{parado ? parado.texto : ROTULO_FILA[row.fila]}</span>}
+          {dizFila && !encerrada && <span className="kc-dono">{parado ? parado.texto : ROTULO_FILA[row.fila]}</span>}
           {por !== 'frente' && t.tipo && <span className="kc-frente" title={t.tipo}>{t.tipo}</span>}
         </div>
         <div className="kanban-card-badges">

@@ -36,7 +36,7 @@ export function estaAberta(t: Pick<StoredTask, 'status'>): boolean {
   return s !== 'Concluída' && s !== 'Cancelada';
 }
 
-function somaDias(iso: string, dias: number): string {
+export function somaDias(iso: string, dias: number): string {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + dias);
   return d.toISOString().slice(0, 10);

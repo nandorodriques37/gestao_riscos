@@ -99,6 +99,14 @@ describe('agruparPorDono', () => {
     expect(grupos.map(g => g.nome)).toEqual(['Hugo Braga', 'João Fernando', 'Derylson', 'Sem dono']);
   });
 
+  it('acima do limite do Agora vem antes de atrasadas', () => {
+    const grupos = agruparPorDono(linhas([
+      tarefa({ id: 'h', dono_id: 'p2', prazo: '2026-01-01' }),
+      ...['a', 'b', 'c', 'd'].map(id => tarefa({ id, dono_id: 'p4', fila: 'agora' })),
+    ]), PESSOAS);
+    expect(grupos.map(g => g.nome)).toEqual(['Derylson', 'Hugo Braga']);
+  });
+
   it('"Sem dono" é dono_id nulo — a mesma conta do título da aba', () => {
     const tasks = [
       tarefa({ id: 'a', dono_id: null, responsavel: 'Derylson' }),

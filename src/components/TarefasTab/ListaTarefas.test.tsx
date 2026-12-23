@@ -75,9 +75,9 @@ describe('Lista agrupada por responsável', () => {
     expect(faixas()[0]).toContain('1 atrasada');
   });
 
-  it('tira a coluna Responsável — a faixa já diz quem é', () => {
+  it('o cabeçalho é o das pessoas, que é o que a tela compara', () => {
     render(<Lista por="responsavel" />);
-    expect(colunas()).toEqual(['Tarefa', 'Fila', 'Prazo']);
+    expect(colunas()).toEqual(['Pessoa', 'Agora', 'Atrasadas', 'Sem prazo', 'Tarefas']);
   });
 
   it('recolher esconde só as linhas daquele grupo', () => {
@@ -88,11 +88,23 @@ describe('Lista agrupada por responsável', () => {
     expect(lista().getByRole('button', { name: /Hugo Braga/ }).getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('recolhida, a faixa diz quantas estão sem prazo; aberta, as linhas dizem', () => {
+  it('os números da pessoa são os mesmos com o grupo aberto ou recolhido', () => {
     render(<Lista por="responsavel" />);
-    expect(faixa(/João Fernando/).textContent).not.toContain('sem prazo');
+    expect(faixa(/João Fernando/).textContent).toContain('1 sem prazo');
     fireEvent.click(lista().getByRole('button', { name: /João Fernando/ }));
     expect(faixa(/João Fernando/).textContent).toContain('1 sem prazo');
+  });
+
+  it('"Dar um dono" abre o grupo Sem dono; "Ver semana" só para quem tem uma', () => {
+    const abrir = vi.fn();
+    render(<Lista por="responsavel" verSemana={{ tem: id => id === 'p2', abrir }} />);
+    fireEvent.click(lista().getByRole('button', { name: 'Ver a semana de Hugo Braga' }));
+    expect(abrir).toHaveBeenCalledWith('p2');
+    expect(lista().queryByRole('button', { name: 'Ver a semana de João Fernando' })).toBeNull();
+    fireEvent.click(lista().getByRole('button', { name: /Sem dono/, expanded: true }));
+    fireEvent.click(lista().getByRole('button', { name: 'Dar um dono →' }));
+    expect(lista().getByRole('combobox', { name: 'Declarar dono de: Ruptura CD10' })).toBeTruthy();
+    expect(document.activeElement).toBe(lista().getByRole('button', { name: /Sem dono/, expanded: true }));
   });
 
   it('com um recorte ligado a faixa é só título: recolher seria um segundo filtro', () => {
@@ -280,10 +292,28 @@ describe('Lista agrupada por fila', () => {
         <Lista por="fila" rows={rows()} excesso={excesso} />
       </EscolherAgoraContext.Provider>,
     );
-    expect(faixas()[0]).toContain('acima do limite de 3: Hugo Braga 9 · Gabriel 4');
-    expect(faixas()[1]).not.toContain('limite');
+    expect(faixas()[0]).toContain('Hugo Braga 9 de 3 · Escolher 3');
+    expect(faixas()[0]).toContain('Gabriel 4 de 3 · Escolher 3');
+    expect(faixas()[1]).not.toContain('Escolher');
     fireEvent.click(lista().getByRole('button', { name: 'Escolher as 3 tarefas do Agora de Gabriel, que tem 4' }));
     expect(escolher).toHaveBeenCalledWith('p9');
+  });
+
+  it('as atrasadas saem da faixa quando o título já deu o mesmo número', () => {
+    render(<Lista por="fila" rows={rows()} atrasadasNoTitulo={1} />);
+    expect(faixas()[1]).not.toContain('atrasada');
+    cleanup();
+    render(<Lista por="fila" rows={rows()} atrasadasNoTitulo={2} />);
+    expect(faixas()[1]).toContain('1 atrasada');
+  });
+
+  it('Próximo diz o que vence logo', () => {
+    render(<Lista por="fila" rows={linhasDe([
+      tarefa({ id: 'h', dono_id: 'p1', fila: 'proximo', prazo: '2026-11-23' }),
+      tarefa({ id: 'i', dono_id: 'p1', fila: 'proximo', prazo: '2026-11-25' }),
+      tarefa({ id: 'j', dono_id: 'p1', fila: 'proximo', prazo: '2027-01-25' }),
+    ])} />);
+    expect(faixas()[0]).toContain('1 vence hoje · 1 em 2 dias');
   });
 
   it('recolher uma faixa esconde só as linhas dela', () => {
@@ -430,7 +460,7 @@ describe('criar pela faixa do grupo', () => {
 });
 
 describe('definir prazo na linha', () => {
-  it('só a aberta sem prazo oferece; a encerrada e a que já tem prazo não', () => {
+  it('sem prazo se define, com prazo se muda, encerrada só lê', () => {
     const rows = linhasDe([
       tarefa({ id: 'a', tarefa: 'Sem data', dono_id: 'p1' }),
       tarefa({ id: 'b', tarefa: 'Com data', dono_id: 'p1', prazo: '2026-12-31' }),
@@ -439,7 +469,65 @@ describe('definir prazo na linha', () => {
     render(<Lista rows={rows} />);
     expect(lista().getByRole('button', { name: 'Definir prazo de: Sem data' })).toBeTruthy();
     expect(lista().queryByRole('button', { name: 'Definir prazo de: Com data' })).toBeNull();
-    expect(lista().queryByRole('button', { name: 'Definir prazo de: Encerrada' })).toBeNull();
+    expect(lista().getByRole('button', { name: 'Mudar prazo de: Com data, hoje 31/12/26' })).toBeTruthy();
+    expect(lista().queryByRole('button', { name: /prazo de: Encerrada/ })).toBeNull();
+  });
+
+  it('sobre uma data que existe, digitar não grava: só "Salvar" ou Enter', async () => {
+    const onPrazo = vi.fn().mockResolvedValue(true);
+    const onOpen = vi.fn();
+    render(<Lista rows={linhasDe([tarefa({ id: 'a', tarefa: 'Com data', dono_id: 'p1', prazo: '2026-12-31' })])} onPrazo={onPrazo} onOpen={onOpen} />);
+    const mudar = () => lista().getByRole('button', { name: /^Mudar prazo de: Com data/ });
+    fireEvent.click(mudar());
+    const campo = lista().getByLabelText('Prazo de Com data') as HTMLInputElement;
+    expect(campo.value).toBe('2026-12-31');
+    fireEvent.change(campo, { target: { value: '2026-12-01' } });
+    fireEvent.change(campo, { target: { value: '2026-12-15' } });
+    expect(onPrazo).not.toHaveBeenCalled();
+    fireEvent.click(lista().getByRole('button', { name: 'Salvar' }));
+    expect(onPrazo).toHaveBeenCalledWith(0, '2026-12-15');
+    await waitFor(() => expect(document.activeElement).toBe(mudar()));
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('a lista relida no meio não passa o rascunho para outra tarefa', () => {
+    const onPrazo = vi.fn().mockResolvedValue(true);
+    const antes = tarefa({ id: 'z', tarefa: 'Primeira', dono_id: 'p1', prazo: '2026-12-31' });
+    const a = tarefa({ id: 'a', tarefa: 'Alfa', dono_id: 'p1', prazo: '2026-12-31' });
+    const b = tarefa({ id: 'b', tarefa: 'Beta', dono_id: 'p1', prazo: '2026-12-31' });
+    const { rerender } = render(<Lista rows={linhasDe([antes, a, b])} onPrazo={onPrazo} />);
+    fireEvent.click(lista().getByRole('button', { name: /^Mudar prazo de: Alfa/ }));
+    fireEvent.change(lista().getByLabelText('Prazo de Alfa'), { target: { value: '2026-12-15' } });
+    rerender(<Lista rows={linhasDe([a, b])} onPrazo={onPrazo} />);
+    expect((lista().getByLabelText('Prazo de Alfa') as HTMLInputElement).value).toBe('2026-12-15');
+    fireEvent.click(lista().getByRole('button', { name: 'Salvar' }));
+    expect(onPrazo).toHaveBeenCalledWith(0, '2026-12-15');
+  });
+
+  it('prazo mudado por outra pessoa no meio: vai a versão da abertura, e a recusa devolve o foco', async () => {
+    const onPrazo = vi.fn().mockResolvedValue(false);
+    const a = tarefa({ id: 'a', tarefa: 'Alfa', dono_id: 'p1', prazo: '2026-12-31', version: 3 });
+    const { rerender } = render(<Lista rows={linhasDe([a])} onPrazo={onPrazo} />);
+    fireEvent.click(lista().getByRole('button', { name: /^Mudar prazo de: Alfa/ }));
+    rerender(<Lista rows={linhasDe([{ ...a, prazo: '2027-01-15', version: 4 }])} onPrazo={onPrazo} />);
+    const campo = lista().getByLabelText('Prazo de Alfa');
+    fireEvent.change(campo, { target: { value: '2026-12-20' } });
+    fireEvent.click(lista().getByRole('button', { name: 'Salvar' }));
+    expect(onPrazo).toHaveBeenCalledWith(0, '2026-12-20', 3);
+    await waitFor(() => expect(document.activeElement).toBe(campo));
+    // Avisada, a segunda tentativa vale sobre o que está na tela.
+    fireEvent.click(lista().getByRole('button', { name: 'Salvar' }));
+    expect(onPrazo).toHaveBeenLastCalledWith(0, '2026-12-20');
+  });
+
+  it('Esc desiste da mudança e devolve o foco à data', () => {
+    const onPrazo = vi.fn();
+    render(<Lista rows={linhasDe([tarefa({ id: 'a', tarefa: 'Com data', dono_id: 'p1', prazo: '2026-12-31' })])} onPrazo={onPrazo} />);
+    fireEvent.click(lista().getByRole('button', { name: /^Mudar prazo de/ }));
+    fireEvent.change(lista().getByLabelText('Prazo de Com data'), { target: { value: '2026-12-15' } });
+    fireEvent.keyDown(lista().getByLabelText('Prazo de Com data'), { key: 'Escape' });
+    expect(document.activeElement).toBe(lista().getByRole('button', { name: /^Mudar prazo de/ }));
+    expect(onPrazo).not.toHaveBeenCalled();
   });
 
   it('abre na célula e o atalho grava a data sem abrir o modal', () => {

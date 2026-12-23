@@ -176,6 +176,64 @@
   color: var(--ink-3);
 }
 
+/* ---------- A fila dentro da coluna de uma pessoa ---------- */
+
+.kc-faixa,
+.kc-faixa-cards {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: var(--sp-2);
+}
+
+.kc-faixa + .kc-faixa {
+  border-top: 1px solid var(--line-hairline);
+}
+
+.kc-faixa-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: max(30px, var(--tap-min));
+  padding: 0 var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+
+.kc-faixa-topo[data-alerta] {
+  color: var(--alerta-texto);
+}
+
+.kc-faixa-nome {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--sp-1);
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-weight: var(--fw-bold);
+  text-align: left;
+}
+
+.kc-faixa-topo[data-alerta] .kc-faixa-nome {
+  color: inherit;
+}
+
+button.kc-faixa-nome {
+  cursor: pointer;
+}
+
+.kc-faixa-n .link-ini {
+  min-height: var(--tap-min);
+  color: var(--brand-text);
+  font-size: inherit;
+}
+
 /* ---------- Card ----------
    Glifo | nome, quando, quem e a frente | ⋯. A altura é a do conteúdo. A faixa
    lateral só aparece quando a tarefa mitiga risco crítico, em qualquer
@@ -503,21 +561,6 @@
 .prazo-cell[data-atrasada='true'] {
   color: var(--alerta-texto);
   font-weight: var(--fw-semibold);
-}
-
-.prazo-atraso {
-  padding: 0 4px;
-  border-radius: var(--r-xs);
-  background: var(--alerta-fundo);
-  font-size: var(--fs-2xs);
-}
-
-/* "vence em 2 d" ocupa o lugar do "+3d" e tem o corpo dele: com o recheio de
-   etiqueta não cabia na coluna de prazo. */
-.prazo-cell .badge {
-  padding: 0 4px;
-  border-radius: var(--r-xs);
-  font-size: var(--fs-2xs);
 }
 
 .prazo-vazio {

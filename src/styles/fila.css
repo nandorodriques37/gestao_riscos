@@ -139,12 +139,54 @@
   font-size: var(--fs-sm);
 }
 
-.checkin-acoes,
-.checkin-passar {
+.checkin-titulo:focus,
+.checkin-resumo:focus {
+  outline: none;
+}
+
+.checkin-contexto {
+  max-height: 7.5em;
+  margin: var(--sp-3) 0 0;
+  overflow: auto;
+  color: var(--ink-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.checkin-decisao {
+  margin: var(--sp-3) 0 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-control);
+  background: var(--bg-sunken);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+
+.checkin-bloco {
+  margin-bottom: var(--sp-4);
+}
+
+.checkin-rotulo {
+  display: block;
+  margin-bottom: var(--sp-2);
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+}
+
+.checkin-acoes {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-2);
-  margin-bottom: var(--sp-3);
+}
+
+.checkin-outra {
+  margin-top: var(--sp-2);
+}
+
+.checkin-outra .modal-input {
+  width: 170px;
 }
 
 .checkin-data {
@@ -158,27 +200,36 @@
   color: var(--ink-1);
 }
 
-/* Celular: as três saídas lado a lado, a data embaixo da palavra. */
+/* Voltar à esquerda, parar à direita: não se erra um pelo outro. */
+.checkin-rodape {
+  flex: 1;
+}
+
+.checkin-rodape > :last-child {
+  margin-left: auto;
+}
+
+/* Celular: duas saídas por fileira, a data embaixo da palavra. */
 @media (max-width: 760px) {
   .checkin-acoes {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .checkin-acoes .btn {
     flex-direction: column;
     gap: 0;
-    min-height: 52px;
+    min-height: 48px;
     padding-inline: var(--sp-1);
+  }
+
+  .checkin-acoes > :is(select, .modal-input) {
+    width: 100%;
+    min-width: 0;
   }
 
   .checkin-data {
     margin: 0;
-  }
-
-  .checkin-passar > select {
-    flex: 1;
-    min-width: 0;
   }
 }
 

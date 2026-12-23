@@ -13,7 +13,7 @@ beforeAll(() => {
   // O quadro mede a própria posição; jsdom não tem ResizeObserver.
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as never;
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); sessionStorage.clear(); });
 
 function tarefa(p: Partial<StoredTask>): StoredTask {
   return {
@@ -37,7 +37,7 @@ const ROWS = buildTaskRows([
   tarefa({ id: 'c', tarefa: 'Ruptura CD10', dono_id: null }),
 ], { riscos: [], iniciativas: [], pessoas: PESSOAS, hoje: '2026-11-23' });
 
-function montar(groupBy: KanbanGroupBy = 'responsavel', rows = ROWS) {
+function montar(groupBy: KanbanGroupBy = 'responsavel', rows = ROWS, recortada = false) {
   const onMove = vi.fn();
   const onStatus = vi.fn();
   const onFila = vi.fn();
@@ -61,6 +61,7 @@ function montar(groupBy: KanbanGroupBy = 'responsavel', rows = ROWS) {
       onDono={onDono}
       todas={rows}
       excesso={acimaDoLimite(rows.map(r => r.task), PESSOAS)}
+      recortada={recortada}
     />,
     { wrapper: ({ children }) => <EscolherAgoraContext.Provider value={onEscolher}>{children}</EscolherAgoraContext.Provider> },
   );
@@ -81,11 +82,31 @@ it('uma coluna por pessoa com tarefa, atrasadas primeiro e "Sem dono" no fim', (
   // Com as vagas do Agora ao lado: o quadro por pessoa diz quem ainda cabe no Agora.
   const hugo = coluna('Hugo Braga');
   expect(within(hugo).getByText('1 atrasada').getAttribute('data-alerta')).toBe('true');
-  expect(within(hugo).getByText('Agora 0 de 3')).toBeTruthy();
+  expect(within(hugo).getByRole('group', { name: 'Agora de Hugo Braga' }).textContent).toBe('Agora0 de 3');
+});
+
+const abrirDepois = (nome: string) =>
+  fireEvent.click(within(coluna(nome)).getByRole('button', { name: 'Depois', expanded: false }));
+
+it('a fila divide a coluna da pessoa, com o Depois recolhido; "Sem dono" abre tudo', () => {
+  montar();
+  expect(screen.queryByRole('button', { name: 'Tarefa: Plano de excessos' })).toBeNull();
+  expect(cartao('Ruptura CD10')).toBeTruthy();
+  expect(within(coluna('Sem dono')).queryByRole('group', { name: /^Agora/ })).toBeNull();
+  abrirDepois('João Fernando');
+  expect(cartao('Plano de excessos')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Tarefa: Calendarização' })).toBeNull();
+});
+
+it('com um recorte ligado nenhuma faixa recolhe', () => {
+  montar('responsavel', ROWS, true);
+  expect(cartao('Plano de excessos')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Depois' })).toBeNull();
 });
 
 it('o menu ⋯ passa para qualquer pessoa do cadastro, inclusive quem não tem coluna', () => {
   const { onMove } = montar();
+  abrirDepois('João Fernando');
   fireEvent.click(screen.getByRole('button', { name: 'Mover tarefa: Plano de excessos' }));
   const menu = screen.getByRole('menu', { name: 'Passar para' });
   // Derylson não tem tarefa e por isso não tem coluna — mas recebe pelo menu.
@@ -95,6 +116,7 @@ it('o menu ⋯ passa para qualquer pessoa do cadastro, inclusive quem não tem c
 
 it('a pessoa de agora fica desabilitada no menu, e "Sem dono" é destino', () => {
   const { onMove } = montar();
+  abrirDepois('João Fernando');
   fireEvent.click(screen.getByRole('button', { name: 'Mover tarefa: Plano de excessos' }));
   const menu = screen.getByRole('menu');
   expect((within(menu).getByRole('menuitem', { name: 'João Fernando' }) as HTMLButtonElement).disabled).toBe(true);
@@ -104,6 +126,7 @@ it('a pessoa de agora fica desabilitada no menu, e "Sem dono" é destino', () =>
 
 it('o status muda pelo menu, já que o arraste agora troca o dono', () => {
   const { onStatus, onMove } = montar();
+  abrirDepois('Hugo Braga');
   fireEvent.click(screen.getByRole('button', { name: 'Mover tarefa: Calendarização' }));
   const menu = screen.getByRole('menu');
   expect(within(menu).getByText('Mudar status')).toBeTruthy();
@@ -249,7 +272,8 @@ describe('cabeçalho da coluna', () => {
     const { onEscolher } = montar('responsavel', CHEIO);
     fireEvent.click(within(coluna('Hugo Braga')).getByRole('button', { name: 'Escolher as 3 tarefas do Agora de Hugo Braga, que tem 4' }));
     expect(onEscolher).toHaveBeenCalledWith('p2');
-    expect(within(coluna('João Fernando')).getByText('Agora 1 de 3').tagName).not.toBe('BUTTON');
+    expect(within(coluna('João Fernando')).getByRole('group', { name: 'Agora de João Fernando' }).textContent).toContain('1 de 3');
+    expect(within(coluna('João Fernando')).queryByRole('button', { name: /^Escolher/ })).toBeNull();
   });
 });
 
@@ -289,7 +313,7 @@ describe('card', () => {
       return r;
     };
     expect(textos('fila')).toEqual({ dono: true, fila: false, frente: true, status: true });
-    expect(textos('responsavel')).toEqual({ dono: false, fila: true, frente: true, status: true });
+    expect(textos('responsavel')).toEqual({ dono: false, fila: false, frente: true, status: true });
     expect(textos('frente')).toEqual({ dono: true, fila: true, frente: false, status: true });
     expect(textos('status')).toEqual({ dono: true, fila: true, frente: true, status: false });
   });

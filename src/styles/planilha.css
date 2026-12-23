@@ -4,7 +4,7 @@
    Uma grade de verdade: linhas de grade nas duas direções, cabeçalho e coluna
    Tarefa fixos, a grade rola dentro de si nos dois sentidos — no celular
    também (sem cartões: quem escolhe a Planilha quer as colunas). Texto longo
-   quebra e corta em três linhas; a célula em edição mostra tudo. Embaixo, sempre
+   quebra e corta em duas linhas; a célula em edição mostra tudo. Embaixo, sempre
    à vista, o pé: criar e quantas linhas a grade tem.
    ========================================================================= */
 
@@ -24,6 +24,14 @@
   padding-inline: var(--sp-3) var(--sp-1);
   color: var(--ink-3);
   font-size: var(--fs-sm);
+}
+
+.planilha-ao-lado {
+  margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  .planilha-ao-lado { display: none; }
 }
 
 .planilha-grade {
@@ -110,10 +118,10 @@
 
 /* ---------- Células ---------- */
 .planilha-tabela tbody td {
-  padding: var(--sp-2) var(--sp-3);
+  padding: var(--sp-1) var(--sp-3);
   border-bottom: 1px solid var(--line-hairline);
   border-right: 1px solid var(--line-hairline);
-  vertical-align: top;
+  vertical-align: middle;
   background: var(--bg-surface);
   color: var(--ink-1);
   cursor: cell;
@@ -149,6 +157,11 @@
   font-weight: var(--fw-semibold);
 }
 
+/* O glifo de concluir encosta na borda: o respiro da célula é o do botão. */
+.planilha-tabela td[data-col='tarefa']:not([data-editando]) {
+  padding-inline: var(--sp-1);
+}
+
 /* A célula ativa: anel sólido por dentro, como a seleção de uma planilha. */
 .planilha-tabela td:focus,
 .planilha-tabela td[aria-selected='true']:focus-within {
@@ -173,8 +186,8 @@
 .planilha-texto {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
   white-space: pre-line;
@@ -191,7 +204,7 @@
 
 .planilha-tarefa {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--sp-1);
   min-width: 0;
 }
@@ -199,6 +212,18 @@
 .planilha-tarefa .planilha-texto {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.planilha-tarefa > .done-btn {
+  flex: none;
+}
+
+/* No celular a coluna é estreita e o botão já dá a altura: cabe mais uma linha. */
+@media (max-width: 760px) {
+  .planilha-tarefa .planilha-texto {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
 }
 
 .planilha-abrir {
@@ -265,10 +290,24 @@
   text-decoration: line-through;
 }
 
-/* O prazo da planilha cabe numa coluna estreita: o selo desce. */
-.planilha-tabela td[data-col='prazo'] .prazo-cell {
-  flex-wrap: wrap;
-  row-gap: var(--sp-1);
+/* Coluna estreita: o atraso vai embaixo da data. */
+.planilha-tabela .prazo-cell {
+  display: block;
+}
+
+.planilha-tabela .prazo-cell small {
+  display: block;
+  font-size: var(--fs-xs);
+}
+
+.prazo-definir {
+  color: var(--ink-3);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.planilha-tabela tr:hover .prazo-definir {
+  color: var(--brand-text);
 }
 
 /* ---------- Editor da célula ---------- */

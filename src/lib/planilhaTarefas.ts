@@ -28,16 +28,20 @@ export interface DefColuna {
   filtravel: boolean;
 }
 
+/**
+ * O que se decide vem antes do que se consulta: até Responsável cabe numa tela de
+ * 1440px, e Status fica ao lado da Fila. É também a ordem do CSV.
+ */
 export const COLUNAS_PLANILHA: readonly DefColuna[] = [
   { id: 'frente', rotulo: 'Frente', largura: 140, editor: 'texto', filtravel: true },
   { id: 'tarefa', rotulo: 'Tarefa', largura: 260, editor: 'textoLongo', filtravel: false },
-  { id: 'detalhes', rotulo: 'O que precisa ser feito', largura: 280, editor: 'textoLongo', filtravel: false },
+  { id: 'detalhes', rotulo: 'O que precisa ser feito', largura: 220, editor: 'textoLongo', filtravel: false },
   { id: 'prazo', rotulo: 'Prazo', largura: 124, editor: 'data', filtravel: true },
   { id: 'fila', rotulo: 'Fila', largura: 104, editor: 'fila', filtravel: true },
-  { id: 'responsavel', rotulo: 'Responsável', largura: 160, editor: 'dono', filtravel: true },
+  { id: 'status', rotulo: 'Status', largura: 132, editor: 'status', filtravel: true },
+  { id: 'responsavel', rotulo: 'Responsável', largura: 156, editor: 'dono', filtravel: true },
   { id: 'quem_aguarda', rotulo: 'Quem aguarda', largura: 160, editor: 'texto', filtravel: true },
   { id: 'origem', rotulo: 'Origem', largura: 150, editor: 'texto', filtravel: true },
-  { id: 'status', rotulo: 'Status', largura: 132, editor: 'status', filtravel: true },
   { id: 'obs', rotulo: 'Observações', largura: 260, editor: 'textoLongo', filtravel: false },
   { id: 'risco', rotulo: 'Risco', largura: 200, editor: null, filtravel: true },
 ];

@@ -36,10 +36,11 @@ interface Props {
   onSalvar?: (id: string, patch: Partial<Task>) => Promise<boolean>;
   onCriar?: CriarNaPlanilha;
   onAbrir?: (idx: number) => void;
+  onConcluir?: (idx: number) => void;
   semAgora?: string | null;
 }
 
-function Planilha({ onSalvar = () => Promise.resolve(true), onCriar = () => Promise.resolve(null), onAbrir = () => {}, semAgora = null }: Props) {
+function Planilha({ onSalvar = () => Promise.resolve(true), onCriar = () => Promise.resolve(null), onAbrir = () => {}, onConcluir = () => {}, semAgora = null }: Props) {
   const [filtros, setFiltros] = useState<FiltrosPlanilha>({});
   const [ordem, setOrdem] = useState<OrdemPlanilha | null>(null);
   return (
@@ -54,6 +55,7 @@ function Planilha({ onSalvar = () => Promise.resolve(true), onCriar = () => Prom
         pessoas={PESSOAS}
         onSalvar={onSalvar}
         onAbrir={onAbrir}
+        onConcluir={onConcluir}
         onCriar={onCriar}
         autorId="p1"
         frentes={['Apps', 'Processos']}
@@ -159,6 +161,29 @@ describe('TarefasPlanilha', () => {
     fireEvent.click(celula(2, 'status'));
     fireEvent.change(screen.getByRole('combobox', { name: 'Status de: Gama' }), { target: { value: 'Concluída' } });
     expect(onSalvar).toHaveBeenCalledWith('c', { status: 'Concluída' });
+  });
+
+  it('conclui pela coluna Tarefa, sem abrir o editor, e o foco fica na grade', () => {
+    const onConcluir = vi.fn();
+    render(<Planilha onConcluir={onConcluir} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir tarefa: Beta' }));
+    expect(onConcluir).toHaveBeenCalledWith(1);
+    expect(screen.queryByRole('textbox', { name: 'Tarefa de: Beta' })).toBeNull();
+    expect(document.activeElement).toBe(celula(1, 'tarefa'));
+  });
+
+  it('só os botões da célula ativa entram no Tab', () => {
+    render(<Planilha />);
+    expect(screen.getByRole('button', { name: 'Concluir tarefa: Alfa' }).tabIndex).toBe(0);
+    expect(screen.getByRole('button', { name: 'Concluir tarefa: Beta' }).tabIndex).toBe(-1);
+    expect(screen.getByRole('button', { name: 'Abrir detalhes: Beta' }).tabIndex).toBe(-1);
+  });
+
+  it('Status vem logo depois de Fila, e o prazo vazio da aberta diz "definir"', () => {
+    render(<Planilha />);
+    const cols = [...grade().querySelectorAll('th')].map(th => th.dataset.col);
+    expect(cols.indexOf('status')).toBe(cols.indexOf('fila') + 1);
+    expect(celula(2, 'prazo').textContent).toBe('definir');
   });
 
   it('Risco é só leitura: clicar não abre editor', () => {
