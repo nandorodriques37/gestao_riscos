@@ -78,7 +78,7 @@ export function ListaTarefas({
   };
   if (rows.length === 0 && emptyMessage) return <EmptyState message={emptyMessage} hint={emptyHint} />;
 
-  const linha = (row: EnrichedTaskRow) => <Linha key={row.idx} row={row} por={por} pessoas={pessoas} busca={busca} {...fixas} />;
+  const linha = (row: EnrichedTaskRow) => <Linha key={row.task.id} row={row} por={por} pessoas={pessoas} busca={busca} {...fixas} />;
   const ordem = (coluna: NonNullable<TaskSortKey>, rotulo: string) => (
     <span>{onSort ? <Ordenar coluna={coluna} rotulo={rotulo} sortKey={sortKey} sortDir={sortDir} onSort={onSort} /> : rotulo}</span>
   );
@@ -188,7 +188,7 @@ const Linha = memo(function Linha({
       </div>
       <div className="tf-meta">
         {!semFila(por) && <div className="tf-fila" data-fila={encerrada ? undefined : row.fila}><FilaSelect row={row} onFila={onFila} /></div>}
-        <div className="tf-prazo"><Prazo row={row} titulo={titulo} encerrada={encerrada} onPrazo={onPrazo} /></div>
+        <div className="tf-prazo"><Prazo row={row} titulo={titulo} encerrada={encerrada} selecionando={selecao.ativa} onPrazo={onPrazo} /></div>
         {!semDono(por) && (
           t.dono_id || encerrada
             ? <div className="tf-dono"><span title={dono}>{dono || '—'}</span></div>
@@ -245,15 +245,20 @@ function Apoio({ row, por, busca, encerrada }: { row: EnrichedTaskRow; por: PorL
   );
 }
 
-/** A data e, embaixo, há quanto venceu ou quanto falta; sem data, onde defini-la. */
-function Prazo({ row, titulo, encerrada, onPrazo }: { row: EnrichedTaskRow; titulo: string; encerrada: boolean; onPrazo: AoDefinirPrazo }) {
+/** A data, que se clica para mudar, e embaixo há quanto venceu ou quanto falta. */
+function Prazo({ row, titulo, encerrada, selecionando, onPrazo }: {
+  row: EnrichedTaskRow; titulo: string; encerrada: boolean; selecionando: boolean; onPrazo: AoDefinirPrazo;
+}) {
   const { task: { prazo }, idx, vinculo, atrasada, venceEmDias } = row;
   if (vinculo?.rotina) return <span className="tf-quieto" title="Controle contínuo, sem prazo">contínuo</span>;
-  if (!prazo) return encerrada ? <span className="tf-quieto">—</span> : <DefinirPrazo idx={idx} titulo={titulo} onPrazo={onPrazo} />;
+  if (!prazo && encerrada) return <span className="tf-quieto">—</span>;
   return (
     <>
-      <span className="tabular">{formatarData(prazo)}</span>
-      {atrasada && <small data-alerta="true">{rotuloAtraso(diasDeAtraso(prazo))}</small>}
+      {/* Selecionando, o clique na data marca a linha, como no resto dela. */}
+      {prazo && (encerrada || selecionando)
+        ? <span className="tabular">{formatarData(prazo)}</span>
+        : <DefinirPrazo idx={idx} titulo={titulo} prazo={prazo} versao={row.task.version} onPrazo={onPrazo} />}
+      {prazo && atrasada && <small data-alerta="true">{rotuloAtraso(diasDeAtraso(prazo))}</small>}
       {!atrasada && venceEmDias != null && <small className="tf-vence">{rotuloVencimento(venceEmDias)}</small>}
     </>
   );

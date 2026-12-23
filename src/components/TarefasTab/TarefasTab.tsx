@@ -515,9 +515,9 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
    * banner no topo ficava fora da vista com a página rolada — e a linha
    * recusada pisca em alerta, para se ver QUAL não mudou.
    */
-  async function gravarJa(id: string, patch: Partial<Task>): Promise<boolean> {
+  async function gravarJa(id: string, patch: Partial<Task>, versao?: number): Promise<boolean> {
     clearError();
-    const ok = await saveTask(id, patch);
+    const ok = await saveTask(id, patch, versao);
     if (ok) {
       if (ultimaFalha.current?.id === id) ultimaFalha.current = null;
       return true;
@@ -619,10 +619,10 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
   }
 
   /** "definir prazo →" na própria linha — mesma gravação imediata, mesma recusa. */
-  async function handlePrazo(idx: number, prazo: string): Promise<boolean> {
+  async function handlePrazo(idx: number, prazo: string, versao?: number): Promise<boolean> {
     const t = tasks[idx];
     if (!t || t.prazo === prazo) return true;
-    return gravarJa(t.id, { prazo });
+    return gravarJa(t.id, { prazo }, versao);
   }
 
   /** "Declarar dono" na própria linha — mesma gravação imediata, mesma recusa. */
@@ -1055,6 +1055,7 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
               pessoas={pf.portfolio.pessoas}
               onSalvar={gravarJa}
               onAbrir={handleOpenEdit}
+              onConcluir={handleToggleConcluida}
               onCriar={criarNaPlanilha}
               autorId={autorId}
               frentes={tipoOptions}
@@ -1164,9 +1165,8 @@ export function TarefasTab({ records, pf, tarefas, selecionada, onSelecionar, id
           pessoa={pf.portfolio.pessoas.find(p => p.id === checkin.donoId)?.nome ?? checkin.linhas[0]?.dono ?? ''}
           linhas={checkin.linhas}
           pessoas={pf.portfolio.pessoas.filter(p => p.ativo && p.id !== checkin.donoId)}
-          onConcluir={id => gravarJa(id, { status: 'Concluída' })}
-          onReplanejar={(id, prazo) => gravarJa(id, { prazo })}
-          onPassar={(id, dono_id) => gravarJa(id, { dono_id })}
+          tarefas={tasks}
+          onGravar={gravarJa}
           erroDoServidor={error}
           onTerminar={() => registrarCheckin(checkin.donoId)}
           onClose={() => { setCheckin(null); clearError(); }}

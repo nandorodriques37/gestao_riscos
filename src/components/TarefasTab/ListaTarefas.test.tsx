@@ -460,7 +460,7 @@ describe('criar pela faixa do grupo', () => {
 });
 
 describe('definir prazo na linha', () => {
-  it('só a aberta sem prazo oferece; a encerrada e a que já tem prazo não', () => {
+  it('sem prazo se define, com prazo se muda, encerrada só lê', () => {
     const rows = linhasDe([
       tarefa({ id: 'a', tarefa: 'Sem data', dono_id: 'p1' }),
       tarefa({ id: 'b', tarefa: 'Com data', dono_id: 'p1', prazo: '2026-12-31' }),
@@ -469,7 +469,65 @@ describe('definir prazo na linha', () => {
     render(<Lista rows={rows} />);
     expect(lista().getByRole('button', { name: 'Definir prazo de: Sem data' })).toBeTruthy();
     expect(lista().queryByRole('button', { name: 'Definir prazo de: Com data' })).toBeNull();
-    expect(lista().queryByRole('button', { name: 'Definir prazo de: Encerrada' })).toBeNull();
+    expect(lista().getByRole('button', { name: 'Mudar prazo de: Com data, hoje 31/12/26' })).toBeTruthy();
+    expect(lista().queryByRole('button', { name: /prazo de: Encerrada/ })).toBeNull();
+  });
+
+  it('sobre uma data que existe, digitar não grava: só "Salvar" ou Enter', async () => {
+    const onPrazo = vi.fn().mockResolvedValue(true);
+    const onOpen = vi.fn();
+    render(<Lista rows={linhasDe([tarefa({ id: 'a', tarefa: 'Com data', dono_id: 'p1', prazo: '2026-12-31' })])} onPrazo={onPrazo} onOpen={onOpen} />);
+    const mudar = () => lista().getByRole('button', { name: /^Mudar prazo de: Com data/ });
+    fireEvent.click(mudar());
+    const campo = lista().getByLabelText('Prazo de Com data') as HTMLInputElement;
+    expect(campo.value).toBe('2026-12-31');
+    fireEvent.change(campo, { target: { value: '2026-12-01' } });
+    fireEvent.change(campo, { target: { value: '2026-12-15' } });
+    expect(onPrazo).not.toHaveBeenCalled();
+    fireEvent.click(lista().getByRole('button', { name: 'Salvar' }));
+    expect(onPrazo).toHaveBeenCalledWith(0, '2026-12-15');
+    await waitFor(() => expect(document.activeElement).toBe(mudar()));
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('a lista relida no meio não passa o rascunho para outra tarefa', () => {
+    const onPrazo = vi.fn().mockResolvedValue(true);
+    const antes = tarefa({ id: 'z', tarefa: 'Primeira', dono_id: 'p1', prazo: '2026-12-31' });
+    const a = tarefa({ id: 'a', tarefa: 'Alfa', dono_id: 'p1', prazo: '2026-12-31' });
+    const b = tarefa({ id: 'b', tarefa: 'Beta', dono_id: 'p1', prazo: '2026-12-31' });
+    const { rerender } = render(<Lista rows={linhasDe([antes, a, b])} onPrazo={onPrazo} />);
+    fireEvent.click(lista().getByRole('button', { name: /^Mudar prazo de: Alfa/ }));
+    fireEvent.change(lista().getByLabelText('Prazo de Alfa'), { target: { value: '2026-12-15' } });
+    rerender(<Lista rows={linhasDe([a, b])} onPrazo={onPrazo} />);
+    expect((lista().getByLabelText('Prazo de Alfa') as HTMLInputElement).value).toBe('2026-12-15');
+    fireEvent.click(lista().getByRole('button', { name: 'Salvar' }));
+    expect(onPrazo).toHaveBeenCalledWith(0, '2026-12-15');
+  });
+
+  it('prazo mudado por outra pessoa no meio: vai a versão da abertura, e a recusa devolve o foco', async () => {
+    const onPrazo = vi.fn().mockResolvedValue(false);
+    const a = tarefa({ id: 'a', tarefa: 'Alfa', dono_id: 'p1', prazo: '2026-12-31', version: 3 });
+    const { rerender } = render(<Lista rows={linhasDe([a])} onPrazo={onPrazo} />);
+    fireEvent.click(lista().getByRole('button', { name: /^Mudar prazo de: Alfa/ }));
+    rerender(<Lista rows={linhasDe([{ ...a, prazo: '2027-01-15', version: 4 }])} onPrazo={onPrazo} />);
+    const campo = lista().getByLabelText('Prazo de Alfa');
+    fireEvent.change(campo, { target: { value: '2026-12-20' } });
+    fireEvent.click(lista().getByRole('button', { name: 'Salvar' }));
+    expect(onPrazo).toHaveBeenCalledWith(0, '2026-12-20', 3);
+    await waitFor(() => expect(document.activeElement).toBe(campo));
+    // Avisada, a segunda tentativa vale sobre o que está na tela.
+    fireEvent.click(lista().getByRole('button', { name: 'Salvar' }));
+    expect(onPrazo).toHaveBeenLastCalledWith(0, '2026-12-20');
+  });
+
+  it('Esc desiste da mudança e devolve o foco à data', () => {
+    const onPrazo = vi.fn();
+    render(<Lista rows={linhasDe([tarefa({ id: 'a', tarefa: 'Com data', dono_id: 'p1', prazo: '2026-12-31' })])} onPrazo={onPrazo} />);
+    fireEvent.click(lista().getByRole('button', { name: /^Mudar prazo de/ }));
+    fireEvent.change(lista().getByLabelText('Prazo de Com data'), { target: { value: '2026-12-15' } });
+    fireEvent.keyDown(lista().getByLabelText('Prazo de Com data'), { key: 'Escape' });
+    expect(document.activeElement).toBe(lista().getByRole('button', { name: /^Mudar prazo de/ }));
+    expect(onPrazo).not.toHaveBeenCalled();
   });
 
   it('abre na célula e o atalho grava a data sem abrir o modal', () => {

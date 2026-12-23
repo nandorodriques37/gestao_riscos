@@ -302,7 +302,9 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     partir de hoje). Grava na hora por `gravarJa`, como fila e dono; digitando,
     só grava com ano ≥ 2000 (o Chrome entrega o ano aos pedaços). Fica quieto
     até o ponteiro chegar: com 41 das 50 abertas sem prazo, seria a cor mais
-    forte da tela.
+    forte da tela. A data que já existe também se clica e abre o mesmo campo, mas
+    ali toda tecla já é uma data inteira: só grava por "Salvar", Enter ou atalho.
+    Aberto, o campo toma a coluna vizinha. Encerrada e seleção múltipla só leem.
   - **Faixa do grupo** (`GrupoTarefas`, sobre `GrupoRecolhivel`): o botão do nome
     recolhe e se estica sobre a faixa; à direita vem só o que pede decisão e
     "+ Nova". Por fila, o Agora diz quem passou ("Hugo 9 de 3 · Escolher 3") e
@@ -398,9 +400,14 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     sinal de `sinaisDaTarefa`: não mexe na ordem da faixa.
   - **Check-in de prazo** (`lib/checkinPrazo.ts`, `CheckinPrazoModal`): por
     dono, as atrasadas (da mais velha) e as sem prazo, fora rotina, uma por
-    vez: Concluir · +1 semana · +2 semanas (contadas de HOJE) · Passar para ·
-    Manter. Sem motivo. A lista congela ao abrir; recusa do servidor fica na
-    tarefa da vez, com a mensagem dele. Entra pela faixa da Semana
+    vez, com o contexto (frente, quem aguarda, detalhe ou observação). Novo prazo:
+    Sexta · +1 semana · +2 semanas (contadas de HOJE) · Outra data (de hoje em
+    diante). Ou resolver: Concluir · Passar para · Manter. Sem motivo, e nenhuma
+    saída é o botão cheio. "‹ Anterior" volta sem desfazer; escolher de novo
+    SUBSTITUI: os campos que a decisão anterior mexeu voltam ao que eram na
+    abertura, no mesmo PATCH (`Decisao.desfaz`), menos o que outra
+    pessoa já mudou; sem vaga no Agora, a reaberta volta em Próximo e a tela diz.
+    A lista congela ao abrir; recusa do servidor fica na tarefa da vez, com a mensagem dele. Entra pela faixa da Semana
     (`FaixaCheckin`) e pelo cabeçalho da pessoa na Lista (`CheckinContext`). O
     último check-in fica no navegador (`riskMatrix.tasks.checkin.v1`); antes de
     7 dias a faixa diz quando foi e o que sobrou, em vez de pedir de novo.
@@ -453,7 +460,7 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
 - **Modo Planilha (12/2026):** quarta vista (Semana · Lista · Quadro ·
   Planilha), a lista plana da planilha de pendências do time: Frente
   (`tipo`), Tarefa, O que precisa ser feito (`detalhes`), Prazo, Fila,
-  Responsável, Quem aguarda, Origem, Status, Observações e Risco (o
+  Status, Responsável, Quem aguarda, Origem, Observações e Risco (o
   `VinculoChip`, só leitura). Regras puras em `lib/planilhaTarefas.ts`;
   tela em `TarefasPlanilha.tsx`, sem agrupamento e sem seleção múltipla.
   - **Ordem:** sem escolha, Frente e depois Prazo; o cabeçalho cicla
@@ -476,14 +483,18 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     409); recusa marca a célula (`data-recusada-celula`) e a mensagem vai ao
     aviso fixo. `patchDaCelula` não grava o que não mudou, título vazio nem
     ano pela metade. Fila de encerrada e prazo de rotina não editam. "↗"
-    abre o modal (anexos, vínculo, excluir).
+    abre o modal (anexos, vínculo, excluir). O glifo de concluir mora na coluna
+    Tarefa, que é fixa (`BotaoConcluir`, com o "Desfazer" da Lista). Prazo vazio de
+    aberta diz "definir".
   - **Teclado:** setas, Home/End (com Ctrl, a grade), PageUp/PageDown; só a
-    célula ativa tem `tabIndex=0`, então Tab sai da grade.
+    célula ativa, e os botões dentro dela, têm `tabIndex=0`: depois deles Tab sai
+    da grade.
   - **Grade:** rola dentro de si nos dois sentidos e termina na janela, com o pé
     (criar e contagem) sempre à vista; cabeçalho e Tarefa fixos (`sticky`), texto
-    corta em três linhas com o inteiro no `title`, larguras ajustáveis em
+    corta em duas linhas (três no celular) com o inteiro no `title`, larguras ajustáveis em
     `riskMatrix.tasks.planilha.colWidths.v1`. No celular não vira cartão: a
-    Tarefa estreita a 168px e a grade rola de lado.
+    Tarefa estreita a 196px e a grade rola de lado. Até Responsável cabe a
+    1440px, e até Status a 1280px: coluna mais larga pede outra mais estreita.
   - **"+ Nova tarefa"** no pé: título, frente, prazo e dono (o autor por
     padrão), fila Depois; o título limpa e o resto fica.
 - **Agora não se oferece quando vai ser recusado:** `SemAgoraContext`

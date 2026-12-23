@@ -104,12 +104,19 @@
 .definir-prazo { position: relative; padding: 0; border: 0; background: transparent; color: var(--ink-3); font: inherit; font-size: var(--fs-sm); font-style: italic; white-space: nowrap; cursor: pointer; }
 .definir-prazo:hover, .rol-linha:hover .definir-prazo { color: var(--brand-text); }
 .definir-prazo::after { content: ''; position: absolute; inset: calc((100% - var(--tap-min)) / 2) 0; }
+/* A data também se clica: quieta como texto, sublinhada com o ponteiro. */
+.definir-prazo[data-com-prazo] { color: inherit; font-size: inherit; font-style: normal; }
+.definir-prazo[data-com-prazo]:hover { color: var(--brand-text); text-decoration: underline; text-underline-offset: 3px; }
+.tf-rol .tf-linha .tf-prazo:has(.definir-prazo-aberto) > small { display: none; }
 /* Aberto DENTRO da célula: data em cima, atalhos embaixo. */
 .definir-prazo-aberto { display: grid; gap: var(--sp-1); min-width: 0; }
 .definir-prazo-data { box-sizing: border-box; width: 100%; min-height: max(28px, var(--tap-min)); padding: 0 var(--sp-2); border: 1px solid var(--line-border); border-radius: var(--r-xs); background: var(--bg-surface); color: var(--ink-1); font: inherit; font-size: var(--fs-field); }
 .definir-prazo-atalhos { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .tf-rol .definir-prazo-atalhos button { min-height: max(22px, var(--tap-min)); padding: 0 var(--sp-2); border: 1px solid var(--line-border); border-radius: var(--r-full); background: var(--bg-surface); color: var(--ink-2); font: inherit; font-size: var(--fs-2xs); font-weight: var(--fw-semibold); cursor: pointer; }
 .tf-rol .definir-prazo-atalhos button:hover { border-color: var(--brand); color: var(--brand-text); }
+.tf-rol .definir-prazo-atalhos .definir-prazo-salvar { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
+.tf-rol .definir-prazo-atalhos .definir-prazo-salvar:hover { color: var(--brand-ink); }
+.tf-rol .definir-prazo-atalhos button:disabled { opacity: .5; }
 .tf-rol .definir-prazo-atalhos .definir-prazo-cancelar { border-color: transparent; color: var(--ink-3); }
 
 /* ---------- Estados da linha ---------- */
@@ -119,7 +126,7 @@
 .tf-rol[data-compacta] .rol-abrir { -webkit-line-clamp: 1; line-clamp: 1; }
 .tf-rol[data-compacta] .rol-linha { min-height: 40px; padding-block: var(--sp-1); }
 .tf-rol[data-compacta] .tf-apoio:not([data-trecho]) { display: none; }
-.tf-rol[data-compacta] .tf-prazo > * { display: inline; }
+.tf-rol[data-compacta] .tf-prazo > :not(.definir-prazo-aberto) { display: inline; }
 .tf-rol[data-compacta] .tf-prazo small { margin-left: var(--sp-1); }
 
 /* ---------- Faixa do grupo ---------- */
@@ -177,6 +184,14 @@
   .tf-rol { --rol-cols: 24px minmax(0, 1fr) 96px 120px 124px 28px; }
   .tf-rol[data-por='fila'] { --rol-cols: 24px minmax(0, 1fr) 120px 128px 28px; }
 }
+/* Escolhendo a data, a célula toma a coluna vizinha: a data e os atalhos não cabem
+   em 128px, e saíam por cima do nome de quem responde. */
+@container rol (min-width: 560px) {
+  .tf-linha:has(.definir-prazo-aberto) .tf-prazo { grid-column: span 2; }
+  .tf-linha:has(.definir-prazo-aberto) .tf-dono,
+  .tf-rol[data-por='responsavel'] .tf-linha:has(.definir-prazo-aberto) .tf-fila,
+  .tf-rol[data-por='semana'] .tf-linha:has(.definir-prazo-aberto) > :last-child { display: none; }
+}
 /* Celular: o glifo, o nome em até duas linhas e, embaixo, só prazo e dono. */
 @container rol (max-width: 559px) {
   .tf-rol .rol-colunas, .tf-recolher { display: none; }
@@ -194,6 +209,8 @@
   .tf-prazo, .tf-dono, .tf-prazo small { font-size: var(--fs-sm); color: inherit; }
   .tf-prazo { display: flex; align-items: center; gap: var(--sp-1); }
   .tf-meta > .tf-prazo::before { margin-right: 0; }
+  /* A data fica sob o nome: o toque cresce para baixo, até o fim da linha. */
+  .definir-prazo[data-com-prazo]::after { inset: -2px calc(-1 * var(--sp-1)) calc(-1 * var(--sp-3)); }
   /* Escolhendo a data, a linha é só dela: os atalhos precisam da largura toda. */
   .tf-meta:has(.definir-prazo-aberto) > .tf-prazo { flex: 1; }
   .tf-meta:has(.definir-prazo-aberto) > .tf-dono { display: none; }
