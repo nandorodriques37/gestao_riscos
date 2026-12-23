@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { EnrichedTaskRow } from './taskRows';
 import { checkinVencido, pendentesDoCheckin, prazoEmSemanas, situacaoDoPrazo } from './checkinPrazo';
 
-function linha(id: string, p: { prazo?: string | null; atrasada?: boolean; dono?: string; status?: string; triagem?: string }): EnrichedTaskRow {
+function linha(id: string, p: { prazo?: string | null; atrasada?: boolean; dono?: string; status?: string; triagem?: string; fila?: string }): EnrichedTaskRow {
   return {
     idx: 0,
     task: { id, dono_id: p.dono ?? 'eu', prazo: p.prazo ?? null, triagem: p.triagem ?? '', tarefa: id },
-    normSt: p.status ?? 'A fazer', fila: 'depois', atrasada: p.atrasada ?? false, sinais: [],
+    normSt: p.status ?? 'A fazer', fila: p.fila ?? 'proximo', atrasada: p.atrasada ?? false, sinais: [],
   } as unknown as EnrichedTaskRow;
 }
 
@@ -22,6 +22,17 @@ describe('pendentesDoCheckin', () => {
       linha('outro', { dono: 'ele' }),
     ], 'eu');
     expect(r.map(x => x.task.id)).toEqual(['velha', 'nova', 'sem']);
+  });
+
+  it('sem prazo só se cobra no Agora e no Próximo; vencida, em qualquer fila', () => {
+    const r = pendentesDoCheckin([
+      linha('depois', { fila: 'depois' }),
+      linha('agora', { fila: 'agora' }),
+      linha('proximo', { fila: 'proximo' }),
+      linha('vencida', { fila: 'depois', prazo: '2026-12-10', atrasada: true }),
+    ], 'eu');
+    expect(r.map(x => x.task.id).sort()).toEqual(['agora', 'proximo', 'vencida']);
+    expect(r[0].task.id).toBe('vencida');
   });
 });
 

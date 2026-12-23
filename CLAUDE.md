@@ -399,8 +399,8 @@ Os `.dc.html` são **referência de design, não código de produção**. Recrie
     (`LIMITE_PARADO`); Depois, encerrada e rotina não contam. Não é
     sinal de `sinaisDaTarefa`: não mexe na ordem da faixa.
   - **Check-in de prazo** (`lib/checkinPrazo.ts`, `CheckinPrazoModal`): por
-    dono, as atrasadas (da mais velha) e as sem prazo, fora rotina, uma por
-    vez, com o contexto (frente, quem aguarda, detalhe ou observação). Novo prazo:
+    dono, as atrasadas (da mais velha, em qualquer fila) e as sem prazo do Agora e
+    do Próximo (Depois não tem compromisso de data), fora rotina, uma por vez, com o contexto (frente, quem aguarda, detalhe ou observação). Novo prazo:
     Sexta · +1 semana · +2 semanas (contadas de HOJE) · Outra data (de hoje em
     diante). Ou resolver: Concluir · Passar para · Manter. Sem motivo, e nenhuma
     saída é o botão cheio. "‹ Anterior" volta sem desfazer; escolher de novo

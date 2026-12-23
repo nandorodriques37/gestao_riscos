@@ -13,7 +13,7 @@ describe('faixa do check-in', () => {
   it('diz o que há para decidir e o botão abre o check-in', () => {
     const abrir = vi.fn();
     render(<FaixaCheckin pendentes={[linha(true), linha(false)]} ultimo={null} hoje="2026-12-22" onAbrir={abrir} />);
-    expect(frase()).toBe('Comece por aqui: faça o check-in de 1 tarefa atrasada e 1 sem prazo.');
+    expect(frase()).toBe('Comece por aqui: faça o check-in de 1 tarefa atrasada e 1 sem prazo fora do Depois.');
     fireEvent.click(screen.getByRole('button', { name: 'Fazer o check-in' }));
     expect(abrir).toHaveBeenCalledTimes(1);
   });
@@ -23,12 +23,12 @@ describe('faixa do check-in', () => {
     expect(frase()).toContain('check-in de 2 tarefas atrasadas.');
     cleanup();
     render(<FaixaCheckin pendentes={[linha(false)]} ultimo={null} hoje="2026-12-22" onAbrir={() => {}} />);
-    expect(frase()).toContain('check-in de 1 tarefa sem prazo.');
+    expect(frase()).toContain('check-in de 1 tarefa sem prazo fora do Depois.');
   });
 
   it('feito há menos de uma semana, diz quando foi e o que sobrou', () => {
     render(<FaixaCheckin pendentes={[linha(true), linha(false)]} ultimo="2026-12-20" hoje="2026-12-22" onAbrir={() => {}} />);
-    expect(frase()).toBe('Comece por aqui: volte ao check-in feito há 2 dias: sobraram 1 tarefa atrasada e 1 sem prazo.');
+    expect(frase()).toBe('Comece por aqui: volte ao check-in feito há 2 dias: sobraram 1 tarefa atrasada e 1 sem prazo fora do Depois.');
     expect(screen.getByRole('button', { name: 'Refazer o check-in' })).toBeTruthy();
     cleanup();
     render(<FaixaCheckin pendentes={[linha(true)]} ultimo="2026-12-21" hoje="2026-12-22" onAbrir={() => {}} />);
